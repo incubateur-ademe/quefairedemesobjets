@@ -34,11 +34,11 @@ inputs = {
   # An explicit list and not "*": anyone can call the container's generated
   # domain with the X-Forwarded-Host of their choice. The probes go through
   # HealthzMiddleware, whatever the host.
-  ALLOWED_HOSTS = join(",", concat(
+  ALLOWED_HOSTS = join(",", distinct(concat(
     [local.env.webapp_base_domain, local.env.webapp_gateway_domain],
     local.env.webapp_alias_domains,
     [".functions.fnc.fr-par.scw.cloud"],
-  ))
+  )))
   BASE_URL = "https://${local.env.webapp_base_domain}"
 
   AWS_S3_REGION_NAME  = "fr-par"
@@ -67,7 +67,9 @@ inputs = {
     dependency.database.outputs.webapp_database_name,
   )
 
-  extra_secret_environment_variables = {
+  # A preview has no warehouse: without DB_WAREHOUSE, bin/post_deploy skips
+  # the schemas dbt needs.
+  extra_secret_environment_variables = local.env.warehouse_enabled ? {
     DB_WAREHOUSE = format(
       "postgresql://%s:%s@%s:%s/%s?sslmode=require", # pragma: allowlist secret
       dependency.database.outputs.warehouse_db_username,
@@ -76,5 +78,5 @@ inputs = {
       dependency.database.outputs.warehouse_endpoint_port,
       dependency.database.outputs.warehouse_database_name,
     )
-  }
+  } : {}
 }
