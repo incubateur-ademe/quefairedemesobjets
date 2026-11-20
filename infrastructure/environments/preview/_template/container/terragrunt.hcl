@@ -75,8 +75,6 @@ inputs = {
     # No nginx in front of a preview: noindex by meta tag instead of
     # X-Robots-Tag.
     BLOCK_ROBOTS = "true"
-    # No CI step runs bin/post_deploy for a preview: it migrates at start.
-    RUN_MIGRATIONS_ON_START = "true"
   }
 
   worker_enabled = false

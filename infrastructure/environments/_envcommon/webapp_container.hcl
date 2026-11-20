@@ -45,8 +45,6 @@ inputs = {
   AWS_S3_ENDPOINT_URL = "https://s3.fr-par.scw.cloud"
 
   extra_environment_variables = {
-    # bin/post_deploy runs in CI before the rollout, not at container start.
-    RUN_MIGRATIONS_ON_START = "false"
     # templates/admin/base.html and servers.conf.erb test this exact value.
     ENVIRONMENT                = local.env.webapp_environment
     BASE_DOMAIN                = local.env.webapp_base_domain
