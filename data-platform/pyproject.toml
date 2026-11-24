@@ -35,6 +35,7 @@ DJANGO_SETTINGS_MODULE = "settings.test"
 addopts = "--ds=settings.test"
 
 [tool.ruff]
+src = ["dags"]
 exclude = [
   ".bzr",
   ".direnv",
