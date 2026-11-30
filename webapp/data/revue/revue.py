@@ -650,23 +650,26 @@ def stats(
     tuples: list[list[str]],
     afficher: Afficher | None,
 ) -> dict:
-    """Counters of the header (unit of the view, all statuts, ignoring
-    « afficher »), size of each view, and counts per tuple."""
+    """Counters of the header (unit of the view, all statuts, on the whole
+    cohorte: neither the filter, the tuples nor « afficher » change them), size of
+    each view, and counts per tuple."""
     registry = review_registry(cohorte) if filtre else None
     by_acteur = is_by_acteur(cohorte)
     key = ligne_key_expression(by_acteur)
     if vue == "groupes":
         counts = {statut: 0 for statut in SuggestionStatut.values}
         for row in (
-            filtered_groupes(cohorte, filtre, tuples, None, registry)
-            .order_by()
+            cohorte.suggestion_groupes.order_by()
             .values("statut")
             .annotate(n=Count("id"))
         ):
             counts[row["statut"]] = row["n"]
     else:
         counts = count_lignes_by_statut(
-            filtered_ligne_rows(cohorte, filtre, tuples, None, registry), by_acteur
+            SuggestionUnitaire.objects.filter(
+                suggestion_groupe__suggestion_cohorte=cohorte
+            ),
+            by_acteur,
         )
 
     nb_groupes = filtered_groupes(cohorte, filtre, tuples, afficher, registry).count()

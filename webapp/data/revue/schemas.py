@@ -485,8 +485,9 @@ class MassJobOut(Schema):
 class TacheOut(Schema):
     id: str
     statut: Literal["pending", "running", "done", "error"]
-    action: Literal["report_correction", "report_parent", "restore_correction"]
-    groupes: int
+    action: MassAction
+    elements: int
+    unite: Literal["groupes", "lignes"]
     affected: int | None
     by: str
     lancee_le: datetime

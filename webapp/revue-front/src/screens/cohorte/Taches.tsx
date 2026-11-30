@@ -5,6 +5,11 @@ import { formatDateTime, plural } from "../../domain/format"
 import type { Tone } from "../../domain/statuts"
 import { WaButton, WaDrawer, WaSpinner, WaTooltip } from "../../wa"
 
+const MODIFIES: Record<Tache["unite"], [string, string]> = {
+  groupes: ["groupe modifié", "groupes modifiés"],
+  lignes: ["ligne modifiée", "lignes modifiées"],
+}
+
 const STATUTS: Record<Tache["statut"], { label: string; tone: Tone }> = {
   pending: { label: "En attente", tone: "warn" },
   running: { label: "En cours", tone: "info" },
@@ -13,6 +18,9 @@ const STATUTS: Record<Tache["statut"], { label: string; tone: Tone }> = {
 }
 
 const ACTIONS: Record<Tache["action"], string> = {
+  validate: "Validation",
+  reject: "Refus",
+  resubmit: "Remise à valider",
   report_correction: "Report vers la correction",
   report_parent: "Report vers le parent",
   restore_correction: "Correction avec la valeur initiale",
@@ -88,7 +96,7 @@ export function TachesDrawer({
             <tr>
               <th>Lancée</th>
               <th>Action</th>
-              <th>Groupes</th>
+              <th>Éléments</th>
               <th>Statut</th>
               <th>Résultat</th>
             </tr>
@@ -101,7 +109,9 @@ export function TachesDrawer({
                   {tache.by && <span className="sub">par {tache.by}</span>}
                 </td>
                 <td>{ACTIONS[tache.action]}</td>
-                <td className="mono">{tache.groupes}</td>
+                <td>
+                  <span className="mono">{tache.elements}</span> {tache.unite}
+                </td>
                 <td>
                   <Pill tone={STATUTS[tache.statut].tone}>
                     {STATUTS[tache.statut].label}
@@ -115,7 +125,7 @@ export function TachesDrawer({
                 </td>
                 <td>
                   {tache.statut === "done" &&
-                    plural(tache.affected ?? 0, "groupe modifié", "groupes modifiés")}
+                    plural(tache.affected ?? 0, ...MODIFIES[tache.unite])}
                   {tache.statut === "error" && (
                     <span className="mono">{tache.erreur || "erreur"}</span>
                   )}

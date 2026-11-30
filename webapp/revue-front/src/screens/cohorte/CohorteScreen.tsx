@@ -71,7 +71,11 @@ const SHORTCUTS: Shortcut[] = [
   { keys: ["X"], label: "cocher ou décocher l’élément courant (actions de masse)" },
   { keys: ["⏎"], label: "ouvrir le détail du groupe courant" },
   { keys: ["/"], label: "filtres avancés" },
-  { keys: ["Échap"], label: "fermer le détail ou les filtres, annuler une correction" },
+  {
+    keys: ["Échap"],
+    label:
+      "fermer le détail ou les filtres, annuler une correction, retirer le focus de l’élément courant",
+  },
 ]
 
 const isTyping = (target: EventTarget | null) =>
@@ -228,6 +232,7 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
         setFiltersOpen(true)
       } else if (key === "escape") {
         setFiltersOpen(false)
+        cursor.clear()
       }
     }
     window.addEventListener("keydown", onKeyDown)
@@ -441,12 +446,14 @@ function useCursor(
     value: string | null
     atEnd?: "first" | "last"
     toTop?: boolean
+    // No element under the cursor (Escape), until the next move
+    cleared?: boolean
   }>({
     value: null,
   })
   // After a page change, the cursor goes to the first or last position
   let current = state.value && positions.includes(state.value) ? state.value : null
-  if (!current && positions.length) {
+  if (!current && !state.cleared && positions.length) {
     current = state.atEnd === "last" ? positions[positions.length - 1] : positions[0]
   }
 
@@ -464,6 +471,7 @@ function useCursor(
   }, [current])
 
   const set = (value: string, toTop = false) => setState({ value, toTop })
+  const clear = () => setState({ value: null, cleared: true })
   const move = (delta: 1 | -1, toTop = false) => {
     const index = current ? positions.indexOf(current) : -1
     const next = index + delta
@@ -493,7 +501,7 @@ function useCursor(
       move(1, toTop)
     }
   }
-  return { current, set, move, groupe, nextGroupe }
+  return { current, set, clear, move, groupe, nextGroupe }
 }
 
 /** « A »: validates the groupe or the ligne under the cursor, then moves on. */

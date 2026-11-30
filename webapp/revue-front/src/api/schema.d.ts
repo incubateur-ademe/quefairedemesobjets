@@ -598,7 +598,8 @@ export interface paths {
     /**
      * Mass Action
      * @description Runs a mass action. The filter of a « tout le filtre » selection is applied
-     *     again by the server. Large reports run in the background (202), see /taches.
+     *     again by the server. Actions on more than 100 elements run in the background
+     *     (202), see /taches.
      */
     post: operations["data_revue_api_mass_action"]
     delete?: never
@@ -616,7 +617,7 @@ export interface paths {
     }
     /**
      * Taches
-     * @description Background tasks launched on the cohorte (large reports), most recent first.
+     * @description Background tasks of the cohorte (large mass actions), most recent first.
      */
     get: operations["data_revue_api_taches"]
     put?: never
@@ -1759,9 +1760,20 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: "report_correction" | "report_parent" | "restore_correction"
-      /** Groupes */
-      groupes: number
+      action:
+        | "validate"
+        | "reject"
+        | "resubmit"
+        | "report_correction"
+        | "report_parent"
+        | "restore_correction"
+      /** Elements */
+      elements: number
+      /**
+       * Unite
+       * @enum {string}
+       */
+      unite: "groupes" | "lignes"
       /** Affected */
       affected: number | null
       /** By */

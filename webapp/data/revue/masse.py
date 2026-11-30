@@ -3,10 +3,11 @@
 - `filtre`: every element matching the filter (same filter, tuples and « afficher »
   as the list, re-applied by the server), except the `exclus`.
 
-Decisions are bulk SQL updates (fast at any size). Reports copy suggestions
-(or restore the value of the acteur) groupe by groupe: synchronous up to
-SUGGESTION_TASK_ASYNC_THRESHOLD groupes, otherwise run by a django-tasks task,
-followed in the « Tâches » panel (data.revue.taches).
+Decisions are bulk SQL updates. Reports copy suggestions (or restore the value of
+the acteur) groupe by groupe. Every action is synchronous up to
+SUGGESTION_TASK_ASYNC_THRESHOLD elements (groupes or lignes, as in the view),
+otherwise run by a django-tasks task, followed in the « Tâches » panel
+(data.revue.taches).
 """
 
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ from data.revue.revue import (
     parse_tuples,
     same_ligne_sus,
 )
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.tasks import TaskResultStatus, task
@@ -42,7 +44,7 @@ from django.utils import timezone
 from django_tasks import TaskResultStatus, task
 from qfdmo.models.acteur import Acteur
 
-SUGGESTION_TASK_ASYNC_THRESHOLD = 1000
+SUGGESTION_TASK_ASYNC_THRESHOLD = 100
 BATCH = 5000
 
 AVALIDER = SuggestionStatut.AVALIDER
@@ -261,13 +263,21 @@ def run(selection: Selection, action: str, user) -> dict:
     total = preview(selection)[action]
     if action in REPORT_TARGETS or action == RESTORE:
         return _report(selection, action, total, user)
+    if total > SUGGESTION_TASK_ASYNC_THRESHOLD:
+        return _decide_in_task(selection, action, total, user)
+    affected = decide(selection, action, user)
+    return {"affected": affected, "skipped": max(total - affected, 0)}
+
+
+def decide(selection: Selection, action: str, user) -> int:
+    """Validates, refuses or puts back to validate the selection."""
     with transaction.atomic():
         if selection.vue == "groupes":
             affected = _decide_groupes(selection, action, user)
         else:
             affected = _decide_lignes(selection, action, user)
         selection.cohorte.recompute_cohorte_statut()
-    return {"affected": affected, "skipped": max(total - affected, 0)}
+    return affected
 
 
 def _groupes_to_resubmit(groupes: QuerySet[SuggestionGroupe]):
@@ -451,6 +461,33 @@ def report_task(
     )
 
 
+@task()
+def decide_task(
+    cohorte_id: int,
+    action: str,
+    ids: list[int],
+    vue: str = "groupes",
+    total: int = 0,
+    by: str = "",
+    user_id: int | None = None,
+) -> dict:
+    """Decision on a large selection. The cohorte comes first (see report_task);
+    `ids` are the groupes (view Groupes) or the SU of the lignes (view Lignes)
+    selected when the task was launched. `total` is shown in the panel."""
+    cohorte = SuggestionCohorte.objects.get(id=cohorte_id)
+    user = get_user_model().objects.filter(id=user_id).first() if user_id else None
+    if vue == "groupes":
+        selection = Selection(
+            cohorte, vue, groupes=cohorte.suggestion_groupes.filter(id__in=ids)
+        )
+    else:
+        rows = SuggestionUnitaire.objects.filter(
+            pk__in=ids, suggestion_groupe__suggestion_cohorte=cohorte
+        )
+        selection = Selection(cohorte, vue, rows=rows)
+    return {"affected": decide(selection, action, user)}
+
+
 TASK_STATUTS = {
     TaskResultStatus.READY: "pending",
     TaskResultStatus.RUNNING: "running",
@@ -459,13 +496,40 @@ TASK_STATUTS = {
 }
 
 
+def _task_response(task_result, total: int) -> dict:
+    if task_result.status == TaskResultStatus.SUCCESSFUL:
+        # Immediate backend (tests, local): already done
+        affected = task_result.return_value["affected"]
+        return {"affected": affected, "skipped": max(total - affected, 0)}
+    return {"job_id": str(task_result.id), "total": total}
+
+
+def _decide_in_task(selection: Selection, action: str, total: int, user) -> dict:
+    # The selection is frozen now: a filter is not applied again by the worker
+    if selection.vue == "groupes":
+        ids = list(selection.groupes.values_list("id", flat=True))
+    else:
+        ids = list(selection.rows.values_list("pk", flat=True))
+    task_result = decide_task.enqueue(
+        selection.cohorte.id,
+        action,
+        ids,
+        vue=selection.vue,
+        total=total,
+        by=user.get_username() if user else "",
+        user_id=user.pk if user else None,
+    )
+    return _task_response(task_result, total)
+
+
 def _report(selection: Selection, action: str, total: int, user) -> dict:
     restore = action == RESTORE
     modele = REVISION if restore else REPORT_TARGETS[action]
     plan = _report_plan(selection, action)
-    if len(plan) <= SUGGESTION_TASK_ASYNC_THRESHOLD:
+    if total <= SUGGESTION_TASK_ASYNC_THRESHOLD:
         result = report_plan(selection.cohorte.id, modele, plan, restore)
-        return {"affected": result["affected"], "skipped": total - result["affected"]}
+        affected = result["affected"]
+        return {"affected": affected, "skipped": max(total - affected, 0)}
     task_result = report_task.enqueue(
         selection.cohorte.id,
         modele,
@@ -473,8 +537,4 @@ def _report(selection: Selection, action: str, total: int, user) -> dict:
         by=user.get_username() if user else "",
         restore=restore,
     )
-    if task_result.status == TaskResultStatus.SUCCESSFUL:
-        # Immediate backend (tests, local): already done
-        affected = task_result.return_value["affected"]
-        return {"affected": affected, "skipped": total - affected}
-    return {"job_id": str(task_result.id), "total": total}
+    return _task_response(task_result, total)
