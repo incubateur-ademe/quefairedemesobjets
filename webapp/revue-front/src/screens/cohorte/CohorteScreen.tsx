@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 
 import { useMassAction, useMassPreview, useTaches } from "../../api/masse"
-import { useGroupeActions } from "../../api/mutations"
+import { LEAVE_MS, useGroupeActions } from "../../api/mutations"
 import {
   useCohorte,
   useGroupesPage,
@@ -10,7 +17,7 @@ import {
   useStats,
   type RevueParams,
 } from "../../api/queries"
-import type { Groupe } from "../../api/types"
+import type { Groupe, GroupePage, LignePage } from "../../api/types"
 import { LogsDrawer } from "../../components/common/LogsDrawer"
 import { Pager, PageSizeSelect } from "../../components/common/Pager"
 import { Segmented } from "../../components/common/Segmented"
@@ -35,11 +42,18 @@ import {
   type ListFilter,
   type Selection,
 } from "../../state/selection"
+import { useLeaving } from "../../state/useLeaving"
 import { useStableCallback } from "../../state/useStableCallback"
 import { WaButton, WaSpinner } from "../../wa"
 import { GroupeModal } from "../groupe-modal/GroupeModal"
 import { CohorteHeader } from "./CohorteHeader"
-import { cursorItems, GroupesView, ligneCursor, type ModalTab } from "./GroupesView"
+import {
+  cursorItems,
+  groupeCursor,
+  GroupesView,
+  ligneCursor,
+  type ModalTab,
+} from "./GroupesView"
 import { LignesView } from "./LignesView"
 import { MassBar } from "./MassBar"
 import { PAGE_SIZES, readReviewState, TUPLES_SEPARATOR } from "./searchState"
@@ -113,23 +127,62 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
     () => (state.vue === "groupes" ? groupes.data?.items : lignes.data?.groupes) ?? [],
     [state.vue, groupes.data, lignes.data],
   )
-  // Groupes as shown: without their lignes already validated, if asked
-  const shownGroupes = useMemo(
+  // In a list « à valider uniquement », an element decided on screen leaves it:
+  // it fades out, then is no longer shown (cursor positions of the elements)
+  const decided = useMemo(
     () =>
-      state.vue === "groupes" && state.masquerValidees
-        ? pageGroupes.map((groupe) => ({
-            ...groupe,
-            lignes: groupe.lignes.filter((ligne) => ligne.statut !== "ATRAITER"),
-          }))
-        : pageGroupes,
-    [state.vue, state.masquerValidees, pageGroupes],
+      state.afficher === "avalider"
+        ? decidedOf(state.vue, groupes.data, lignes.data)
+        : [],
+    [state.afficher, state.vue, groupes.data, lignes.data],
+  )
+  // The cursor on an element gone moves to the next one (the cursor depends on
+  // the positions shown, hence a ref set once it exists)
+  const leaveCursor = useRef<(id: string) => string | null>(() => null)
+  // Place on screen of the row under the cursor, just before an element leaves
+  const anchor = useRef<{ value: string; top: number } | null>(null)
+  const onGone = useCallback((id: string) => {
+    const value = leaveCursor.current(id)
+    const row = value && cursorRow(value)
+    anchor.current = row ? { value, top: row.getBoundingClientRect().top } : null
+  }, [])
+  const { leaving, gone } = useLeaving(decided, LEAVE_MS, onGone)
+  // The rows above it moved up: the row under the cursor is kept at its place on
+  // screen, before it is painted (the cursor had already scrolled to it)
+  useLayoutEffect(() => {
+    const kept = anchor.current
+    anchor.current = null
+    const row = kept && cursorRow(kept.value)
+    const container = row?.closest(".scroll")
+    if (row && container) {
+      container.scrollTop += row.getBoundingClientRect().top - kept.top
+    }
+  }, [gone])
+  // Groupes as shown: without the groupes gone, nor their lignes already
+  // validated, if asked
+  const shownGroupes = useMemo(() => {
+    const shown = pageGroupes.filter((groupe) => !gone.has(groupeCursor(groupe)))
+    return state.vue === "groupes" && state.masquerValidees
+      ? shown.map((groupe) => ({
+          ...groupe,
+          lignes: groupe.lignes.filter((ligne) => ligne.statut !== "ATRAITER"),
+        }))
+      : shown
+  }, [state.vue, state.masquerValidees, pageGroupes, gone])
+  const shownLignes = useMemo(
+    () =>
+      lignes.data && {
+        ...lignes.data,
+        items: lignes.data.items.filter((item) => !gone.has(ligneCursor(item.key))),
+      },
+    [lignes.data, gone],
   )
   const positions = useMemo(
     () =>
       state.vue === "groupes"
         ? cursorItems(shownGroupes)
-        : (lignes.data?.items ?? []).map((item) => ligneCursor(item.key)),
-    [state.vue, shownGroupes, lignes.data],
+        : (shownLignes?.items ?? []).map((item) => ligneCursor(item.key)),
+    [state.vue, shownGroupes, shownLignes],
   )
 
   // A change of the list (view, filters, tuples, « afficher », page) resets the page
@@ -182,6 +235,10 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
     state.pageSize,
     (page) => setSearch({ page: String(page) }),
   )
+
+  useEffect(() => {
+    leaveCursor.current = cursor.leave
+  })
 
   // Tabs of the modal allowed by the policy, the first one being the default
   const tabs = cohorte.data?.policy.tabs ?? []
@@ -376,6 +433,7 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
           ? groupes.data && (
               <GroupesView
                 groupes={shownGroupes}
+                leaving={leaving}
                 policy={cohorte.data.policy}
                 actions={actions}
                 cursor={cursor.current}
@@ -384,9 +442,10 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
                 checkboxes={checkboxes}
               />
             )
-          : lignes.data && (
+          : shownLignes && (
               <LignesView
-                page={lignes.data}
+                page={shownLignes}
+                leaving={leaving}
                 policy={cohorte.data.policy}
                 actions={actions}
                 cursor={cursor.current}
@@ -434,6 +493,34 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
   )
 }
 
+/** Cursor positions of the elements of the page no longer to validate: groupes
+ * (view Groupes) or lignes (view Lignes). */
+function decidedOf(
+  vue: string,
+  groupes: GroupePage | undefined,
+  lignes: LignePage | undefined,
+): string[] {
+  if (vue === "groupes") {
+    return (groupes?.items ?? [])
+      .filter((groupe) => groupe.statut !== "AVALIDER")
+      .map(groupeCursor)
+  }
+  const byId = new Map((lignes?.groupes ?? []).map((groupe) => [groupe.id, groupe]))
+  return (lignes?.items ?? [])
+    .filter(
+      (item) =>
+        byId.get(item.groupe_id)?.lignes.find((ligne) => ligne.key === item.key)
+          ?.statut !== "AVALIDER",
+    )
+    .map((item) => ligneCursor(item.key))
+}
+
+/** Row of a cursor position in the page. */
+function cursorRow(value: string): HTMLElement | null {
+  const rows = document.querySelectorAll<HTMLElement>("[data-cursor]")
+  return Array.from(rows).find((row) => row.dataset.cursor === value) ?? null
+}
+
 type Cursor = ReturnType<typeof useCursor>
 
 /** Single keyboard cursor over the page: groupe headers and lignes. At an end of
@@ -464,8 +551,7 @@ function useCursor(
 
   useEffect(() => {
     if (current) {
-      const rows = document.querySelectorAll<HTMLElement>("[data-cursor]")
-      const row = Array.from(rows).find((row) => row.dataset.cursor === current) ?? null
+      const row = cursorRow(current)
       if (state.toTop) {
         scrollRowToTop(row)
       } else {
@@ -510,7 +596,29 @@ function useCursor(
       move(1, toTop)
     }
   }
-  return { current, set, clear, move, groupe, nextGroupe }
+  /** The element `id` leaves the list: a cursor on it (or, for a groupe, on one
+   * of its lignes) goes to the next element, else to the previous one. Returns
+   * the position of the cursor once the element has left. */
+  const leave = (id: string): string | null => {
+    const inside = (position: string) =>
+      position === id ||
+      (id.startsWith("g:") && position.startsWith(`l:${id.slice(2)}:`))
+    if (!current || !inside(current)) {
+      return current
+    }
+    const index = positions.indexOf(current)
+    const next =
+      positions.slice(index + 1).find((position) => !inside(position)) ??
+      positions
+        .slice(0, index)
+        .reverse()
+        .find((position) => !inside(position))
+    if (next) {
+      set(next)
+    }
+    return next ?? null
+  }
+  return { current, set, clear, move, groupe, nextGroupe, leave }
 }
 
 /** « A »: validates the groupe or the ligne under the cursor, then moves on. */

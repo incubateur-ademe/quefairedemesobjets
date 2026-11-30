@@ -19,6 +19,7 @@ import {
  * groupe, taken from the detail of the groupe. */
 export function LignesView({
   page,
+  leaving,
   policy,
   actions,
   cursor,
@@ -27,6 +28,8 @@ export function LignesView({
   checkboxes,
 }: {
   page: LignePage
+  /** Cursor positions of the lignes leaving the list (decided) */
+  leaving: ReadonlySet<string>
   policy: Policy
   actions: GroupeActions
   cursor: string | null
@@ -72,6 +75,7 @@ export function LignesView({
               policy={policy}
               actions={actions}
               isCursor={cursor === ligneCursor(ligne.key)}
+              leaving={leaving.has(ligneCursor(ligne.key))}
               onCursor={onCursor}
               onOpen={onOpen}
               checked={checkboxes.isChecked(ligne.key)}
@@ -92,6 +96,7 @@ const LigneItem = memo(function LigneItem({
   policy,
   actions,
   isCursor,
+  leaving,
   onCursor,
   onOpen,
   checked,
@@ -102,6 +107,7 @@ const LigneItem = memo(function LigneItem({
   policy: Policy
   actions: GroupeActions
   isCursor: boolean
+  leaving: boolean
   onCursor: (cursor: string) => void
   onOpen: (groupe: Groupe, tab?: ModalTab) => void
   checked: boolean
@@ -114,6 +120,7 @@ const LigneItem = memo(function LigneItem({
       ligne={ligne}
       actions={actions}
       isCursor={isCursor}
+      leaving={leaving}
       onCursor={onCursor}
       lead={
         <>

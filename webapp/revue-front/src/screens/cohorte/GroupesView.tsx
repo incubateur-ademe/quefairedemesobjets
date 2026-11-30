@@ -401,6 +401,7 @@ export const LigneRow = memo(function LigneRow({
   ligne,
   actions,
   isCursor = false,
+  leaving = false,
   onCursor,
   lead,
 }: {
@@ -409,6 +410,8 @@ export const LigneRow = memo(function LigneRow({
   ligne: Ligne
   actions: GroupeActions
   isCursor?: boolean
+  /** Decided: fading out of the list */
+  leaving?: boolean
   onCursor?: (cursor: string) => void
   /** Cells before the comparison columns (view « Lignes »), else a gutter */
   lead?: React.ReactNode
@@ -416,7 +419,7 @@ export const LigneRow = memo(function LigneRow({
   const id = ligneCursor(ligne.key)
   return (
     <tr
-      className={`ln st-${ligne.statut}${PROCESSING.includes(ligne.statut) ? " ro" : ""}${isCursor ? " cur" : ""}`}
+      className={`ln st-${ligne.statut}${PROCESSING.includes(ligne.statut) ? " ro" : ""}${isCursor ? " cur" : ""}${leaving ? " leaving" : ""}`}
       data-cursor={onCursor ? id : undefined}
       onClick={() => onCursor?.(id)}
     >
@@ -523,6 +526,7 @@ function GroupeActionsButtons({
  * with the columns of its lignes. */
 export function GroupesView({
   groupes,
+  leaving,
   policy,
   actions,
   cursor,
@@ -531,6 +535,8 @@ export function GroupesView({
   checkboxes,
 }: {
   groupes: Groupe[]
+  /** Cursor positions of the groupes leaving the list (decided) */
+  leaving: ReadonlySet<string>
   policy: Policy
   actions: GroupeActions
   cursor: string | null
@@ -565,6 +571,7 @@ export function GroupesView({
           actions={actions}
           // Only the groupes the cursor leaves or reaches are rendered again
           cursor={cursorOf(cursor) === groupe.id ? cursor : null}
+          leaving={leaving.has(groupeCursor(groupe))}
           onCursor={onCursor}
           onOpen={onOpen}
           checked={checkboxes.isChecked(String(groupe.id))}
@@ -582,6 +589,7 @@ const cursorOf = (cursor: string | null) =>
 /** A groupe: its header row, then its lignes. */
 const GroupeBody = memo(function GroupeBody({
   groupe,
+  leaving,
   policy,
   actions,
   cursor,
@@ -595,6 +603,8 @@ const GroupeBody = memo(function GroupeBody({
   actions: GroupeActions
   /** Cursor position, when it is in this groupe */
   cursor: string | null
+  /** Decided: fading out of the list */
+  leaving: boolean
   onCursor: (cursor: string) => void
   onOpen: (groupe: Groupe, tab: ModalTab) => void
   checked: boolean
@@ -602,7 +612,9 @@ const GroupeBody = memo(function GroupeBody({
 }) {
   const isCursor = cursor === groupeCursor(groupe)
   return (
-    <tbody className={`gbody st-${groupe.statut}${isCursor ? " gfocus" : ""}`}>
+    <tbody
+      className={`gbody st-${groupe.statut}${isCursor ? " gfocus" : ""}${leaving ? " leaving" : ""}`}
+    >
       <GroupeHeaderRow
         groupe={groupe}
         policy={policy}

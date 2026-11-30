@@ -421,6 +421,9 @@ select {
 .scroll {
   overflow: auto;
   min-height: 0;
+  /* the screen keeps the row under the cursor in place itself when decided
+   * elements leave the list (CohorteScreen), the same in every browser */
+  overflow-anchor: none;
 }
 
 .tbl {
@@ -1509,4 +1512,25 @@ input[type="checkbox"] {
 
 .cmp.by-acteur.sans-parent th.c-cmp {
   width: 33%;
+}
+
+/* element decided in a list « à valider uniquement »: fades out, then is no
+ * longer shown (LEAVE_MS in api/mutations.ts, same duration) */
+.stream tbody.leaving > tr > td,
+.stream tr.ln.leaving > td {
+  animation: leave 400ms ease-in forwards;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream tbody.leaving > tr > td,
+  .stream tr.ln.leaving > td {
+    animation: none;
+    opacity: 0.4;
+  }
 }

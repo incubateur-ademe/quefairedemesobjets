@@ -18,8 +18,10 @@ const LIGNES: LignePage = {
 }
 
 function setup(url = "/data/revue/cohortes/7?vue=lignes") {
+  let validated = false
   const api = fakeApi((path, _options, method) => {
     if (method !== "GET") {
+      validated = true
       // The server answers with the groupe, its ligne « url » validated
       const g = groupe(1)
       return {
@@ -34,7 +36,11 @@ function setup(url = "/data/revue/cohortes/7?vue=lignes") {
     if (path.endsWith("/taches")) return []
     if (path.endsWith("/champs/choix")) return {}
     if (path.endsWith("/revue/filtres")) return { champs: [] }
-    if (path.endsWith("/lignes")) return LIGNES
+    // The server only lists the lignes still to validate
+    if (path.endsWith("/lignes"))
+      return validated
+        ? { ...LIGNES, items: LIGNES.items.filter((item) => item.key !== "1:url") }
+        : LIGNES
     if (path.endsWith("/groupes")) throw new Error("the groupes page is not loaded")
     return COHORTE
   })
@@ -70,6 +76,11 @@ describe("LignesView", () => {
     await waitFor(() =>
       expect(within(row("1:url")).getByText("Validé")).toBeInTheDocument(),
     )
+    expect(row("2:url")).toHaveClass("cur")
+    // « À valider uniquement »: the validated ligne fades out, then leaves
+    expect(row("1:url")).toHaveClass("leaving")
+    await waitFor(() => expect(row("1:url")).toBeNull())
+    expect(row("1:nom")).not.toHaveClass("leaving")
     expect(row("2:url")).toHaveClass("cur")
     expect(api.POST).toHaveBeenCalledWith(
       "/api/suggestions/groupes/{groupe_id}/lignes/decision",
