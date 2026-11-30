@@ -23,6 +23,26 @@ import type {
 
 type Snapshot = [readonly unknown[], unknown][]
 
+/** Time a decided element takes to leave a list « à valider uniquement ». */
+export const LEAVE_MS = 400
+
+/** Reloads the lists « à valider uniquement » of the cohorte once the decided
+ * elements have left them (after `LEAVE_MS`, so that the cursor has moved to the
+ * next element): the page is filled again with the next elements. The lists
+ * « tout » keep their decided elements on screen. */
+export function refillAvaliderLists(queryClient: QueryClient, cohorteId: number) {
+  setTimeout(
+    () =>
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          (queryKey[0] === "groupes" || queryKey[0] === "lignes") &&
+          queryKey[1] === cohorteId &&
+          (queryKey[2] as { afficher?: string } | undefined)?.afficher === "avalider",
+      }),
+    LEAVE_MS + 200,
+  )
+}
+
 export function patchGroupeInCaches(
   queryClient: QueryClient,
   cohorteId: number,
@@ -221,6 +241,9 @@ export function useGroupeWrite(cohorteId: number) {
   // Writes on a same groupe run one after the other, each with the `modifie_le`
   // answered by the previous one: chained decisions (A, A, A…) do not conflict
   const queues = useRef(new Map<number, Promise<Groupe>>())
+  // Writes not settled yet: the lists are only reloaded once all are, otherwise
+  // the server would answer as still to validate a groupe being decided
+  const pending = useRef(0)
 
   return useMutation<Groupe, Error, Write, Snapshot>({
     mutationFn: ({ groupe, request }) => {
@@ -240,6 +263,7 @@ export function useGroupeWrite(cohorteId: number) {
       return run
     },
     onMutate: async ({ groupe, optimistic }) => {
+      pending.current += 1
       await queryClient.cancelQueries({ queryKey: queryKeys.groupes(cohorteId) })
       await queryClient.cancelQueries({ queryKey: queryKeys.lignes(cohorteId) })
       await queryClient.cancelQueries({ queryKey: queryKeys.groupe(groupe.id) })
@@ -268,6 +292,10 @@ export function useGroupeWrite(cohorteId: number) {
       }
     },
     onSettled: (_data, _error, { groupe }) => {
+      pending.current -= 1
+      if (pending.current === 0) {
+        refillAvaliderLists(queryClient, cohorteId)
+      }
       // Map points and identifiers of the modal depend on the propositions
       queryClient.invalidateQueries({ queryKey: queryKeys.groupe(groupe.id) })
       queryClient.invalidateQueries({ queryKey: queryKeys.stats(cohorteId) })

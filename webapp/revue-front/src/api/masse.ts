@@ -14,7 +14,7 @@ import { useNotifyError } from "../components/common/ErrorToaster"
 import { useApp } from "../context"
 import { toApiSelection, type ListFilter, type Selection } from "../state/selection"
 import { ApiError, unwrap, type ApiClient } from "./client"
-import { patchGroupeInCaches } from "./mutations"
+import { patchGroupeInCaches, refillAvaliderLists } from "./mutations"
 import { queryKeys } from "./queries"
 import type { Groupe, GroupePage, Tache, Vue } from "./types"
 
@@ -136,8 +136,10 @@ export function useMassAction(cohorteId: number) {
         queryClient.invalidateQueries({ queryKey: queryKeys.taches(cohorteId) })
         return data
       }
-      // The decided elements stay on screen until the list changes
+      // The decided elements stay on screen until the list changes, except in
+      // the lists « à valider uniquement », which they leave
       await refreshGroupes(api, queryClient, cohorteId, pageGroupeIds)
+      refillAvaliderLists(queryClient, cohorteId)
       return data
     },
     onError: (error) => notifyError(`Action de masse : ${error.message}`),
@@ -188,9 +190,9 @@ export function useTaches(cohorteId: number, pageGroupeIds: number[]) {
       notifyError("L’action en tâche de fond a échoué : voir le panneau Tâches")
     }
     invalidateCounts(queryClient, cohorteId)
-    refreshGroupes(api, queryClient, cohorteId, page.current).catch((error) =>
-      notifyError(error.message),
-    )
+    refreshGroupes(api, queryClient, cohorteId, page.current)
+      .then(() => refillAvaliderLists(queryClient, cohorteId))
+      .catch((error) => notifyError(error.message))
   }, [query.data, api, queryClient, cohorteId, notifyError])
   return query
 }

@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 
+import type { Groupe } from "../../api/types"
 import { FakeApiError, fakeApi, renderApp, setControlValue } from "../../test-utils"
 import { CohorteScreen } from "./CohorteScreen"
 import { COHORTE, groupe, ligne, page, STATS } from "./fixtures"
@@ -9,7 +10,7 @@ type Answer = (path: string, options: unknown, method: string) => unknown
 function setup(
   write: Answer = () => groupe(1),
   url = "/data/revue/cohortes/7",
-  groupes = [groupe(1), groupe(2)],
+  groupes: Groupe[] | (() => Groupe[]) = [groupe(1), groupe(2)],
 ) {
   const api = fakeApi((path, options, method) => {
     if (method !== "GET") {
@@ -19,7 +20,8 @@ function setup(
     if (path.endsWith("/taches")) return []
     if (path.endsWith("/champs/choix")) return {}
     if (path.endsWith("/revue/filtres")) return { champs: [] }
-    if (path.endsWith("/groupes")) return page(groupes)
+    if (path.endsWith("/groupes"))
+      return page(typeof groupes === "function" ? groupes() : groupes)
     return COHORTE
   })
   renderApp(<CohorteScreen cohorteId={7} />, { api, url })
@@ -102,7 +104,13 @@ describe("CohorteScreen", () => {
 
   it("validates the groupe under the cursor with A and moves to the next groupe", async () => {
     let resolve: (value: unknown) => void = () => {}
-    const api = setup(() => new Promise((r) => (resolve = r)))
+    let validated = false
+    const api = setup(
+      () => new Promise((r) => (resolve = r)),
+      undefined,
+      // The server only lists the groupes still to validate
+      () => (validated ? [groupe(2)] : [groupe(1), groupe(2)]),
+    )
     await screen.findByText("Acteur 1")
 
     fireEvent.click(headerOf(1))
@@ -121,9 +129,66 @@ describe("CohorteScreen", () => {
       },
     )
 
+    validated = true
     await act(async () => resolve(groupe(1, { statut: "ATRAITER" })))
-    // The validated groupe stays on screen
-    expect(within(headerOf(1)).getByText("Validé")).toBeInTheDocument()
+    // « À valider uniquement »: the validated groupe fades out, then leaves
+    expect(document.querySelector("tbody.leaving")).toContainElement(headerOf(1))
+    await waitFor(() => expect(headerOf(1)).toBeNull())
+    expect(headerOf(2)).toHaveClass("cur")
+  })
+
+  it("keeps the decided groupe on screen when showing everything", async () => {
+    setup(
+      () => groupe(1, { statut: "ATRAITER" }),
+      "/data/revue/cohortes/7?afficher=tout",
+    )
+    await screen.findByText("Acteur 1")
+
+    fireEvent.click(headerOf(1))
+    fireEvent.keyDown(window, { key: "a" })
+
+    await waitFor(() =>
+      expect(within(headerOf(1)).getByText("Validé")).toBeInTheDocument(),
+    )
+    await act(() => new Promise((r) => setTimeout(r, 600)))
+    expect(headerOf(1)).not.toBeNull()
+    expect(document.querySelector(".leaving")).toBeNull()
+  })
+
+  it("moves the cursor to the next groupe when the one under it is decided with the mouse, then refills the page", async () => {
+    const decided = new Set<number>()
+    const api = fakeApi((path, options, method) => {
+      if (method !== "GET") {
+        const id = (options as { params: { path: { groupe_id: number } } }).params.path
+          .groupe_id
+        decided.add(id)
+        return groupe(id, { statut: "REJETEE" })
+      }
+      if (path.endsWith("/stats")) return STATS
+      if (path.endsWith("/taches")) return []
+      if (path.endsWith("/champs/choix")) return {}
+      if (path.endsWith("/revue/filtres")) return { champs: [] }
+      // The server only lists the groupes still to validate
+      if (path.endsWith("/groupes"))
+        return page([groupe(1), groupe(2), groupe(3)].filter((g) => !decided.has(g.id)))
+      return COHORTE
+    })
+    renderApp(<CohorteScreen cohorteId={7} />, { api, url: "/data/revue/cohortes/7" })
+    await screen.findByText("Acteur 1")
+
+    fireEvent.click(headerOf(2))
+    fireEvent.click(within(headerOf(2)).getByText("Refuser le groupe"))
+
+    await waitFor(() => expect(headerOf(2)).toBeNull())
+    expect(headerOf(3)).toHaveClass("cur")
+    // The page is reloaded: only the groupes still to validate
+    await waitFor(() =>
+      expect(
+        api.GET.mock.calls.filter(([path]) => path.endsWith("/groupes")).length,
+      ).toBe(2),
+    )
+    expect(headerOf(1)).not.toBeNull()
+    expect(headerOf(3)).toHaveClass("cur")
   })
 
   it("hides the lignes already validated, if asked", async () => {
