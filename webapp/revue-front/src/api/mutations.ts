@@ -6,7 +6,7 @@
  * Only errors are notified (409: the groupe is reloaded from the server answer).
  */
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import { useRef } from "react"
+import { useMemo, useRef } from "react"
 
 import { useNotifyError } from "../components/common/ErrorToaster"
 import { useApp } from "../context"
@@ -281,154 +281,157 @@ export function useGroupeWrite(cohorteId: number) {
 export function useGroupeActions(cohorteId: number) {
   const { api } = useApp()
   const write = useGroupeWrite(cohorteId)
-  const path = (groupe: Groupe) => ({ path: { groupe_id: groupe.id } })
-  const expected = (modifieLe: string) => ({ expected_modifie_le: modifieLe })
-  const champsOf = (groupe: Groupe, keys: string[]) =>
-    groupe.lignes
-      .filter((ligne) => keys.includes(ligne.key))
-      .map((ligne) => ligne.champs)
 
-  return {
-    pending: write.isPending,
-    decideGroupe: (groupe: Groupe, action: "validate" | "reject" | "resubmit") =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) =>
-          withStatut(
-            g,
-            action === "validate"
-              ? "ATRAITER"
-              : action === "reject"
-                ? "REJETEE"
-                : "AVALIDER",
-          ),
-        request: (modifieLe) =>
-          unwrap(
-            api.POST("/api/suggestions/groupes/{groupe_id}/decision", {
-              params: path(groupe),
-              body: { action, ...expected(modifieLe) },
-            }),
-          ),
-      }),
-    decideLignes: (
-      groupe: Groupe,
-      keys: string[],
-      action: "validate" | "reject" | "resubmit",
-    ) =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) =>
-          action === "resubmit" &&
-          g.statut === "REJETEE" &&
-          // Lignes refused one by one go back to validate on their own
-          !g.lignes.some((ligne) => ligne.capacites.remettre_a_valider)
-            ? withStatut(g, "AVALIDER")
-            : withStatut(
-                g,
-                action === "validate"
-                  ? "ATRAITER"
-                  : action === "reject"
-                    ? "REJETEE"
-                    : "AVALIDER",
-                keys,
-              ),
-        // Designated by their key: a ligne may also be split by acteur
-        request: (modifieLe) =>
-          unwrap(
-            api.POST("/api/suggestions/groupes/{groupe_id}/lignes/decision", {
-              params: path(groupe),
-              body: { cles: keys, action, ...expected(modifieLe) },
-            }),
-          ),
-      }),
-    upsertProposition: (
-      groupe: Groupe,
-      // The ligne may not exist yet (new correction of the localisation)
-      ligne: Pick<Ligne, "key" | "champs">,
-      modele: Modele,
-      valeurs: Record<string, string>,
-    ) =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) => withProposition(g, ligne.key, modele, valeurs),
-        request: (modifieLe) =>
-          unwrap(
-            api.PUT("/api/suggestions/groupes/{groupe_id}/propositions", {
-              params: path(groupe),
-              body: {
-                suggestion_modele: modele,
-                champs: ligne.champs,
-                valeurs,
-                ...expected(modifieLe),
-              },
-            }),
-          ),
-      }),
-    deleteProposition: (groupe: Groupe, ligne: Ligne, modele: Modele) =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) => withProposition(g, ligne.key, modele, null),
-        request: (modifieLe) =>
-          unwrap(
-            api.DELETE("/api/suggestions/groupes/{groupe_id}/propositions", {
-              params: {
-                ...path(groupe),
-                query: {
+  const { mutateAsync } = write
+  // Stable across renders: the rows of the page are memoized on it
+  return useMemo(() => {
+    const path = (groupe: Groupe) => ({ path: { groupe_id: groupe.id } })
+    const expected = (modifieLe: string) => ({ expected_modifie_le: modifieLe })
+    const champsOf = (groupe: Groupe, keys: string[]) =>
+      groupe.lignes
+        .filter((ligne) => keys.includes(ligne.key))
+        .map((ligne) => ligne.champs)
+    return {
+      decideGroupe: (groupe: Groupe, action: "validate" | "reject" | "resubmit") =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) =>
+            withStatut(
+              g,
+              action === "validate"
+                ? "ATRAITER"
+                : action === "reject"
+                  ? "REJETEE"
+                  : "AVALIDER",
+            ),
+          request: (modifieLe) =>
+            unwrap(
+              api.POST("/api/suggestions/groupes/{groupe_id}/decision", {
+                params: path(groupe),
+                body: { action, ...expected(modifieLe) },
+              }),
+            ),
+        }),
+      decideLignes: (
+        groupe: Groupe,
+        keys: string[],
+        action: "validate" | "reject" | "resubmit",
+      ) =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) =>
+            action === "resubmit" &&
+            g.statut === "REJETEE" &&
+            // Lignes refused one by one go back to validate on their own
+            !g.lignes.some((ligne) => ligne.capacites.remettre_a_valider)
+              ? withStatut(g, "AVALIDER")
+              : withStatut(
+                  g,
+                  action === "validate"
+                    ? "ATRAITER"
+                    : action === "reject"
+                      ? "REJETEE"
+                      : "AVALIDER",
+                  keys,
+                ),
+          // Designated by their key: a ligne may also be split by acteur
+          request: (modifieLe) =>
+            unwrap(
+              api.POST("/api/suggestions/groupes/{groupe_id}/lignes/decision", {
+                params: path(groupe),
+                body: { cles: keys, action, ...expected(modifieLe) },
+              }),
+            ),
+        }),
+      upsertProposition: (
+        groupe: Groupe,
+        // The ligne may not exist yet (new correction of the localisation)
+        ligne: Pick<Ligne, "key" | "champs">,
+        modele: Modele,
+        valeurs: Record<string, string>,
+      ) =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) => withProposition(g, ligne.key, modele, valeurs),
+          request: (modifieLe) =>
+            unwrap(
+              api.PUT("/api/suggestions/groupes/{groupe_id}/propositions", {
+                params: path(groupe),
+                body: {
                   suggestion_modele: modele,
                   champs: ligne.champs,
+                  valeurs,
                   ...expected(modifieLe),
                 },
-              },
-            }),
-          ),
-      }),
-    report: (groupe: Groupe, modele: Modele, keys?: string[]) =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) => withReport(g, modele, keys),
-        request: (modifieLe) =>
-          unwrap(
-            api.POST("/api/suggestions/groupes/{groupe_id}/report", {
-              params: path(groupe),
-              body: {
-                target: modele === "RevisionActeur" ? "correction" : "parent",
-                champs: keys ? champsOf(groupe, keys) : null,
-                ...expected(modifieLe),
-              },
-            }),
-          ),
-      }),
-    restore: (groupe: Groupe, keys?: string[]) =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) => withRestore(g, keys),
-        request: (modifieLe) =>
-          unwrap(
-            api.POST("/api/suggestions/groupes/{groupe_id}/restore", {
-              params: path(groupe),
-              body: {
-                champs: keys ? champsOf(groupe, keys) : null,
-                ...expected(modifieLe),
-              },
-            }),
-          ),
-      }),
-    empty: (groupe: Groupe, keys?: string[]) =>
-      write.mutateAsync({
-        groupe,
-        optimistic: (g) => withEmpty(g, keys),
-        request: (modifieLe) =>
-          unwrap(
-            api.POST("/api/suggestions/groupes/{groupe_id}/empty", {
-              params: path(groupe),
-              body: {
-                champs: keys ? champsOf(groupe, keys) : null,
-                ...expected(modifieLe),
-              },
-            }),
-          ),
-      }),
-  }
+              }),
+            ),
+        }),
+      deleteProposition: (groupe: Groupe, ligne: Ligne, modele: Modele) =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) => withProposition(g, ligne.key, modele, null),
+          request: (modifieLe) =>
+            unwrap(
+              api.DELETE("/api/suggestions/groupes/{groupe_id}/propositions", {
+                params: {
+                  ...path(groupe),
+                  query: {
+                    suggestion_modele: modele,
+                    champs: ligne.champs,
+                    ...expected(modifieLe),
+                  },
+                },
+              }),
+            ),
+        }),
+      report: (groupe: Groupe, modele: Modele, keys?: string[]) =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) => withReport(g, modele, keys),
+          request: (modifieLe) =>
+            unwrap(
+              api.POST("/api/suggestions/groupes/{groupe_id}/report", {
+                params: path(groupe),
+                body: {
+                  target: modele === "RevisionActeur" ? "correction" : "parent",
+                  champs: keys ? champsOf(groupe, keys) : null,
+                  ...expected(modifieLe),
+                },
+              }),
+            ),
+        }),
+      restore: (groupe: Groupe, keys?: string[]) =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) => withRestore(g, keys),
+          request: (modifieLe) =>
+            unwrap(
+              api.POST("/api/suggestions/groupes/{groupe_id}/restore", {
+                params: path(groupe),
+                body: {
+                  champs: keys ? champsOf(groupe, keys) : null,
+                  ...expected(modifieLe),
+                },
+              }),
+            ),
+        }),
+      empty: (groupe: Groupe, keys?: string[]) =>
+        mutateAsync({
+          groupe,
+          optimistic: (g) => withEmpty(g, keys),
+          request: (modifieLe) =>
+            unwrap(
+              api.POST("/api/suggestions/groupes/{groupe_id}/empty", {
+                params: path(groupe),
+                body: {
+                  champs: keys ? champsOf(groupe, keys) : null,
+                  ...expected(modifieLe),
+                },
+              }),
+            ),
+        }),
+    }
+  }, [api, mutateAsync])
 }
 
 export type GroupeActions = ReturnType<typeof useGroupeActions>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { useMassAction, useMassPreview, useTaches } from "../../api/masse"
 import { useGroupeActions } from "../../api/mutations"
@@ -35,6 +35,7 @@ import {
   type ListFilter,
   type Selection,
 } from "../../state/selection"
+import { useStableCallback } from "../../state/useStableCallback"
 import { WaButton, WaSpinner } from "../../wa"
 import { GroupeModal } from "../groupe-modal/GroupeModal"
 import { CohorteHeader } from "./CohorteHeader"
@@ -161,9 +162,13 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
     cohorteId,
     pageGroupes.map((g) => g.id),
   )
+  // Stable handlers: the rows of the page are memoized on them
+  const onToggle = useStableCallback((id: string) =>
+    setSelection((current) => toggle(current, id)),
+  )
   const checkboxes = {
     isChecked: (id: string) => isSelected(selection, id),
-    onToggle: (id: string) => setSelection((current) => toggle(current, id)),
+    onToggle,
     pageChecked: pageFullySelected(selection, pageIds),
     onTogglePage: (checked: boolean) =>
       setSelection((current) => togglePage(current, pageIds, checked)),
@@ -183,11 +188,11 @@ export function CohorteScreen({ cohorteId }: { cohorteId: number }) {
   const modalGroupeId = search.groupe && tabs.length ? Number(search.groupe) : null
   const modalTab = tabs.find((tab) => tab === search.onglet) ?? tabs[0]
   const ongletParam = (tab: ModalTab) => (tab === tabs[0] ? undefined : tab)
-  const openModal = (groupe: Groupe, tab: ModalTab = tabs[0]) => {
+  const openModal = useStableCallback((groupe: Groupe, tab: ModalTab = tabs[0]) => {
     if (tab) {
       setSearch({ groupe: String(groupe.id), onglet: ongletParam(tab) })
     }
-  }
+  })
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -470,7 +475,11 @@ function useCursor(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scrolls on moves only
   }, [current])
 
-  const set = (value: string, toTop = false) => setState({ value, toTop })
+  // Stable: given to the memoized rows
+  const set = useCallback(
+    (value: string, toTop = false) => setState({ value, toTop }),
+    [],
+  )
   const clear = () => setState({ value: null, cleared: true })
   const move = (delta: 1 | -1, toTop = false) => {
     const index = current ? positions.indexOf(current) : -1
