@@ -13,7 +13,11 @@ from unit_tests.data.models.suggestion_factory import (
     SuggestionGroupeFactory,
     SuggestionUnitaireFactory,
 )
-from unit_tests.qfdmo.acteur_factory import ActeurFactory, RevisionActeurFactory
+from unit_tests.qfdmo.acteur_factory import (
+    ActeurFactory,
+    ActeurTypeFactory,
+    RevisionActeurFactory,
+)
 
 API = "/api/suggestions"
 AVALIDER = SuggestionStatut.AVALIDER
@@ -31,6 +35,8 @@ def client(client):
 @pytest.fixture
 def villes():
     """1 groupe « PARIS → Paris » of 3 acteurs, A3 having a correction."""
+    # RevisionActeur.save() falls back to ActeurType code « commerce » when applying.
+    acteur_type = ActeurTypeFactory(code="commerce")
     cohorte = SuggestionCohorteFactory(
         identifiant_action="dag_villes",
         type_action=SuggestionAction.ENRICH_ACTEURS_VILLES_TYPO,
@@ -41,7 +47,10 @@ def villes():
     )
     for identifiant in ACTEURS:
         ActeurFactory(
-            identifiant_unique=identifiant, nom=f"Nom {identifiant}", ville="PARIS"
+            identifiant_unique=identifiant,
+            nom=f"Nom {identifiant}",
+            ville="PARIS",
+            acteur_type=acteur_type,
         )
         SuggestionUnitaireFactory(
             suggestion_groupe=groupe,
@@ -50,7 +59,9 @@ def villes():
             champs=["ville"],
             valeurs=["Paris"],
         )
-    RevisionActeurFactory(identifiant_unique="A3", ville="PARIS")
+    RevisionActeurFactory(
+        identifiant_unique="A3", ville="PARIS", acteur_type=acteur_type
+    )
     return cohorte, groupe
 
 
