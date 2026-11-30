@@ -41,6 +41,8 @@ from django.db.models import (
     F,
     Func,
     IntegerField,
+    Max,
+    Min,
     OuterRef,
     Q,
     QuerySet,
@@ -324,14 +326,46 @@ def _acteur_value_builder(context: FilterContext, spec, operator, value) -> Q:
 # --- Registry ---
 
 
+def cohorte_sus(cohorte: SuggestionCohorte) -> QuerySet[SuggestionUnitaire]:
+    """SuggestionUnitaire of the cohorte.
+
+    The groupes of a cohorte are created together, so their ids are (almost)
+    contiguous: bounding `suggestion_groupe_id` by them changes nothing to the
+    rows but lets PostgreSQL scan only that range of the index on the SU, instead
+    of the whole table (or of the index from the first groupe of all cohortes)."""
+    bounds = _groupe_id_bounds(cohorte)
+    if bounds is None:
+        return SuggestionUnitaire.objects.none()
+    low, high = bounds
+    return SuggestionUnitaire.objects.filter(
+        suggestion_groupe_id__gte=low,
+        suggestion_groupe_id__lte=high,
+        suggestion_groupe__suggestion_cohorte=cohorte,
+    )
+
+
+def _groupe_id_bounds(cohorte: SuggestionCohorte) -> tuple[int, int] | None:
+    """Lowest and highest groupe id of the cohorte, kept on the instance (once
+    per request). Grouped by statut: an index-only scan of (cohorte, statut, id),
+    where a plain MIN / MAX walks the primary key of every groupe."""
+    if not hasattr(cohorte, "_groupe_id_bounds"):
+        rows = list(
+            cohorte.suggestion_groupes.order_by()
+            .values("statut")
+            .annotate(low=Min("id"), high=Max("id"))
+        )
+        cohorte._groupe_id_bounds = (
+            (min(r["low"] for r in rows), max(r["high"] for r in rows))
+            if rows
+            else None
+        )
+    return cohorte._groupe_id_bounds
+
+
 def review_registry(cohorte: SuggestionCohorte) -> FieldRegistry:
     tuples = ordered_champs(
         tuple(champs)
-        for champs in SuggestionUnitaire.objects.filter(
-            suggestion_groupe__suggestion_cohorte=cohorte
-        )
-        .values_list("champs", flat=True)
-        .distinct()
+        for champs in cohorte_sus(cohorte).values_list("champs", flat=True).distinct()
     )
     champ_choices = tuple(
         (champ, champ) for champ in sorted({champ for t in tuples for champ in t})
@@ -542,9 +576,7 @@ def filtered_ligne_rows(
         registry = review_registry(cohorte)
     by_acteur = is_by_acteur(cohorte)
     queryset = apply_filter(
-        SuggestionUnitaire.objects.filter(
-            suggestion_groupe__suggestion_cohorte=cohorte
-        ),
+        cohorte_sus(cohorte),
         filtre,
         registry,
         filter_context("lignes", by_acteur),
@@ -576,16 +608,18 @@ def lignes_page(
         output_field=IntegerField(),
     )
     by_acteur = is_by_acteur(cohorte)
-    lignes = (
+    distinct_lignes = (
         filtered_ligne_rows(cohorte, filtre, tuples, afficher)
         .order_by()
         .annotate(target=TARGET if by_acteur else Value("", output_field=CharField()))
         .values("suggestion_groupe_id", "target", "champs")
         .distinct()
-        .annotate(rang=order)
-        .order_by("suggestion_groupe_id", "target", "rang", "champs")
     )
-    total = lignes.count()
+    # Counted without the rank of the champs, which only orders the page
+    total = distinct_lignes.count()
+    lignes = distinct_lignes.annotate(rang=order).order_by(
+        "suggestion_groupe_id", "target", "rang", "champs"
+    )
     offset = (page - 1) * page_size
     keys = [
         (
@@ -614,33 +648,60 @@ def ligne_key_expression(by_acteur: bool = False):
     )
 
 
-def count_lignes_by_statut(
-    rows: QuerySet[SuggestionUnitaire], by_acteur: bool = False
-) -> dict[str, int]:
-    """Lignes per (derived) statut, without loading them (the SU of a ligne share
-    their statut)."""
-    key = ligne_key_expression(by_acteur)
-    counts = {statut: 0 for statut in SuggestionStatut.values}
-    for row in (
+def _add_lignes(counts: dict[str, int], row: dict) -> None:
+    """Adds to `counts` the lignes of a group of rows of a same groupe statut, by
+    their (derived) statut: the SU of a ligne share their statut."""
+    groupe_statut = row["suggestion_groupe__statut"]
+    if groupe_statut == AVALIDER:
+        counts[AVALIDER] += row["open"]
+        counts[REJETEE] += row["refused"]
+        counts[ATRAITER] += row["total"] - row["open"] - row["refused"]
+    elif groupe_statut == REJETEE:
+        counts[REJETEE] += row["total"]
+    else:
+        counts[REJETEE] += row["refused"]
+        counts[groupe_statut] += row["total"] - row["refused"]
+
+
+def _lignes_by_champs(
+    cohorte: SuggestionCohorte, by_acteur: bool, avalider_only: bool = False
+) -> list[dict]:
+    """The SU of the cohorte in one pass, by (champs, statut of the groupe): its
+    lignes (all, still open, refused) and its groupes. A ligne has one champs and a
+    groupe one statut, so these counts add up across rows. Within a champs, a ligne
+    is its groupe (and its acteur, lignes by acteur): no text key to build."""
+    key = (
+        Concat(
+            Cast("suggestion_groupe_id", TextField()),
+            Value(":"),
+            TARGET,
+            output_field=TextField(),
+        )
+        if by_acteur
+        else F("suggestion_groupe_id")
+    )
+    rows = cohorte_sus(cohorte)
+    if avalider_only:
+        rows = rows.filter(suggestion_groupe__statut=AVALIDER)
+    return list(
         rows.order_by()
-        .values("suggestion_groupe__statut")
+        .values("champs", "suggestion_groupe__statut")
         .annotate(
             total=Count(key, distinct=True),
             open=Count(key, distinct=True, filter=~Q(statut__in=[ATRAITER, REJETEE])),
             refused=Count(key, distinct=True, filter=Q(statut=REJETEE)),
+            groupes=Count("suggestion_groupe_id", distinct=True),
         )
-    ):
-        groupe_statut = row["suggestion_groupe__statut"]
-        if groupe_statut == AVALIDER:
-            counts[AVALIDER] += row["open"]
-            counts[REJETEE] += row["refused"]
-            counts[ATRAITER] += row["total"] - row["open"] - row["refused"]
-        elif groupe_statut == REJETEE:
-            counts[REJETEE] += row["total"]
-        else:
-            counts[REJETEE] += row["refused"]
-            counts[groupe_statut] += row["total"] - row["refused"]
-    return counts
+    )
+
+
+def _shown(row: dict, vue: Vue, afficher: Afficher | None) -> int:
+    """Elements of the view in a row of `_lignes_by_champs`, for « afficher »."""
+    if afficher == "avalider":
+        if row["suggestion_groupe__statut"] != AVALIDER:
+            return 0
+        return row["groupes"] if vue == "groupes" else row["open"]
+    return row["groupes"] if vue == "groupes" else row["total"]
 
 
 def stats(
@@ -652,12 +713,19 @@ def stats(
 ) -> dict:
     """Counters of the header (unit of the view, all statuts, on the whole
     cohorte: neither the filter, the tuples nor « afficher » change them), size of
-    each view, and counts per tuple."""
-    registry = review_registry(cohorte) if filtre else None
+    each view, and counts per tuple.
+
+    Without filter, the lignes are counted in a single pass over the SU of the
+    cohorte (`_lignes_by_champs`), the rest is derived from it."""
     by_acteur = is_by_acteur(cohorte)
-    key = ligne_key_expression(by_acteur)
+    rows = []
+    if vue == "lignes":
+        # The counters of the header need every ligne
+        rows = _lignes_by_champs(cohorte, by_acteur)
+    elif not filtre:
+        rows = _lignes_by_champs(cohorte, by_acteur, afficher == "avalider")
+    counts = {statut: 0 for statut in SuggestionStatut.values}
     if vue == "groupes":
-        counts = {statut: 0 for statut in SuggestionStatut.values}
         for row in (
             cohorte.suggestion_groupes.order_by()
             .values("statut")
@@ -665,20 +733,55 @@ def stats(
         ):
             counts[row["statut"]] = row["n"]
     else:
-        counts = count_lignes_by_statut(
-            SuggestionUnitaire.objects.filter(
-                suggestion_groupe__suggestion_cohorte=cohorte
-            ),
-            by_acteur,
-        )
+        for row in rows:
+            _add_lignes(counts, row)
 
+    registry = review_registry(cohorte) if filtre else None
     nb_groupes = filtered_groupes(cohorte, filtre, tuples, afficher, registry).count()
+    if filtre:
+        nb_lignes, by_tuple = _filtered_counts(
+            cohorte, vue, filtre, tuples, afficher, registry, by_acteur
+        )
+    else:
+        by_tuple: dict[tuple[str, ...], int] = {}
+        lignes_by_tuple: dict[tuple[str, ...], int] = {}
+        for row in rows:
+            champs = tuple(row["champs"])
+            by_tuple[champs] = by_tuple.get(champs, 0) + _shown(row, vue, afficher)
+            lignes_by_tuple[champs] = lignes_by_tuple.get(champs, 0) + _shown(
+                row, "lignes", afficher
+            )
+        wanted = {tuple(champs) for champs in tuples}
+        nb_lignes = sum(
+            n for champs, n in lignes_by_tuple.items() if not wanted or champs in wanted
+        )
+        by_tuple = {champs: n for champs, n in by_tuple.items() if n}
+    return {
+        "compteurs": counts,
+        "totaux_vues": {"groupes": nb_groupes, "lignes": nb_lignes},
+        "tuples": [
+            {"champs": list(champs), "count": by_tuple[champs]}
+            for champs in ordered_champs(by_tuple)
+        ],
+    }
+
+
+def _filtered_counts(
+    cohorte: SuggestionCohorte,
+    vue: Vue,
+    filtre: dict,
+    tuples: list[list[str]],
+    afficher: Afficher | None,
+    registry: FieldRegistry,
+    by_acteur: bool,
+) -> tuple[int, dict[tuple[str, ...], int]]:
+    """Size of the Lignes view and counts per tuple, under an advanced filter."""
+    key = ligne_key_expression(by_acteur)
     nb_lignes = (
         filtered_ligne_rows(cohorte, filtre, tuples, afficher, registry)
         .order_by()
         .aggregate(n=Count(key, distinct=True))["n"]
     )
-
     if vue == "groupes":
         tuple_counts = (
             SuggestionUnitaire.objects.filter(
@@ -697,15 +800,7 @@ def stats(
             .values("champs")
             .annotate(n=Count(key, distinct=True))
         )
-    by_tuple = {tuple(row["champs"]): row["n"] for row in tuple_counts}
-    return {
-        "compteurs": counts,
-        "totaux_vues": {"groupes": nb_groupes, "lignes": nb_lignes},
-        "tuples": [
-            {"champs": list(champs), "count": by_tuple[champs]}
-            for champs in ordered_champs(by_tuple)
-        ],
-    }
+    return nb_lignes, {tuple(row["champs"]): row["n"] for row in tuple_counts}
 
 
 def parse_tuples(raw: list[str]) -> list[list[str]]:

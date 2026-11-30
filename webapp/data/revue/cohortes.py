@@ -3,7 +3,16 @@ logs."""
 
 from datetime import date
 
-from django.db.models import Count, Func, TextField
+from django.db.models import (
+    Count,
+    Exists,
+    Func,
+    IntegerField,
+    OuterRef,
+    QuerySet,
+    Subquery,
+    TextField,
+)
 from django.shortcuts import get_object_or_404
 
 from data.models.suggestion import (
@@ -71,9 +80,33 @@ SORTS = {
 DEFAULT_SORT = "-cree_le"
 
 
-def revue_cohortes():
-    """Reviewable cohortes having at least one groupe."""
-    return SuggestionCohorte.objects.cohortes_with_groupes(REVUE_TYPE_ACTIONS)
+def revue_cohortes() -> QuerySet[SuggestionCohorte]:
+    """Reviewable cohortes having at least one groupe. Their counts of groupes are
+    set on the cohortes of a page by `attach_counts`: counting the groupes of every
+    cohorte (a join on all the groupes) is only done to sort on them."""
+    return SuggestionCohorte.objects.filter(
+        Exists(SuggestionGroupe.objects.filter(suggestion_cohorte_id=OuterRef("pk"))),
+        type_action__in=REVUE_TYPE_ACTIONS,
+    )
+
+
+def _count_groupes(**filters) -> Subquery:
+    """Number of groupes of the outer cohorte (index (cohorte, statut, id))."""
+    return Subquery(
+        SuggestionGroupe.objects.filter(suggestion_cohorte_id=OuterRef("pk"), **filters)
+        .order_by()
+        .values("suggestion_cohorte_id")
+        .annotate(n=Count("id"))
+        .values("n"),
+        output_field=IntegerField(),
+    )
+
+
+# Sorts on counts of groupes, annotated only when asked
+COUNT_SORTS = {
+    "total_groupes": _count_groupes,
+    "nb_avalider": lambda: _count_groupes(statut=SuggestionStatut.AVALIDER),
+}
 
 
 def get_revue_cohorte(cohorte_id: int) -> SuggestionCohorte:
@@ -112,7 +145,11 @@ def cohortes_page(
         queryset = queryset.filter(cree_le__date__gte=cree_apres)
     if cree_avant:
         queryset = queryset.filter(cree_le__date__lte=cree_avant)
-    items, total = paginate(queryset.order_by(*_order_by(tri)), page, page_size)
+    order_by = _order_by(tri)
+    for field, count in COUNT_SORTS.items():
+        if field in {name.removeprefix("-") for name in order_by}:
+            queryset = queryset.annotate(**{field: count()})
+    items, total = paginate(queryset.order_by(*order_by), page, page_size)
     attach_counts(items)
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
@@ -141,6 +178,7 @@ def attach_counts(cohortes: list[SuggestionCohorte]) -> None:
             statut: groupes.get(cohorte.id, {}).get(statut, 0)
             for statut in SuggestionStatut.values
         }
+        cohorte.total_groupes = sum(cohorte.compteurs.values())
         cohorte.logs = {
             level: logs.get(cohorte.id, {}).get(level, 0)
             for level in SUGGESTION_LOG_LEVELS_BY_GRAVITY

@@ -1,3 +1,5 @@
+import { memo } from "react"
+
 import type { GroupeActions } from "../../api/mutations"
 import type { Groupe, Ligne, Modele, Policy } from "../../api/types"
 import { StatutPill } from "../../components/common/Pill"
@@ -157,19 +159,21 @@ export type Checkboxes = {
 export function RowCheckbox({
   id,
   label,
-  checkboxes,
+  checked,
+  onToggle,
 }: {
   id: string
   label: string
-  checkboxes: Checkboxes
+  checked: boolean
+  onToggle: (id: string) => void
 }) {
   return (
     <td className="chk" onClick={(event) => event.stopPropagation()}>
       <input
         type="checkbox"
         aria-label={label}
-        checked={checkboxes.isChecked(id)}
-        onChange={() => checkboxes.onToggle(id)}
+        checked={checked}
+        onChange={() => onToggle(id)}
       />
     </td>
   )
@@ -198,21 +202,22 @@ function GroupeHeaderRow({
   groupe,
   policy,
   actions,
-  cursor,
+  isCursor,
   onCursor,
   onOpen,
-  checkboxes,
+  checked,
+  onToggle,
 }: {
   groupe: Groupe
   policy: Policy
   actions: GroupeActions
-  cursor: string | null
+  isCursor: boolean
   onCursor: (cursor: string) => void
   onOpen: (groupe: Groupe, tab: ModalTab) => void
-  checkboxes: Checkboxes
+  checked: boolean
+  onToggle: (id: string) => void
 }) {
   const { acteur } = groupe
-  const isCursor = cursor === groupeCursor(groupe)
   return (
     <tr
       className={`ghead st-${groupe.statut}${PROCESSING.includes(groupe.statut) ? " ro" : ""}${isCursor ? " cur" : ""}`}
@@ -222,7 +227,8 @@ function GroupeHeaderRow({
       <RowCheckbox
         id={String(groupe.id)}
         label={`Sélectionner le groupe ${groupe.id}`}
-        checkboxes={checkboxes}
+        checked={checked}
+        onToggle={onToggle}
       />
       <td colSpan={2}>
         <div className="gh">
@@ -387,13 +393,14 @@ function LignesProgress({ groupe }: { groupe: Groupe }) {
   )
 }
 
-/** A ligne de suggestion: one row of the comparison table, as in the admin. */
-export function LigneRow({
+/** A ligne de suggestion: one row of the comparison table, as in the admin.
+ * Memoized: moving the cursor only renders the rows it leaves and reaches. */
+export const LigneRow = memo(function LigneRow({
   groupe,
   policy,
   ligne,
   actions,
-  cursor,
+  isCursor = false,
   onCursor,
   lead,
 }: {
@@ -401,7 +408,7 @@ export function LigneRow({
   policy: Policy
   ligne: Ligne
   actions: GroupeActions
-  cursor?: string | null
+  isCursor?: boolean
   onCursor?: (cursor: string) => void
   /** Cells before the comparison columns (view « Lignes »), else a gutter */
   lead?: React.ReactNode
@@ -409,7 +416,7 @@ export function LigneRow({
   const id = ligneCursor(ligne.key)
   return (
     <tr
-      className={`ln st-${ligne.statut}${PROCESSING.includes(ligne.statut) ? " ro" : ""}${cursor === id ? " cur" : ""}`}
+      className={`ln st-${ligne.statut}${PROCESSING.includes(ligne.statut) ? " ro" : ""}${isCursor ? " cur" : ""}`}
       data-cursor={onCursor ? id : undefined}
       onClick={() => onCursor?.(id)}
     >
@@ -468,7 +475,7 @@ export function LigneRow({
       </td>
     </tr>
   )
-}
+})
 
 /** Decision buttons of a groupe header row. */
 function GroupeActionsButtons({
@@ -551,32 +558,72 @@ export function GroupesView({
         </tr>
       </thead>
       {groupes.map((groupe) => (
-        <tbody
+        <GroupeBody
           key={groupe.id}
-          className={`gbody st-${groupe.statut}${cursor === groupeCursor(groupe) ? " gfocus" : ""}`}
-        >
-          <GroupeHeaderRow
-            groupe={groupe}
-            policy={policy}
-            actions={actions}
-            cursor={cursor}
-            onCursor={onCursor}
-            onOpen={onOpen}
-            checkboxes={checkboxes}
-          />
-          {groupe.lignes.map((ligne) => (
-            <LigneRow
-              key={ligne.key}
-              groupe={groupe}
-              policy={policy}
-              ligne={ligne}
-              actions={actions}
-              cursor={cursor}
-              onCursor={onCursor}
-            />
-          ))}
-        </tbody>
+          groupe={groupe}
+          policy={policy}
+          actions={actions}
+          // Only the groupes the cursor leaves or reaches are rendered again
+          cursor={cursorOf(cursor) === groupe.id ? cursor : null}
+          onCursor={onCursor}
+          onOpen={onOpen}
+          checked={checkboxes.isChecked(String(groupe.id))}
+          onToggle={checkboxes.onToggle}
+        />
       ))}
     </table>
   )
 }
+
+/** Groupe of a cursor position: « g:<id> » or « l:<id>:<champs> ». */
+const cursorOf = (cursor: string | null) =>
+  cursor ? Number(cursor.split(":")[1]) : null
+
+/** A groupe: its header row, then its lignes. */
+const GroupeBody = memo(function GroupeBody({
+  groupe,
+  policy,
+  actions,
+  cursor,
+  onCursor,
+  onOpen,
+  checked,
+  onToggle,
+}: {
+  groupe: Groupe
+  policy: Policy
+  actions: GroupeActions
+  /** Cursor position, when it is in this groupe */
+  cursor: string | null
+  onCursor: (cursor: string) => void
+  onOpen: (groupe: Groupe, tab: ModalTab) => void
+  checked: boolean
+  onToggle: (id: string) => void
+}) {
+  const isCursor = cursor === groupeCursor(groupe)
+  return (
+    <tbody className={`gbody st-${groupe.statut}${isCursor ? " gfocus" : ""}`}>
+      <GroupeHeaderRow
+        groupe={groupe}
+        policy={policy}
+        actions={actions}
+        isCursor={isCursor}
+        onCursor={onCursor}
+        onOpen={onOpen}
+        checked={checked}
+        onToggle={onToggle}
+      />
+      {groupe.lignes.map((ligne) => (
+        <LigneRow
+          key={ligne.key}
+          groupe={groupe}
+          policy={policy}
+          ligne={ligne}
+          actions={actions}
+          isCursor={cursor === ligneCursor(ligne.key)}
+          onCursor={onCursor}
+        />
+      ))}
+    </tbody>
+  )
+})

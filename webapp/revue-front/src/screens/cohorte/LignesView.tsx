@@ -1,5 +1,7 @@
+import { memo } from "react"
+
 import type { GroupeActions } from "../../api/mutations"
-import type { Groupe, LignePage, Policy } from "../../api/types"
+import type { Groupe, Ligne, LignePage, Policy } from "../../api/types"
 import {
   type Checkboxes,
   cmpTableClass,
@@ -63,50 +65,17 @@ export function LignesView({
             return null
           }
           return (
-            <LigneRow
+            <LigneItem
               key={item.key}
               groupe={groupe}
-              policy={policy}
               ligne={ligne}
+              policy={policy}
               actions={actions}
-              cursor={cursor}
+              isCursor={cursor === ligneCursor(ligne.key)}
               onCursor={onCursor}
-              lead={
-                <>
-                  <RowCheckbox
-                    id={ligne.key}
-                    label={`Sélectionner la ligne ${ligne.champs.join(", ")} du groupe ${groupe.id}`}
-                    checkboxes={checkboxes}
-                  />
-                  <td className="num">
-                    {policy.tabs.length > 0 ? (
-                      <button
-                        type="button"
-                        className="lk mono"
-                        title="Détail du groupe"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onCursor(ligneCursor(ligne.key))
-                          onOpen(groupe)
-                        }}
-                      >
-                        {groupe.id}
-                      </button>
-                    ) : (
-                      <span className="mono">{groupe.id}</span>
-                    )}
-                  </td>
-                  <td>
-                    <span className="nom">
-                      {ligne.target?.nom || groupe.acteur.nom || "—"}
-                    </span>
-                    <span className="sub">
-                      {ligne.target?.identifiant_unique ??
-                        groupe.acteur.identifiant_unique}
-                    </span>
-                  </td>
-                </>
-              }
+              onOpen={onOpen}
+              checked={checkboxes.isChecked(ligne.key)}
+              onToggle={checkboxes.onToggle}
             />
           )
         })}
@@ -114,3 +83,72 @@ export function LignesView({
     </table>
   )
 }
+
+/** A row of the view: checkbox, groupe and acteur, then the ligne. Memoized:
+ * moving the cursor only renders the rows it leaves and reaches. */
+const LigneItem = memo(function LigneItem({
+  groupe,
+  ligne,
+  policy,
+  actions,
+  isCursor,
+  onCursor,
+  onOpen,
+  checked,
+  onToggle,
+}: {
+  groupe: Groupe
+  ligne: Ligne
+  policy: Policy
+  actions: GroupeActions
+  isCursor: boolean
+  onCursor: (cursor: string) => void
+  onOpen: (groupe: Groupe, tab?: ModalTab) => void
+  checked: boolean
+  onToggle: (id: string) => void
+}) {
+  return (
+    <LigneRow
+      groupe={groupe}
+      policy={policy}
+      ligne={ligne}
+      actions={actions}
+      isCursor={isCursor}
+      onCursor={onCursor}
+      lead={
+        <>
+          <RowCheckbox
+            id={ligne.key}
+            label={`Sélectionner la ligne ${ligne.champs.join(", ")} du groupe ${groupe.id}`}
+            checked={checked}
+            onToggle={onToggle}
+          />
+          <td className="num">
+            {policy.tabs.length > 0 ? (
+              <button
+                type="button"
+                className="lk mono"
+                title="Détail du groupe"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onCursor(ligneCursor(ligne.key))
+                  onOpen(groupe)
+                }}
+              >
+                {groupe.id}
+              </button>
+            ) : (
+              <span className="mono">{groupe.id}</span>
+            )}
+          </td>
+          <td>
+            <span className="nom">{ligne.target?.nom || groupe.acteur.nom || "—"}</span>
+            <span className="sub">
+              {ligne.target?.identifiant_unique ?? groupe.acteur.identifiant_unique}
+            </span>
+          </td>
+        </>
+      }
+    />
+  )
+})
