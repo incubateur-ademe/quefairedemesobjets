@@ -334,7 +334,8 @@ def mass_preview(request: HttpRequest, cohorte_id: int, payload: MassSelectionIn
 )
 def mass_action(request: HttpRequest, cohorte_id: int, payload: MassActionIn):
     """Runs a mass action. The filter of a « tout le filtre » selection is applied
-    again by the server. Large reports run in the background (202), see /taches."""
+    again by the server. Actions on more than 100 elements run in the background
+    (202), see /taches."""
     cohorte = get_revue_cohorte(cohorte_id)
     selection = masse.resolve(cohorte, payload.dict())
     result = masse.run(selection, payload.action, request.auth)
@@ -345,5 +346,5 @@ def mass_action(request: HttpRequest, cohorte_id: int, payload: MassActionIn):
     "/cohortes/{cohorte_id}/taches", response={200: list[TacheOut], 404: ErrorOut}
 )
 def taches(request: HttpRequest, cohorte_id: int):
-    """Background tasks launched on the cohorte (large reports), most recent first."""
+    """Background tasks of the cohorte (large mass actions), most recent first."""
     return cohorte_taches(get_revue_cohorte(cohorte_id))

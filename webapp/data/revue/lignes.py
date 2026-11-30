@@ -13,6 +13,7 @@ AVALIDER anymore, otherwise ATRAITER when all its SU are validated.
 
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from core.models.constants import EMPTY_ACTEUR_FIELD
 from data.models.suggestion import (
@@ -136,6 +137,31 @@ class _Objects:
         self.parent_values = field_values(parent, champs) if parent else None
 
 
+@dataclass
+class Targets:
+    """Acteur and RevisionActeur targeted by the lignes (lignes by acteur), by
+    identifiant_unique."""
+
+    acteurs: dict[str, Acteur]
+    revisions: dict[str, RevisionActeur]
+
+
+def load_targets(groupes: Iterable[SuggestionGroupe]) -> Targets:
+    """Targets of the lignes of the groupes, in two queries."""
+    ids = list(
+        {
+            target_of(su)
+            for groupe in groupes
+            for su in groupe.suggestion_unitaires.all()
+        }
+        - {""}
+    )
+    return Targets(
+        acteurs=Acteur.objects.in_bulk(ids),
+        revisions=RevisionActeur.objects.in_bulk(ids),
+    )
+
+
 class _GroupeContext:
     """Objects of a groupe, loaded once for all its lignes."""
 
@@ -144,6 +170,7 @@ class _GroupeContext:
         groupe: SuggestionGroupe,
         nb_enfants: dict[str, int],
         policy: ReviewPolicy,
+        targets: "Targets | None" = None,
     ):
         self.groupe = groupe
         self.policy = policy
@@ -156,20 +183,19 @@ class _GroupeContext:
         self.objects = _Objects(self.acteur, self.revision, self.parent, champs)
         self.objects_by_target: dict[str, _Objects] = {}
         if policy.lignes_by_acteur:
-            self._load_targets(champs)
+            self._load_targets(champs, targets or load_targets([groupe]))
 
-    def _load_targets(self, champs: list[str]):
-        """One acteur per ligne: its Acteur and RevisionActeur, loaded at once.
-        A SU on the parent targets an acteur which is itself a parent."""
+    def _load_targets(self, champs: list[str], loaded: "Targets"):
+        """One acteur per ligne: its Acteur and RevisionActeur. A SU on the parent
+        targets an acteur which is itself a parent."""
         targets = {target_of(su) for su in self.sus} - {""}
-        acteurs = Acteur.objects.in_bulk(list(targets))
-        revisions = RevisionActeur.objects.in_bulk(list(targets))
         parents = {target_of(su) for su in self.sus if su.suggestion_modele == PARENT}
         for target in targets:
-            revision = revisions.get(target)
+            acteur = loaded.acteurs.get(target)
+            revision = loaded.revisions.get(target)
             is_parent = target in parents
             self.objects_by_target[target] = _Objects(
-                acteurs.get(target),
+                acteur,
                 None if is_parent else revision,
                 revision if is_parent else None,
                 champs,
@@ -421,10 +447,11 @@ def serialize_groupe(
     groupe: SuggestionGroupe,
     policy: ReviewPolicy,
     nb_enfants: dict[str, int] | None = None,
+    targets: Targets | None = None,
 ) -> dict:
     if nb_enfants is None:
         nb_enfants = count_enfants([groupe])
-    context = _GroupeContext(groupe, nb_enfants, policy)
+    context = _GroupeContext(groupe, nb_enfants, policy, targets)
     lignes = [
         _serialize_ligne(context, champs, policy, target)
         for target, champs in context.lignes()
@@ -493,8 +520,11 @@ def count_enfants(groupes: Iterable[SuggestionGroupe]) -> dict[str, int]:
 
 
 def serialize_groupes(groupes: list[SuggestionGroupe], policy: ReviewPolicy) -> list:
+    """Groupes of a page: the counts of enfants and the acteurs of the lignes
+    (lignes by acteur) are loaded once for the whole page."""
     nb_enfants = count_enfants(groupes)
-    return [serialize_groupe(groupe, policy, nb_enfants) for groupe in groupes]
+    targets = load_targets(groupes) if policy.lignes_by_acteur else None
+    return [serialize_groupe(groupe, policy, nb_enfants, targets) for groupe in groupes]
 
 
 def lignes_of(groupe: SuggestionGroupe) -> dict[tuple[str, ...], list]:

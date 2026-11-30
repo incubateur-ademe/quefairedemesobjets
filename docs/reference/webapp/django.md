@@ -42,6 +42,8 @@ Les actions admin `[SOURCE] Appliquer les suggestions au parent` et `[SOURCE] Ap
 
 Le seuil est défini par la constante `SUGGESTION_TASK_ASYNC_THRESHOLD` dans `webapp/data/admin.py`.
 
+L'écran de revue des cohortes a son propre seuil (`SUGGESTION_TASK_ASYNC_THRESHOLD` dans `webapp/data/revue/masse.py`, 100 éléments). Il s'applique à toutes les actions de masse : validation, refus, remise à valider, reports et restauration. Les éléments sont comptés dans l'unité de la vue (groupes ou lignes). Au-delà du seuil, l'action passe par django-tasks (`decide_task` ou `report_task`) et se suit dans le panneau « Tâches ».
+
 ### Développement local
 
 Depuis `webapp/` :

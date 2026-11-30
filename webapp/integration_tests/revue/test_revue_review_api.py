@@ -322,6 +322,23 @@ class TestStats:
         tuples = {tuple(t["champs"]): t["count"] for t in body["tuples"]}
         assert ("latitude", "longitude") in tuples
 
+    @pytest.mark.parametrize("vue", ["groupes", "lignes"])
+    def test_counters_ignore_the_filter_and_the_tuples(self, client, modification, vue):
+        _, everything = get(client, f"/cohortes/{modification.id}/stats", vue=vue)
+
+        _, filtered = get(
+            client,
+            f"/cohortes/{modification.id}/stats",
+            vue=vue,
+            tuples=["latitude,longitude"],
+            afficher="tout",
+            filtre=filtre(cond("ligne.valeur_correction", "eq", "")),
+        )
+
+        assert filtered["compteurs"] == everything["compteurs"]
+        # The size of the views does follow the filter
+        assert filtered["totaux_vues"] != everything["totaux_vues"]
+
 
 @pytest.fixture
 def groupe(superuser):

@@ -1,6 +1,6 @@
 /** Mass actions: preview of the counts, run, then refresh of the groupes shown on
- * the page (decided elements stay on screen). Large reports run as background
- * tasks, followed in the « Tâches » panel: the page is refreshed when one ends. */
+ * the page (decided elements stay on screen). Actions on more than 100 elements
+ * run as background tasks, followed in the « Tâches » panel: the page is refreshed when one ends. */
 import {
   keepPreviousData,
   type QueryClient,
@@ -185,7 +185,7 @@ export function useTaches(cohorteId: number, pageGroupeIds: number[]) {
       return
     }
     if (ended.some((tache) => tache.statut === "error")) {
-      notifyError("Le report en tâche de fond a échoué : voir le panneau Tâches")
+      notifyError("L’action en tâche de fond a échoué : voir le panneau Tâches")
     }
     invalidateCounts(queryClient, cohorteId)
     refreshGroupes(api, queryClient, cohorteId, page.current).catch((error) =>

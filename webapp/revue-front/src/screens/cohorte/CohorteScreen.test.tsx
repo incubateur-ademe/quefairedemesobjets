@@ -35,7 +35,7 @@ describe("CohorteScreen", () => {
 
     expect(await screen.findByText("dag_ecomaison")).toBeInTheDocument()
     expect(await screen.findByText("Acteur 1")).toBeInTheDocument()
-    expect(screen.getByTitle(/^Groupes du filtre/)).toBeInTheDocument()
+    expect(screen.getByTitle(/^Groupes de la cohorte/)).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Statut : À valider" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /^nom/ })).toBeInTheDocument()
     expect(within(headerOf(1)).getByText("0/2")).toBeInTheDocument()
@@ -81,6 +81,23 @@ describe("CohorteScreen", () => {
     expect(within(headerOf(1)).getByText("0/2")).toBeInTheDocument()
     expect(within(headerOf(2)).getByText("0/2")).toBeInTheDocument()
     expect(headerOf(3).querySelector(".lineprog")).toBeNull()
+  })
+
+  it("removes the focus of the element under the cursor with Escape", async () => {
+    const api = setup()
+    await screen.findByText("Acteur 1")
+
+    fireEvent.click(headerOf(2))
+    expect(headerOf(2)).toHaveClass("cur")
+    fireEvent.keyDown(window, { key: "Escape" })
+
+    expect(document.querySelector(".cur")).toBeNull()
+    // No element to decide any more
+    fireEvent.keyDown(window, { key: "a" })
+    expect(api.POST).not.toHaveBeenCalled()
+    // The next move starts again from the first element
+    fireEvent.keyDown(window, { key: "ArrowDown" })
+    expect(headerOf(1)).toHaveClass("cur")
   })
 
   it("validates the groupe under the cursor with A and moves to the next groupe", async () => {

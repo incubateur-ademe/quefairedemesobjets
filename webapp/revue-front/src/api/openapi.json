@@ -1987,7 +1987,7 @@
             }
           }
         },
-        "description": "Runs a mass action. The filter of a « tout le filtre » selection is applied\nagain by the server. Large reports run in the background (202), see /taches.",
+        "description": "Runs a mass action. The filter of a « tout le filtre » selection is applied\nagain by the server. Actions on more than 100 elements run in the background\n(202), see /taches.",
         "tags": ["Revue suggestions"],
         "requestBody": {
           "content": {
@@ -2047,7 +2047,7 @@
             }
           }
         },
-        "description": "Background tasks launched on the cohorte (large reports), most recent first.",
+        "description": "Background tasks of the cohorte (large mass actions), most recent first.",
         "tags": ["Revue suggestions"],
         "security": [
           {
@@ -4894,13 +4894,25 @@
             "type": "string"
           },
           "action": {
-            "enum": ["report_correction", "report_parent", "restore_correction"],
+            "enum": [
+              "validate",
+              "reject",
+              "resubmit",
+              "report_correction",
+              "report_parent",
+              "restore_correction"
+            ],
             "title": "Action",
             "type": "string"
           },
-          "groupes": {
-            "title": "Groupes",
+          "elements": {
+            "title": "Elements",
             "type": "integer"
+          },
+          "unite": {
+            "enum": ["groupes", "lignes"],
+            "title": "Unite",
+            "type": "string"
           },
           "affected": {
             "anyOf": [
@@ -4955,7 +4967,8 @@
           "id",
           "statut",
           "action",
-          "groupes",
+          "elements",
+          "unite",
           "affected",
           "by",
           "lancee_le",
