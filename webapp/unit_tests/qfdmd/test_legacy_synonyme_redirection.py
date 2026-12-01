@@ -1,6 +1,5 @@
 import pytest
 from django.core.exceptions import ValidationError
-from django.test import RequestFactory
 from wagtail.models import Page, Site
 
 from qfdmd.models import (
@@ -10,7 +9,6 @@ from qfdmd.models import (
     ProduitIndexPage,
     ProduitPage,
 )
-from qfdmd.views import SynonymeDetailView
 from unit_tests.qfdmd.qfdmod_factory import ProduitFactory, SynonymeFactory
 
 
@@ -255,11 +253,11 @@ class TestLegacyIntermediateSynonymePage:
 
 
 @pytest.mark.django_db
-class TestSynonymeDetailViewRedirection:
-    """Test SynonymeDetailView redirection priority."""
+class TestDechetDetailRedirection:
+    """Test /dechet/<slug>/ redirection priority."""
 
     def test_direct_synonyme_redirection_takes_priority(
-        self, produit_page_a, produit_page_b, db, settings
+        self, client, produit_page_a, produit_page_b, db, settings
     ):
         """Test that direct synonyme redirection takes priority over
         produit redirection."""
@@ -279,22 +277,14 @@ class TestSynonymeDetailViewRedirection:
             synonyme=synonyme,
         )
 
-        # Create a request
-        factory = RequestFactory()
-        request = factory.get(f"/produit/{synonyme.slug}/")
-        request.beta = True
-
-        # Create view and get response
-        view = SynonymeDetailView()
-        view.setup(request, slug=synonyme.slug)
-        response = view.get(request, slug=synonyme.slug)
+        response = client.get(synonyme.get_absolute_url())
 
         # Should redirect to page B (direct synonyme redirection)
         assert response.status_code == 302
         assert response.url == produit_page_b.url
 
     def test_produit_redirection_when_no_direct_synonyme(
-        self, produit_page_a, db, settings
+        self, client, produit_page_a, db, settings
     ):
         """Test that produit redirection works when synonyme has no
         direct redirection."""
@@ -308,21 +298,15 @@ class TestSynonymeDetailViewRedirection:
             produit=produit,
         )
 
-        # Create a request
-        factory = RequestFactory()
-        request = factory.get(f"/produit/{synonyme.slug}/")
-        request.beta = True
-
-        # Create view and get response
-        view = SynonymeDetailView()
-        view.setup(request, slug=synonyme.slug)
-        response = view.get(request, slug=synonyme.slug)
+        response = client.get(synonyme.get_absolute_url())
 
         # Should redirect to page A (produit redirection)
         assert response.status_code == 302
         assert response.url == produit_page_a.url
 
-    def test_exclusion_blocks_produit_redirection(self, produit_page_a, db, settings):
+    def test_exclusion_blocks_produit_redirection(
+        self, client, produit_page_a, db, settings
+    ):
         """Test that exclusion prevents produit redirection."""
 
         produit = ProduitFactory(nom="Produit Test")
@@ -340,15 +324,7 @@ class TestSynonymeDetailViewRedirection:
             synonyme=synonyme,
         )
 
-        # Create a request
-        factory = RequestFactory()
-        request = factory.get(f"/produit/{synonyme.slug}/")
-        request.beta = True
+        response = client.get(synonyme.get_absolute_url())
 
-        # Create view and get response
-        view = SynonymeDetailView()
-        view.setup(request, slug=synonyme.slug)
-        response = view.get(request, slug=synonyme.slug)
-
-        # Should NOT redirect (exclusion blocks it)
-        assert response.status_code == 200
+        # Should NOT redirect (exclusion blocks it): no page left to serve
+        assert response.status_code == 404

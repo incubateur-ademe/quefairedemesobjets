@@ -12,7 +12,6 @@ from django.core.exceptions import ValidationError
 from django.db.models.functions import Now
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
-from django.template.loader import render_to_string
 from django.urls.base import reverse
 from django.utils.functional import cached_property
 from django_extensions.db.fields import AutoSlugField
@@ -1534,46 +1533,6 @@ class Produit(index.Indexed, AbstractBaseProduit):
         )
 
         return (bon_etat, mauvais_etat)
-
-    @cached_property
-    def en_savoir_plus(self):
-        produit_liens = (
-            ProduitLien.objects.filter(produit=self)
-            .select_related("lien")
-            .order_by("poids")
-        )
-
-        if not produit_liens:
-            return None
-
-        return render_to_string(
-            "ui/components/produit/_en_savoir_plus.html",
-            {"liens": [produit_lien.lien for produit_lien in produit_liens]},
-        )
-
-    @cached_property
-    def content_display(self) -> list[dict[str, str]]:
-        return [
-            item
-            for item in [
-                {
-                    "id": "Que va-t-il devenir ?",
-                    "title": "Que va-t-il devenir ?",
-                    "content": self.que_va_t_il_devenir,
-                },
-                {
-                    "id": "Comment consommer responsable ?",
-                    "title": "Comment consommer responsable ?",
-                    "content": self.comment_les_eviter,
-                },
-                {
-                    "id": "En savoir plus",
-                    "title": "En savoir plus",
-                    "content": self.en_savoir_plus,
-                },
-            ]
-            if item["content"]
-        ]
 
 
 @register_snippet

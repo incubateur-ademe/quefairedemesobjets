@@ -767,20 +767,6 @@ class PagesPreview(ContextAwareLookbookPreview):
         return render_to_string("ui/pages/home.html", context)
 
     @register_form_class(IframeForm)
-    def produit(self, iframe=False, **kwargs):
-        if isinstance(iframe, str):
-            iframe = iframe.lower() == "true"
-
-        context = self.get_base_context("/un-produit")
-        context.update(
-            {
-                "object": Synonyme.objects.first(),
-                "iframe": iframe,
-            }
-        )
-        return render_to_string("ui/pages/produit.html", context)
-
-    @register_form_class(IframeForm)
     def acteur(self, iframe=False, **kwargs):
         if isinstance(iframe, str):
             iframe = iframe.lower() == "true"

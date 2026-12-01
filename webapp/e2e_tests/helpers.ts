@@ -869,21 +869,13 @@ export async function openFiltresModal(iframe: ReturnType<typeof getIframe>) {
 export async function searchOnProduitPage(page: Page, searchedAddress: string) {
   await mockApiAdresse(page) // Mock BEFORE interacting with input
 
-  try {
-    const mauvaisEtatPanel = page.locator("#mauvais-etat-panel")
-    await expect(mauvaisEtatPanel).toBeAttached({ timeout: 1000 })
-    await searchCarteAndWaitForActeurs(page, searchedAddress, page, {
-      parentLocator: mauvaisEtatPanel,
-    })
-  } catch {
-    const someWagtailCarteBlock = page
-      .locator(".cmsfr-block-carte turbo-frame[data-testid=carte]")
-      .first()
-    await expect(someWagtailCarteBlock).toBeAttached({ timeout: 1000 })
-    await searchCarteAndWaitForActeurs(page, searchedAddress, page, {
-      parentLocator: someWagtailCarteBlock,
-    })
-  }
+  const someWagtailCarteBlock = page
+    .locator(".cmsfr-block-carte turbo-frame[data-testid=carte]")
+    .first()
+  await expect(someWagtailCarteBlock).toBeAttached({ timeout: 1000 })
+  await searchCarteAndWaitForActeurs(page, searchedAddress, page, {
+    parentLocator: someWagtailCarteBlock,
+  })
 }
 
 // Each keystroke triggers its own Turbo Frame load (no debounce, no request

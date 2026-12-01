@@ -23,7 +23,7 @@ from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
 from django.views.decorators.cache import cache_control
 from django.views.decorators.vary import vary_on_headers
-from django.views.generic import DetailView, ListView, TemplateView
+from django.views.generic import ListView, TemplateView
 from modelsearch.index import insert_or_update_object
 from wagtail.admin.filters import WagtailFilterSet
 from wagtail.admin.ui.tables import BulkActionsCheckboxColumn
@@ -54,7 +54,6 @@ from qfdmd.models import (
     Synonyme,
     TaggedSearchTag,
 )
-from qfdmd.utils import see_more_button
 from search.models import SearchTerm
 from search.ranking import DisplayThresholds, ranked_by_similarity
 from search.score_breakdown import compute_breakdown
@@ -674,42 +673,6 @@ class HomeView(TemplateView):
         return context
 
 
-@method_decorator(cache_control(max_age=60 * 5), name="dispatch")
-@method_decorator(
-    vary_on_headers("logged-in", "iframe", "sec-fetch-dest"), name="dispatch"
-)
-class SynonymeDetailView(DetailView):
-    template_name = "ui/pages/produit.html"
-    model = Synonyme
-
-    def _build_redirect_url(self, request: HttpRequest, base_url: str) -> str:
-        """Build redirect URL, preserving search_term_id if present."""
-        search_term_id = request.GET.get(SEARCH_TERM_ID_QUERY_PARAM)
-        if not search_term_id:
-            return base_url
-        parsed = urlparse(base_url)
-        params = parse_qsl(parsed.query)
-        params.append((SEARCH_TERM_ID_QUERY_PARAM, search_term_id))
-        return urlunparse(parsed._replace(query=urlencode(params)))
-
-    def get_context_data(self, *args, **kwargs):
-        ctx = super().get_context_data(*args, **kwargs)
-        ctx.update(
-            footer_primary_button=see_more_button(self.object.get_absolute_url())
-        )
-
-        return ctx
-
-    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
-        page = self.get_object().wagtail_page
-        # Guard against a redirect loop when the migrated page lives at
-        # the exact same URL as the legacy synonyme (/dechet/<slug>/)
-        if page is not None and page.url != request.path:
-            return redirect(self._build_redirect_url(request, page.url))
-
-        return super().get(request, *args, **kwargs)
-
-
 # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
 # ont été migré vers des qfdmd.ProduitPage
 def migrate_single_produit(request: HttpRequest, id: str) -> HttpResponse:
@@ -906,18 +869,23 @@ def finalize_page_migration(request: HttpRequest, id: str) -> HttpResponse:
 
 
 def dechet_detail(request: HttpRequest, slug: str) -> HttpResponse:
-    """Route /dechet/<slug>/: try Wagtail first, then the legacy view.
-
-    Automatically migrated ProduitPage live under the "dechet" Wagtail
-    index page and therefore share the historic synonyme URL space. We
-    first try to serve a Wagtail page at this address; if none exists
-    (produit not migrated yet), we fall back to the legacy
-    SynonymeDetailView.
-    """
+    """Route /dechet/<slug>/: serve the Wagtail page living at this address,
+    else redirect a legacy synonyme slug to the Wagtail page replacing it."""
     try:
         return wagtail_serve(request, request.path)
     except Http404:
-        return SynonymeDetailView.as_view()(request, slug=slug)
+        page = get_object_or_404(Synonyme, slug=slug).wagtail_page
+        if page is None or page.url == request.path:
+            raise
+        url = page.url
+        if search_term_id := request.GET.get(SEARCH_TERM_ID_QUERY_PARAM):
+            parsed = urlparse(url)
+            params = [
+                *parse_qsl(parsed.query),
+                (SEARCH_TERM_ID_QUERY_PARAM, search_term_id),
+            ]
+            url = urlunparse(parsed._replace(query=urlencode(params)))
+        return redirect(url)
 
 
 def generate_consignes(request: HttpRequest, id: str) -> HttpResponse:

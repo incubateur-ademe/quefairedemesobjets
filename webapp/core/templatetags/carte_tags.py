@@ -317,25 +317,3 @@ def carte(context: dict, carte_config: CarteConfig, in_modal: bool = False) -> d
         ),
         "ab_test_enabled": ab_test_enabled,
     }
-
-
-@register.inclusion_tag("templatetags/carte.html", takes_context=True)
-def legacy_produit_carte(context: dict, slug: str = "product") -> dict:
-    """
-    Render an embedded carte (map) in a turbo-frame for a legacy product detail page.
-    Used in assistant product pages to display interactive maps of actors
-    filtered by the product's sous-categories (subcategories).
-    """
-    # TODO: add cache
-    produit = context.get("produit")
-    # Get query string
-    sous_categories_ids = produit.sous_categories.all().values_list("id", flat=True)
-    carte_config = CarteConfig.objects.get(slug=slug)
-
-    return {
-        # TODO: Mutualiser avec le _get_map_container_id de views/carte.py
-        "id": carte_config.slug,
-        "url": carte_config.get_absolute_url(
-            override_sous_categories=list(sous_categories_ids),
-        ),
-    }

@@ -6,10 +6,8 @@ from wagtail.models import Page, Site
 
 from unit_tests.qfdmd.qfdmod_factory import (
     PageFactory,
-    ProduitFactory,
     ProduitIndexPageFactory,
     ProduitPageFactory,
-    SynonymeFactory,
 )
 
 
@@ -85,56 +83,6 @@ class TestHomepageSeoMetaTags:
         twitter_description = soup.find("meta", attrs={"name": "twitter:description"})
         assert twitter_description is not None
         assert twitter_description["content"] == home_page.search_description
-
-
-@pytest.mark.django_db
-class TestLegacyProduitSeoMetaTags:
-    """Test SEO meta tags on legacy produit pages (using Synonyme/object)."""
-
-    def test_legacy_produit_has_seo_meta_tags(self, client):
-        """Test that legacy produit page has all required SEO meta tags."""
-        produit = ProduitFactory(nom="Bouteille plastique")
-        synonyme = SynonymeFactory(
-            produit=produit,
-            nom="Bouteille plastique",
-            meta_description="Comment recycler une bouteille plastique",
-        )
-
-        response = client.get(synonyme.get_absolute_url())
-
-        assert response.status_code == 200
-        soup = BeautifulSoup(response.content, "html.parser")
-
-        # Title
-        title = soup.find("title")
-        assert title is not None
-        assert synonyme.nom in title.text
-
-        # Description
-        description = soup.find("meta", attrs={"name": "description"})
-        assert description is not None
-        assert description["content"] == synonyme.meta_description
-
-        # Open Graph tags
-        og_title = soup.find("meta", attrs={"property": "og:title"})
-        assert og_title is not None
-        assert synonyme.nom in og_title["content"]
-
-        og_description = soup.find("meta", attrs={"property": "og:description"})
-        assert og_description is not None
-        assert og_description["content"] == synonyme.meta_description
-
-        og_image = soup.find("meta", attrs={"property": "og:image"})
-        assert og_image is not None
-
-        # Twitter tags
-        twitter_title = soup.find("meta", attrs={"name": "twitter:title"})
-        assert twitter_title is not None
-        assert synonyme.nom in twitter_title["content"]
-
-        twitter_description = soup.find("meta", attrs={"name": "twitter:description"})
-        assert twitter_description is not None
-        assert twitter_description["content"] == synonyme.meta_description
 
 
 @pytest.mark.django_db
