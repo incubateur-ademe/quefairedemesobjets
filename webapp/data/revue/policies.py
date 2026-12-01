@@ -88,7 +88,7 @@ ENRICH_ACTEURS_RGPD = ReviewPolicy(
 )
 
 # Other enrich DAGs: 1 groupe per suggested value (villes, codes postaux, SIRET,
-# SIREN) or per acteur (lien de succession), the acteur being on each
+# SIREN, URL crawlée) or per acteur (lien de succession), the acteur being on each
 # SuggestionUnitaire. Each ligne is validated or refused on its own: the groupe
 # stays to validate while a ligne is to validate, and only its validated lignes
 # are applied. No correction for now: nothing to edit, report or restore. No
@@ -115,6 +115,9 @@ ENRICH_PAR_LIGNE = tuple(
         (SuggestionAction.ENRICH_ACTEURS_SIRET, (ANNUAIRE,), True, ("siren",)),
         (SuggestionAction.ENRICH_ACTEURS_SIREN, (ANNUAIRE,), True, ("siret",)),
         (SuggestionAction.ENRICH_ACTEURS_LIEN_SUCCESSION, (), True, ()),
+        # 1 groupe per crawled URL (DAG crawl_urls): the URL is suggested on the
+        # correction of each acteur, or on the parent when the acteur is a parent
+        (SuggestionAction.CRAWL_URLS, (), True, ()),
     )
 )
 

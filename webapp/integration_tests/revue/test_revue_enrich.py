@@ -157,10 +157,10 @@ class TestReviewClosedCohorte:
         assert status == 200
 
     def test_other_types_stay_out(self, client):
-        crawl = SuggestionCohorteFactory(type_action=SuggestionAction.CRAWL_URLS)
-        SuggestionGroupeFactory(suggestion_cohorte=crawl)
+        clustering = SuggestionCohorteFactory(type_action=SuggestionAction.CLUSTERING)
+        SuggestionGroupeFactory(suggestion_cohorte=clustering)
 
-        status, _ = get(client, f"/cohortes/{crawl.id}")
+        status, _ = get(client, f"/cohortes/{clustering.id}")
         assert status == 404
 
 

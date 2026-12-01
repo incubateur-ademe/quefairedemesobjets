@@ -1,6 +1,6 @@
 """Review of the enrich cohortes whose lignes are decided one by one (villes,
-codes postaux, SIRET, SIREN, lien de succession): a groupe gathers several
-acteurs, a ligne is (acteur, champs)."""
+codes postaux, SIRET, SIREN, lien de succession, URLs crawlées): a groupe
+gathers several acteurs, a ligne is (acteur, champs)."""
 
 import json
 
@@ -479,6 +479,100 @@ def test_apply_skips_refused_lignes(client, villes):
     assert not RevisionActeur.objects.filter(pk="A1").exists()
     assert RevisionActeur.objects.get(pk="A2").ville == "Paris"
     assert RevisionActeur.objects.get(pk="A3").ville == "Paris"
+
+
+URL_ORIGINE = "http://ancien.fr"
+URL_PROPOSEE = "https://nouveau.fr"
+
+
+@pytest.fixture
+def crawl():
+    """1 groupe per crawled URL, as written by the DAG crawl_urls: the URL is
+    suggested on the correction of C1 and on the parent P1."""
+    cohorte = SuggestionCohorteFactory(
+        identifiant_action="dag_crawl", type_action=SuggestionAction.CRAWL_URLS
+    )
+    groupe = SuggestionGroupeFactory(
+        suggestion_cohorte=cohorte,
+        contexte={"URL d'origine": URL_ORIGINE, "URL proposée": URL_PROPOSEE},
+    )
+    ActeurFactory(identifiant_unique="C1", nom="Nom C1", url=URL_ORIGINE)
+    parent = RevisionActeurFactory(
+        identifiant_unique="P1", nom="Nom P1", url=URL_ORIGINE
+    )
+    SuggestionUnitaireFactory(
+        suggestion_groupe=groupe,
+        suggestion_modele="RevisionActeur",
+        revision_acteur_id="C1",
+        champs=["url"],
+        valeurs=[URL_PROPOSEE],
+    )
+    SuggestionUnitaireFactory(
+        suggestion_groupe=groupe,
+        suggestion_modele="ParentRevisionActeur",
+        parent_revision_acteur=parent,
+        champs=["url"],
+        valeurs=[URL_PROPOSEE],
+    )
+    return cohorte, groupe
+
+
+@pytest.mark.django_db
+class TestCrawlUrls:
+    def test_listed(self, client, crawl):
+        _, body = get(client, "/cohortes", type_action="CRAWL_URLS")
+        assert [item["identifiant_action"] for item in body["items"]] == ["dag_crawl"]
+
+    def test_policy(self, client, crawl):
+        cohorte, _ = crawl
+        status, body = get(client, f"/cohortes/{cohorte.id}")
+
+        assert status == 200
+        assert body["policy"]["can_reject_line"]
+        assert body["policy"]["lignes_by_acteur"]
+        assert body["policy"]["tabs"] == []
+        assert body["policy"]["colonne_parent"]
+
+    def test_one_ligne_per_acteur(self, client, crawl):
+        cohorte, groupe = crawl
+        _, body = get(client, f"/cohortes/{cohorte.id}/groupes", afficher="tout")
+
+        (item,) = body["items"]
+        assert item["libelle"] == (
+            f"URL d'origine : {URL_ORIGINE} · URL proposée : {URL_PROPOSEE}"
+        )
+        c1, p1 = item["lignes"]
+        assert c1["key"] == f"{groupe.id}:C1:url"
+        assert c1["correction"]["propose"] == {"url": URL_PROPOSEE}
+        assert c1["capacites"]["refuser"]
+        # The URL of the parent is suggested on the parent
+        assert p1["key"] == f"{groupe.id}:P1:url"
+        assert p1["target"]["suggestion_modele"] == "ParentRevisionActeur"
+        assert p1["parent"] == {
+            "actuel": {"url": URL_ORIGINE},
+            "propose": {"url": URL_PROPOSEE},
+            "etat": "valeur",
+        }
+
+    def test_apply_skips_refused_lignes(self, client, crawl):
+        _, groupe = crawl
+        post(
+            client,
+            f"/groupes/{groupe.id}/lignes/decision",
+            {"cles": [f"{groupe.id}:P1:url"], "action": "reject"},
+        )
+        _, body = post(
+            client,
+            f"/groupes/{groupe.id}/lignes/decision",
+            {"cles": [f"{groupe.id}:C1:url"], "action": "validate"},
+        )
+        assert body["statut"] == ATRAITER
+        groupe.refresh_from_db()
+
+        groupe.apply()
+
+        assert RevisionActeur.objects.get(pk="C1").url == URL_PROPOSEE
+        assert RevisionActeur.objects.get(pk="P1").url == URL_ORIGINE
 
 
 @pytest.mark.django_db

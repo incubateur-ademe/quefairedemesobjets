@@ -6,9 +6,11 @@ ParentRevisionActeur). When the groupe gathers several acteurs
 (`ReviewPolicy.lignes_by_acteur`), a ligne is also restricted to one acteur, its
 « target »: the acteur of its SU (`target_of`).
 
-Its statut is derived from its SU and its groupe: refused when all its SU are
-refused (or its groupe is), otherwise the groupe statut once the groupe is not
-AVALIDER anymore, otherwise ATRAITER when all its SU are validated.
+Its statut (`ligne_statut`) is computed from the groupe and its SU, in order:
+(1) REJETEE if the groupe is REJETEE or every SU in the ligne is REJETEE;
+(2) else the groupe statut when it is no longer AVALIDER (e.g. ENCOURS, SUCCES);
+(3) else, while the groupe is still AVALIDER: ATRAITER if every SU is ATRAITER,
+    otherwise AVALIDER.
 """
 
 from collections import defaultdict
