@@ -379,10 +379,14 @@
 <h4>Structure<a class="headerlink" href="#structure" title="Lien vers cette rubrique">¶</a></h4>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>infrastructure/
 ├── environments/
+│   ├── root.hcl                     -&gt; backend, provider, secrets: every stack
+│   ├── _envcommon/
+│   │   └── database.hcl             -&gt; what the stack is in every environment
 │   ├── prod/
-│   │   ├── terragrunt.hcl
-│   │   ├── terraform.tfvars.example
-│   │   └── terraform.tfvars -&gt; not versioned
+│   │   ├── env.hcl                  -&gt; what the stacks share about prod (domain…)
+│   │   └── database/
+│   │       ├── terragrunt.hcl       -&gt; includes both, adds what is prod&#39;s own
+│   │       └── secrets.example.json -&gt; keys of the stack&#39;s secret
 │   ├── preprod/
 │   └── preview/
 └── modules/
@@ -393,20 +397,39 @@
     └── provider/
 </pre></div>
 </div>
+<p>A stack is described once, in <code class="docutils literal notranslate"><span class="pre">_envcommon/&lt;stack&gt;.hcl</span></code>: its module, its dependencies and the inputs that are the same everywhere. The <code class="docutils literal notranslate"><span class="pre">terragrunt.hcl</span></code> of an environment only holds what differs there (sizing, names). A stack that exists in a single environment (<code class="docutils literal notranslate"><span class="pre">metabase_containers</span></code>, <code class="docutils literal notranslate"><span class="pre">container_registry</span></code>) keeps everything in its <code class="docutils literal notranslate"><span class="pre">terragrunt.hcl</span></code>.</p>
 </section>
 <section id="configuration">
 <h4>Configuration<a class="headerlink" href="#configuration" title="Lien vers cette rubrique">¶</a></h4>
+<p>No local <code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code> is needed.</p>
 <ol class="arabic simple">
-<li><p>Copy <code class="docutils literal notranslate"><span class="pre">environments/&lt;ENV&gt;/terraform.tfvars.example</span></code> to <code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code>.</p></li>
-<li><p>Edit the values in <code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code> with your information:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">project_id</span></code>: Scaleway project ID</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">organization_id</span></code>: Scaleway organization ID</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">db_password</span></code>: secure password for the database</p></li>
-<li><p>…</p></li>
-</ul>
-</li>
+<li><p>Export the Scaleway credentials, in your shell or in the repo root <code class="docutils literal notranslate"><span class="pre">.env</span></code>:
+<code class="docutils literal notranslate"><span class="pre">SCW_ACCESS_KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">SCW_SECRET_KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">SCW_DEFAULT_PROJECT_ID</span></code>,
+<code class="docutils literal notranslate"><span class="pre">SCW_DEFAULT_ORGANIZATION_ID</span></code>. <code class="docutils literal notranslate"><span class="pre">root.hcl</span></code> passes them to every stack.</p></li>
+<li><p>The other secrets of a stack live in Scaleway Secret Manager: one secret
+per stack, named after it at path <code class="docutils literal notranslate"><span class="pre">/terraform/&lt;ENV&gt;</span></code>, holding a JSON object
+with the keys of the stack’s <code class="docutils literal notranslate"><span class="pre">secrets.example.json</span></code>. <code class="docutils literal notranslate"><span class="pre">root.hcl</span></code> reads it on
+every <code class="docutils literal notranslate"><span class="pre">terragrunt</span></code> run, through <code class="docutils literal notranslate"><span class="pre">scripts/infrastructure/stack_secrets.sh</span></code>
+(needs the <code class="docutils literal notranslate"><span class="pre">scw</span></code> CLI and <code class="docutils literal notranslate"><span class="pre">jq</span></code>). A stack without a <code class="docutils literal notranslate"><span class="pre">secrets.example.json</span></code>
+has no secret.</p></li>
 </ol>
+<p>Your API key needs <code class="docutils literal notranslate"><span class="pre">SecretManagerReadOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretManagerSecretAccess</span></code> to
+plan or apply, and <code class="docutils literal notranslate"><span class="pre">SecretManagerFullAccess</span></code> to change a secret.</p>
+<p>To read or change the secret of a stack:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class="w"> </span>secrets-show<span class="w"> </span><span class="nv">ENV</span><span class="o">=</span>preprod<span class="w"> </span><span class="nv">STACK</span><span class="o">=</span>database<span class="w"> </span>&gt;<span class="w"> </span>infrastructure/environments/preprod/database/secrets.json
+<span class="c1"># edit secrets.json (gitignored), then</span>
+make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class="w"> </span>secrets-push<span class="w"> </span><span class="nv">ENV</span><span class="o">=</span>preprod<span class="w"> </span><span class="nv">STACK</span><span class="o">=</span>database
+rm<span class="w"> </span>infrastructure/environments/preprod/database/secrets.json
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">secrets-push</span></code> creates the secret if needed, adds a version and disables the
+previous one. It refuses a file whose keys differ from <code class="docutils literal notranslate"><span class="pre">secrets.example.json</span></code>:
+a new secret input is added there first.</p>
+<p>An input set in a stack’s <code class="docutils literal notranslate"><span class="pre">terragrunt.hcl</span></code> wins over its secret, and a local
+<code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code> wins over both.</p>
+<p>Only secrets go there. A value that is not one (a user name, a database name,
+an image tag) is written in the stack’s <code class="docutils literal notranslate"><span class="pre">terragrunt.hcl</span></code>, or read from the
+output of the stack that creates the resource.</p>
 </section>
 </section>
 <section id="execution">
@@ -434,6 +457,16 @@
 </pre></div>
 </div>
 <p>For each command, the environment must be specified.</p>
+</section>
+<section id="stacks-deployed-by-the-ci">
+<h4>Stacks deployed by the CI<a class="headerlink" href="#stacks-deployed-by-the-ci" title="Lien vers cette rubrique">¶</a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">airflow_containers</span></code> and <code class="docutils literal notranslate"><span class="pre">nginx_containers</span></code> are applied by the CI on every deployment, with the image tag passed as <code class="docutils literal notranslate"><span class="pre">IMAGE_TAG</span></code> (see <a class="reference internal" href="ci-cd.html"><span class="std std-doc">CI/CD</span></a>). To plan or apply one by hand without changing the image, check that no deployment is in progress, then:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class="w"> </span>live-plan<span class="w"> </span><span class="nv">ENV</span><span class="o">=</span>&lt;ENV&gt;<span class="w"> </span><span class="nv">STACK</span><span class="o">=</span>airflow_containers
+make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class="w"> </span>live-apply<span class="w"> </span><span class="nv">ENV</span><span class="o">=</span>&lt;ENV&gt;<span class="w"> </span><span class="nv">STACK</span><span class="o">=</span>airflow_containers
+</pre></div>
+</div>
+<p>These pass as <code class="docutils literal notranslate"><span class="pre">IMAGE_TAG</span></code> the tag of the container running now, read from Scaleway. The <code class="docutils literal notranslate"><span class="pre">registry_image</span></code> output comes from the state, which lags behind an image deployed outside Terragrunt.</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">IMAGE_TAG</span></code> the plan fails instead of deploying a placeholder image.</p>
 </section>
 </section>
 </section>
@@ -659,6 +692,7 @@
 <li><a class="reference internal" href="#execution">Execution</a><ul>
 <li><a class="reference internal" href="#tfstate">tfstate</a></li>
 <li><a class="reference internal" href="#per-environment">Per environment</a></li>
+<li><a class="reference internal" href="#stacks-deployed-by-the-ci">Stacks deployed by the CI</a></li>
 </ul>
 </li>
 </ul>

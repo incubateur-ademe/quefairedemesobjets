@@ -497,7 +497,7 @@
 </ul>
 </li>
 <li><p>Communication Mattermost <code class="docutils literal notranslate"><span class="pre">lvao-tour-de-controle</span></code>.</p></li>
-<li><p><strong>Post-mortem</strong> : renommer / supprimer l’ancienne instance, mettre à jour Terragrunt (<code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code> si endpoint changé), <code class="docutils literal notranslate"><span class="pre">terragrunt</span> <span class="pre">apply</span> <span class="pre">--all</span></code>.</p></li>
+<li><p><strong>Post-mortem</strong> : renommer / supprimer l’ancienne instance, mettre à jour Terragrunt (inputs des stacks si endpoint changé), <code class="docutils literal notranslate"><span class="pre">terragrunt</span> <span class="pre">apply</span> <span class="pre">--all</span></code>.</p></li>
 </ol>
 </section>
 <section id="scenario-2-perte-d-une-base-secondaire-warehouse-ou-airflow">
@@ -565,7 +565,7 @@
 <p><strong>Procédure</strong> (PRA cross-region — perte de données ≤ 7 j)</p>
 <ol class="arabic simple">
 <li><p>Provisionner de nouvelles bases RDB dans une <strong>autre région Scaleway</strong> à partir des copies cross-region (dumps quotidiens 7 j).</p></li>
-<li><p>Adapter <code class="docutils literal notranslate"><span class="pre">infrastructure/environments/prod/terraform.tfvars</span></code> (région, endpoints) et appliquer Terragrunt.</p></li>
+<li><p>Adapter <code class="docutils literal notranslate"><span class="pre">infrastructure/environments/root.hcl</span></code> (région, endpoints) et appliquer Terragrunt.</p></li>
 <li><p>Re-pousser les images Airflow vers un nouveau Container Registry de la région de secours.</p></li>
 <li><p>Reprovisionner les buckets S3 et restaurer les contenus depuis le dernier export disponible (snapshots horodatés pour <code class="docutils literal notranslate"><span class="pre">lvao-opendata</span></code>).</p></li>
 <li><p>Mettre à jour <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> et <code class="docutils literal notranslate"><span class="pre">AWS_*</span></code> côté Scalingo + secrets Airflow.</p></li>
@@ -586,7 +586,7 @@
 <li><p>Variables Scalingo (webapp).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">secret_environment_variables</span></code> Terragrunt + <code class="docutils literal notranslate"><span class="pre">terragrunt</span> <span class="pre">apply</span></code> (Airflow).</p></li>
 <li><p>GitHub Environments <code class="docutils literal notranslate"><span class="pre">preprod</span></code> / <code class="docutils literal notranslate"><span class="pre">prod</span></code> (CI/CD).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code> local (OpenTofu).</p></li>
+<li><p>Secrets des stacks dans Scaleway Secret Manager (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-C</span> <span class="pre">infrastructure</span> <span class="pre">secrets-push</span></code>).</p></li>
 </ul>
 </li>
 <li><p>Redéployer la webapp et les containers Airflow.</p></li>
@@ -641,7 +641,7 @@
 </tr>
 <tr class="row-odd"><td><p><strong>OpenTofu / Terragrunt</strong></p></td>
 <td><p>Re-provisionnement infrastructure</p></td>
-<td><p>Équipe dev (<code class="docutils literal notranslate"><span class="pre">terraform.tfvars</span></code>)</p></td>
+<td><p>Équipe dev (Secret Manager)</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>GitHub</strong></p></td>
 <td><p>Code, Actions CI/CD, gestion des Environments</p></td>

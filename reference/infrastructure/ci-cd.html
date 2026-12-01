@@ -401,7 +401,9 @@
 <h2>Merging a PR into main<a class="headerlink" href="#merging-a-pr-into-main" title="Lien vers cette rubrique">¶</a></h2>
 <p>When a Pull Request is merged into the <code class="docutils literal notranslate"><span class="pre">main</span></code> branch, the <strong>🌚 Main to preprod</strong> workflow (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/cd.yml">cd.yml</a>) is triggered.</p>
 <p>Deployment to <code class="docutils literal notranslate"><span class="pre">preprod</span></code> does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and both deployments succeeded.</p>
-<p>A new commit on <code class="docutils literal notranslate"><span class="pre">main</span></code> cancels the run in progress, so only the last commit gets deployed. A re-run waits for the run in progress instead of cancelling it, as it could be an older commit.</p>
+<p>A new commit on <code class="docutils literal notranslate"><span class="pre">main</span></code> cancels only the checks of the previous one. Deployments are never cancelled: they queue per target, and a newer pending one replaces an older pending one, so the last commit gets deployed.</p>
+<p>Airflow and the nginx gateway are deployed by applying their Terragrunt stack (<code class="docutils literal notranslate"><span class="pre">airflow_containers</span></code>, <code class="docutils literal notranslate"><span class="pre">nginx_containers</span></code>) with the new image tag, through <a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_terragrunt-apply-stack.yml">_terragrunt-apply-stack.yml</a>: the stack is planned, the plan is applied, then the workflow waits for the containers to be <code class="docutils literal notranslate"><span class="pre">ready</span></code>. A deployment therefore also ships any change merged in the stack (environment variables, sizing, probes), and no container is updated outside of OpenTofu. The secrets of the stack are read from Scaleway Secret Manager, see <a class="reference internal" href="provisioning.html#configuration"><span class="std std-ref">Provisioning</span></a>.</p>
+<p>The Scaleway key of the <code class="docutils literal notranslate"><span class="pre">preprod</span></code> and <code class="docutils literal notranslate"><span class="pre">prod</span></code> GitHub environments needs, on the project: read and write on the <code class="docutils literal notranslate"><span class="pre">lvao-terraform-state</span></code> bucket, <code class="docutils literal notranslate"><span class="pre">SecretManagerReadOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretManagerSecretAccess</span></code>, and the rights to manage the containers. The Terraform state has no lock: the workflows queue the applies of a stack, and a manual apply must not run during a deployment.</p>
 <section id="cd-workflow-flow">
 <h3>CD workflow flow<a class="headerlink" href="#cd-workflow-flow" title="Lien vers cette rubrique">¶</a></h3>
 <pre  class="mermaid">
@@ -409,7 +411,7 @@
     A[Push on main] --&gt; C[CI of each app]
     A --&gt; W{Confirm deployment to preprod?}
     W --&gt;|Yes| F[Webapp deployment]
-    W --&gt;|Yes| G[Build Airflow images and deploy on Scaleway]
+    W --&gt;|Yes| G[Build Airflow images and apply the airflow_containers stack]
     A --&gt; E[E2E tests]
     C --&gt; H[Update of the draft release]
     F --&gt; H
@@ -428,7 +430,7 @@
     F{Images of this commit&lt;br/&gt;in the registry?}
     F --&gt;|Yes| R[Tag them with the version number]
     F --&gt;|No| B[Build and tag with the version number]
-    R --&gt; H[Deployment of Airflow on Scaleway in production]
+    R --&gt; H[Apply of the airflow_containers stack in production]
     B --&gt; H
     </pre></section>
 </section>
