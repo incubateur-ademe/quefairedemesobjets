@@ -1,15 +1,12 @@
-import json
-
 from airflow import DAG
-from airflow.sdk import Param
-from airflow.sdk.definitions.param import ParamsDict
 from shared.config.airflow import DEFAULT_ARGS
 from shared.config.tags import TAGS
 from sources.config.airflow_params import get_mapping_config
+from sources.config.models import CmaSourceAirflowConfig
 from sources.tasks.airflow_logic.operators import default_params, eo_task_chain
 
 NORMALIZATION_RULES = [
-    # 1. Renommage des colonnes
+    # 1. Column renaming
     {
         "origin": "id",
         "destination": "identifiant_externe",
@@ -34,7 +31,7 @@ NORMALIZATION_RULES = [
         "origin": "final_longitude",
         "destination": "longitude",
     },
-    # 2. Transformation des colonnes
+    # 2. Column transformation
     {
         "origin": "code_postal",
         "transformation": "clean_code_postal",
@@ -70,7 +67,7 @@ NORMALIZATION_RULES = [
         "transformation": "strip_string",
         "destination": "ville",
     },
-    # 3. Ajout des colonnes avec une valeur par défaut
+    # 3. Add columns with default values
     # Hardcoded values (ActeurStatus.ACTIF):
     # not ideal, but avoids initializing Django at DAG module load time.
     {
@@ -103,7 +100,7 @@ NORMALIZATION_RULES = [
         "column": "source_code",
         "value": "cma_reparacteur",
     },
-    # 4. Transformation du dataframe
+    # 4. DataFrame transformation
     {
         "origin": ["website", "facebook", "instagram"],
         "transformation": "clean_url_from_multi_columns",
@@ -142,7 +139,7 @@ NORMALIZATION_RULES = [
         "transformation": "clean_proposition_services",
         "destination": ["proposition_service_codes"],
     },
-    # 5. Supression des colonnes
+    # 5. Column removal
     {"remove": "activite"},
     {"remove": "activites_detaillees"},
     {"remove": "ban_latitude"},
@@ -174,7 +171,7 @@ NORMALIZATION_RULES = [
     {"remove": "techprocessid"},
     {"remove": "techsource"},
     {"remove": "website"},
-    # 6. Colonnes à garder (rien à faire, utilisé pour le controle)
+    # 6. Columns to keep (no-op, used for control)
 ]
 
 with DAG(
@@ -193,26 +190,11 @@ with DAG(
         TAGS.REPARACTEUR,
     ],
     **default_params,
-    params=ParamsDict(
-        {
-            "normalization_rules": json.dumps(NORMALIZATION_RULES),
-            "endpoint": ("https://apiopendata.artisanat.fr/reparacteur"),
-            "validate_address_with_ban": False,
-            "product_mapping": get_mapping_config(mapping_key="sous_categories_cma"),
-            "use_legacy_suggestions": False,
-            "ignore_rows_with_null_or_empty_fields": Param(
-                ["id"],
-                type="array",
-                items={"type": "string"},
-                description_md=r"""
-            Liste des champs source (avant normalisation) à contrôler après
-            téléchargement. Si l'un d'eux est null ou vide, la ligne est ignorée.
-
-            Pour CMA, on ignore les acteurs sans `id` par défaut car cet identifiant est
-            requis pour construire `identifiant_externe` puis `identifiant_unique`.
-            """,
-            ),
-        }
-    ),
+    params=CmaSourceAirflowConfig(
+        endpoint="https://apiopendata.artisanat.fr/reparacteur",
+        ignore_rows_with_null_or_empty_fields=["id"],
+        normalization_rules=NORMALIZATION_RULES,
+        product_mapping=get_mapping_config(mapping_key="sous_categories_cma"),
+    ).to_airflow_params(),
 ) as dag:
     eo_task_chain(dag)
