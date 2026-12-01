@@ -4,7 +4,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("qfdmo", "0192_groupe_action_libelle_court"),
+        ("qfdmo", "0193_alter_acteur_exclusivite_de_reprisereparation_and_more"),
     ]
 
     operations = [
