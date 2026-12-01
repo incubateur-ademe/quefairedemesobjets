@@ -8,39 +8,39 @@ from pydantic import BaseModel, Field, field_validator
 from shared.config.models import EXTRA_ATTRIBUTES, PYDANTIC_TYPE_TO_AIRFLOW_TYPE
 
 
-# Renommage des colonnes
-# Format : { "origin": "col origin", "destination": "col origin" }
+# Column renaming
+# Format: { "origin": "col origin", "destination": "col origin" }
 class NormalizationColumnRename(BaseModel):
     origin: str
     destination: str
 
 
-# Transformation des colonnes
+# Column transformation
 class NormalizationColumnTransform(BaseModel):
     origin: str
     destination: str
     transformation: str
 
 
-# Ajout des colonnes avec une valeur par défaut
+# Add columns with default values
 class NormalizationColumnDefault(BaseModel):
     column: str
     value: Union[str, bool, list[str]]
 
 
-# Transformation du dataframe
+# DataFrame transformation
 class NormalizationDFTransform(BaseModel):
     origin: list[str]
     destination: list[str]
     transformation: str
 
 
-# Supression des colonnes
+# Column removal
 class NormalizationColumnRemove(BaseModel):
     remove: str
 
 
-# Colonnes à garder (rien à faire, utilisé pour le controle)
+# Columns to keep (no-op, used for control)
 class NormalizationColumnKeep(BaseModel):
     keep: str
 
@@ -61,16 +61,15 @@ NormalizationRules = list[
     ]
 ]
 
-# Champ non exposé dans les paramètres Airflow : une sous-classe doit le redéclarer
-# pour l'exposer.
+# Field hidden from Airflow params: a subclass must redeclare it to expose it.
 HIDDEN_FROM_AIRFLOW = {"airflow_param": False}
 
 
 class SourceConfig(BaseModel):
-    """Configuration d'un DAG source.
+    """Configuration for a source DAG.
 
-    Les tâches lisent cette classe ; chaque DAG instancie la sous-classe adaptée à sa
-    source, qui détermine les paramètres affichés dans Airflow.
+    Tasks read this class; each DAG instantiates the subclass suited to its source,
+    which determines the parameters shown in Airflow.
     """
 
     normalization_rules: NormalizationRules
@@ -221,7 +220,7 @@ def _default_eo_product_mapping() -> dict:
 
 
 class EoSourceAirflowConfig(SourceConfig):
-    """Éco-organismes standard (API pointsapport Ademe)."""
+    """Standard eco-organisms (Ademe pointsapport API)."""
 
     normalization_rules: NormalizationRules = Field(
         default_factory=_default_eo_normalization_rules,
@@ -340,11 +339,11 @@ def _airflow_type_for_annotation(annotation: Any) -> Any:
             optional = Optional[non_none[0]]
             if optional in PYDANTIC_TYPE_TO_AIRFLOW_TYPE:
                 return PYDANTIC_TYPE_TO_AIRFLOW_TYPE[optional]
-    raise KeyError(f"Type Airflow non géré pour l'annotation {annotation!r}")
+    raise KeyError(f"No Airflow type mapping for annotation {annotation!r}")
 
 
 def config_to_airflow_params(config: SourceConfig) -> dict[str, Param]:
-    """Alias module (comme enrich) ; préférer `config.to_airflow_params()`."""
+    """Module alias (like enrich); prefer `config.to_airflow_params()`."""
     return config.to_airflow_params()
 
 

@@ -357,7 +357,7 @@ def load_acteur_dataframe_at_normalize_start(
     save_datasource_in_warehouse_db: bool,
     df_acteur_from_source: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
-    """Dataframe au début de `source_data_normalize` (avant patches métier)."""
+    """Dataframe at the start of `source_data_normalize` (before business patches)."""
     if save_datasource_in_warehouse_db:
         django_setup_full()
         from utils.django import (

@@ -6,8 +6,8 @@ from sources.config.models import SourceConfig
 from sources.tasks.airflow_logic.operators import default_params, eo_task_chain
 
 PHARMACIES_NORMALIZATION_RULES = [
-    # 1. Renommage des colonnes
-    # 2. Transformation des colonnes
+    # 1. Column renaming
+    # 2. Column transformation
     {
         "origin": "Raison sociale",
         "transformation": "strip_string",
@@ -37,7 +37,7 @@ PHARMACIES_NORMALIZATION_RULES = [
         "column": "source_code",
         "value": "ordredespharmaciens",
     },
-    # 3. Ajout des colonnes avec une valeur par défaut
+    # 3. Add columns with default values
     {
         "column": "statut",
         "value": "ACTIF",
@@ -70,7 +70,7 @@ PHARMACIES_NORMALIZATION_RULES = [
         "column": "acteur_type_code",
         "value": "commerce",
     },
-    # 4. Transformation du dataframe
+    # 4. DataFrame transformation
     {
         "origin": ["Téléphone", "code_postal"],
         "transformation": "clean_telephone",
@@ -94,13 +94,13 @@ PHARMACIES_NORMALIZATION_RULES = [
         "transformation": "clean_proposition_services",
         "destination": ["proposition_service_codes"],
     },
-    # 5. Supression des colonnes
+    # 5. Column removal
     {"remove": "Téléphone"},
     {"remove": "Région"},
     {"remove": "Fax"},
     {"remove": "Département"},
     {"remove": "Type établissement"},
-    # 6. Colonnes à garder (rien à faire, utilisé pour le controle)
+    # 6. Columns to keep (no-op, used for control)
 ]
 
 with DAG(

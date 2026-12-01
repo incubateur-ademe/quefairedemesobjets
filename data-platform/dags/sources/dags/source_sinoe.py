@@ -9,7 +9,7 @@ from sources.config.models import SinoeSourceAirflowConfig
 from sources.tasks.airflow_logic.operators import default_params, eo_task_chain
 
 SINOE_NORMALIZATION_RULES = [
-    # 1. Renommage des colonnes
+    # 1. Column renaming
     {
         "origin": "code_service",
         "destination": "identifiant_externe",
@@ -18,7 +18,7 @@ SINOE_NORMALIZATION_RULES = [
         "origin": "libelle_service",
         "destination": "nom",
     },
-    # 2. Transformation des colonnes
+    # 2. Column transformation
     {
         "origin": "code_type_dechet_admis",
         "transformation": "clean_sous_categorie_codes_sinoe",
@@ -29,7 +29,7 @@ SINOE_NORMALIZATION_RULES = [
         "transformation": ("clean_public_accueilli_sinoe_libelle_type_service"),
         "destination": "public_accueilli",
     },
-    # 3. Ajout des colonnes avec une valeur par défaut
+    # 3. Add columns with default values
     {
         "column": "acteur_type_code",
         "value": "decheterie",
@@ -57,7 +57,7 @@ SINOE_NORMALIZATION_RULES = [
         "column": "statut",
         "value": "ACTIF",
     },
-    # 4. Transformation du dataframe
+    # 4. DataFrame transformation
     {
         "origin": ["latitude", "longitude"],
         "transformation": "compute_location",
@@ -81,7 +81,7 @@ SINOE_NORMALIZATION_RULES = [
         "transformation": "clean_proposition_services",
         "destination": ["proposition_service_codes"],
     },
-    # 5. Supression des colonnes
+    # 5. Column removal
     {"remove": "_geopoint"},
     {"remove": "_i"},
     {"remove": "_id"},

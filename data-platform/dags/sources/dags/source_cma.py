@@ -6,7 +6,7 @@ from sources.config.models import CmaSourceAirflowConfig
 from sources.tasks.airflow_logic.operators import default_params, eo_task_chain
 
 NORMALIZATION_RULES = [
-    # 1. Renommage des colonnes
+    # 1. Column renaming
     {
         "origin": "id",
         "destination": "identifiant_externe",
@@ -31,7 +31,7 @@ NORMALIZATION_RULES = [
         "origin": "final_longitude",
         "destination": "longitude",
     },
-    # 2. Transformation des colonnes
+    # 2. Column transformation
     {
         "origin": "code_postal",
         "transformation": "clean_code_postal",
@@ -67,7 +67,7 @@ NORMALIZATION_RULES = [
         "transformation": "strip_string",
         "destination": "ville",
     },
-    # 3. Ajout des colonnes avec une valeur par défaut
+    # 3. Add columns with default values
     # Hardcoded values (ActeurStatus.ACTIF):
     # not ideal, but avoids initializing Django at DAG module load time.
     {
@@ -100,7 +100,7 @@ NORMALIZATION_RULES = [
         "column": "source_code",
         "value": "cma_reparacteur",
     },
-    # 4. Transformation du dataframe
+    # 4. DataFrame transformation
     {
         "origin": ["website", "facebook", "instagram"],
         "transformation": "clean_url_from_multi_columns",
@@ -139,7 +139,7 @@ NORMALIZATION_RULES = [
         "transformation": "clean_proposition_services",
         "destination": ["proposition_service_codes"],
     },
-    # 5. Supression des colonnes
+    # 5. Column removal
     {"remove": "activite"},
     {"remove": "activites_detaillees"},
     {"remove": "ban_latitude"},
@@ -171,7 +171,7 @@ NORMALIZATION_RULES = [
     {"remove": "techprocessid"},
     {"remove": "techsource"},
     {"remove": "website"},
-    # 6. Colonnes à garder (rien à faire, utilisé pour le controle)
+    # 6. Columns to keep (no-op, used for control)
 ]
 
 with DAG(

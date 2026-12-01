@@ -176,7 +176,7 @@ class TestSourceDataNormalize:
         class ImportSourceValueWarningTest(ImportSourceValueWarning):
             pass
 
-        # Fonction de transformation qui lève une ImportSourceValueWarning
+        # Transform function that raises ImportSourceValueWarning
         def raise_warning(value, dag_config):
             raise ImportSourceValueWarningTest("Test warning")
 
@@ -188,19 +188,19 @@ class TestSourceDataNormalize:
                 "col_origin": ["value1", "value2"],
             }
         )
-        # Initialiser log_warning comme dans source_data_normalize
+        # Initialize log_warning as in source_data_normalize
         df["log_warning"] = [[] for _ in range(len(df))]
 
         result_df = _transform_columns(
             df, SourceConfig.model_validate(dag_config_kwargs)
         )
 
-        # Vérifier que la colonne de destination existe
+        # Assert the destination column exists
         assert "col_destination" in result_df.columns
-        # Vérifier que toutes les valeurs sont des chaînes vides car l'erreur est levée
+        # Assert all values are empty strings because the error is raised
         assert result_df["col_destination"].iloc[0] == ""
         assert result_df["col_destination"].iloc[1] == ""
-        # Vérifier que les warnings ont été ajoutés
+        # Assert warnings were appended
         assert len(result_df["log_warning"].iloc[0]) == 1
         assert len(result_df["log_warning"].iloc[1]) == 1
 
@@ -306,7 +306,7 @@ class TestSourceDataNormalize:
         )
         assert "col_make_it_raise" in str(erreur.value)
 
-    # TODO : ajout des valeurs avec parametrize
+    # TODO: add values with parametrize
     @pytest.mark.parametrize(
         "null_value",
         [
@@ -525,7 +525,7 @@ class TestRemoveUndesiredLines:
     @pytest.mark.parametrize(
         "df, expected_df",
         [
-            # Cas avec suppression des lignes sans produits acceptés
+            # Case with rows removed when no accepted products
             (
                 pd.DataFrame(
                     {

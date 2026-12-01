@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 def drop_rows_with_null_or_empty_fields(
     data: list | pd.DataFrame, fields: list[str] | None = None
 ) -> list | pd.DataFrame:
-    """Supprime les lignes dont au moins un des champs listés est null."""
+    """Drop rows where at least one of the listed fields is null."""
     if not fields:
         return data
 
@@ -161,7 +161,7 @@ def source_data_download(
     ignore_rows_with_null_or_empty_fields: list[str] | None = None,
     save_datasource_in_warehouse_db: bool = True,
 ) -> pd.DataFrame:
-    """Téléchargement de la données source sans lui apporter de modification"""
+    """Download source data without modifying it."""
     df = download_source_dataframe(
         endpoint=endpoint,
         s3_connection_id=s3_connection_id,

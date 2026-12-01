@@ -6,8 +6,8 @@ from sources.config.models import S3SourceAirflowConfig
 from sources.tasks.airflow_logic.operators import default_params, eo_task_chain
 
 S3_NORMALIZATION_RULES = [
-    # 1. Renommage des colonnes
-    # 2. Transformation des colonnes
+    # 1. Column renaming
+    # 2. Column transformation
     {
         "origin": "sous_categorie_codes",
         "transformation": "clean_sous_categorie_codes",
@@ -88,8 +88,8 @@ S3_NORMALIZATION_RULES = [
         "transformation": "strip_string",
         "destination": "identifiant_externe",
     },
-    # 3. Ajout des colonnes avec une valeur par défaut
-    # 4. Transformation du dataframe
+    # 3. Add columns with default values
+    # 4. DataFrame transformation
     {
         "origin": ["label_codes", "acteur_type_code"],
         "transformation": "clean_label_codes",
@@ -123,8 +123,8 @@ S3_NORMALIZATION_RULES = [
         "transformation": "clean_proposition_services",
         "destination": ["proposition_service_codes"],
     },
-    # 5. Supression des colonnes
-    # 6. Colonnes à garder (rien à faire, utilisé pour le controle)
+    # 5. Column removal
+    # 6. Columns to keep (no-op, used for control)
     {"keep": "acteur_type_code"},
     {"keep": "commentaires"},
     {"keep": "description"},

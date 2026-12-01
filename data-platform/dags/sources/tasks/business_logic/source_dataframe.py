@@ -1,6 +1,6 @@
 """
-Valeurs nulles et typage chaîne pour les dataframes sources (download → entrepôt
- → normalize).
+Null handling and string typing for source dataframes (download → warehouse
+→ normalize).
 """
 
 import pandas as pd
@@ -31,14 +31,14 @@ def null_sentinel_to_none(value):
 
 def normalize_source_nulls(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Remplace NaN et chaînes sentinelles (ex. \"None\") par None avant persistance ou
-    usage.
+    Replace NaN and sentinel strings (e.g. \"None\") with None before persistence or
+    use.
     """
     return df.map(null_sentinel_to_none)
 
 
 def value_to_str_preserving_null(value):
-    """Cast en str sans transformer les absences en \"None\" / \"nan\"."""
+    """Cast to str without turning missing values into \"None\" / \"nan\"."""
     if is_null_sentinel(value):
         return None
     return str(value)
