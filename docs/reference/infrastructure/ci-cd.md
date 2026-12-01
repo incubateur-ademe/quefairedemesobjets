@@ -115,7 +115,7 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 ### Renovate
 
 The `renovate.json` file configures automatic dependency updates, opened by the
-[beta.gouv Renovate](https://github.com/apps/beta-gouv-renovate) GitHub App.
+[Renovate](https://github.com/apps/renovate) GitHub App, hosted by Mend.
 
 **Schedule**: Every Tuesday before 09:00 UTC, for releases at least 7 days old
 
