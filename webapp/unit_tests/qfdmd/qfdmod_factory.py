@@ -1,10 +1,10 @@
 import factory
 import wagtail_factories
-from factory import Faker, SubFactory
+from factory import Faker
 from factory.django import DjangoModelFactory as Factory
 from wagtail.models import Page
 
-from qfdmd.models import Lien, Produit, ProduitIndexPage, ProduitPage, Synonyme
+from qfdmd.models import Lien, ProduitIndexPage, ProduitPage
 
 
 class LienFactory(Factory):
@@ -14,23 +14,6 @@ class LienFactory(Factory):
 
     titre_du_lien = Faker("sentence", nb_words=3)
     url = Faker("url")
-
-
-class ProduitFactory(Factory):
-    class Meta:
-        model = Produit
-        django_get_or_create = ("nom",)
-
-    nom = Faker("sentence", nb_words=3)
-
-
-class SynonymeFactory(Factory):
-    class Meta:
-        model = Synonyme
-        django_get_or_create = ("nom",)
-
-    nom = Faker("sentence", nb_words=3)
-    produit = SubFactory(ProduitFactory)
 
 
 class PageFactory(wagtail_factories.PageFactory):

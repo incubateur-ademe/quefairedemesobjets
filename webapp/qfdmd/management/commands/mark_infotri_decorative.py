@@ -10,7 +10,7 @@ DECORATIVE = [(AlterBlockValueOperation(new_value=True), "image.decorative")]
 class Command(BaseCommand):
     help = (
         "Coche « image décorative » sur toutes les images infotri existantes "
-        "(ProduitPage, leurs révisions, et Produit legacy). Idempotent.\n"
+        "(ProduitPage et leurs révisions). Idempotent.\n"
         "Reprise ponctuelle des données existantes : à lancer à la main via "
         "`scalingo --app <app> run 'cd webapp && python manage.py "
         "mark_infotri_decorative'`, pas au déploiement."
@@ -18,7 +18,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         with transaction.atomic():
-            for model_name in ("ProduitPage", "Produit"):
+            for model_name in ("ProduitPage",):
                 # Reuse Wagtail's stream data migration, which also rewrites
                 # the revisions of versioned models.
                 MigrateStreamData(

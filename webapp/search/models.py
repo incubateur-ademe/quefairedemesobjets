@@ -1,5 +1,6 @@
 import logging
 
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q, QuerySet
 from modelsearch import index
@@ -18,14 +19,6 @@ class SearchTermQuerySet(SearchableQuerySetMixin, QuerySet):
         work on a resolution there first."""
         excluded_ids = self.model.objects.filter(
             Q(disabled=True)
-            | Q(
-                synonyme__isnull=False,
-                synonyme__imported_as_search_tag__isnull=False,
-            )
-            | Q(
-                synonyme__isnull=False,
-                synonyme__legacy_imported_as_search_tag__isnull=False,
-            )
             | Q(searchtag__isnull=False, searchtag__tagged_produit_page__isnull=True)
             | Q(
                 produitpagesearchterm__isnull=False,
@@ -37,7 +30,7 @@ class SearchTermQuerySet(SearchableQuerySetMixin, QuerySet):
 
 class SearchTerm(index.Indexed, models.Model):
     """
-    Base model for search terms. Child models (Synonyme, SearchTag) inherit
+    Base model for search terms. Child models (SearchTag, ProduitPageSearchTerm) inherit
     from this to enable unified search across different content types.
     """
 
@@ -57,6 +50,9 @@ class SearchTerm(index.Indexed, models.Model):
         default=False,
         help_text="Un terme de recherche désactivé ne s'affichera nulle part. \n"
         "On le conserve en base de données pour conserver les redirections",
+    )
+    legacy_synonyme_ids = ArrayField(
+        models.IntegerField(), default=list, editable=False
     )
 
     @property
@@ -108,15 +104,12 @@ class SearchTerm(index.Indexed, models.Model):
         return super().__init__(*args, **kwargs)
 
     def get_indexed_instance(self):
-        from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme
+        from qfdmd.models import ProduitPageSearchTerm, SearchTag
 
         """
         Returns the most specific child instance for proper indexing.
         This ensures django-modelsearch indexes all fields from child models.
         """
-        if synonyme := Synonyme.objects.filter(searchterm_ptr_id=self.id).first():
-            return synonyme
-
         if search_tag := SearchTag.objects.filter(searchterm_ptr_id=self.id).first():
             return search_tag
 
@@ -130,7 +123,7 @@ class SearchTerm(index.Indexed, models.Model):
 
     @classmethod
     def get_indexed_objects(cls):
-        from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme
+        from qfdmd.models import ProduitPageSearchTerm, SearchTag
 
         indexed_objects = super().get_indexed_objects()
 
@@ -141,9 +134,6 @@ class SearchTerm(index.Indexed, models.Model):
             # appears duplicated in search results, visible when matching via
             # search_variants, which is declared on the base class.
             indexed_objects = indexed_objects.exclude(
-                id__in=Synonyme.objects.values_list("searchterm_ptr_id", flat=True)
-            )
-            indexed_objects = indexed_objects.exclude(
                 id__in=SearchTag.objects.values_list("searchterm_ptr_id", flat=True)
             )
             indexed_objects = indexed_objects.exclude(
@@ -151,11 +141,6 @@ class SearchTerm(index.Indexed, models.Model):
                     "searchterm_ptr_id", flat=True
                 )
             )
-
-        if cls is Synonyme:
-            indexed_objects = indexed_objects.exclude(
-                imported_as_search_tag__isnull=False
-            ).exclude(legacy_imported_as_search_tag__isnull=False)
 
         if cls is SearchTag:
             indexed_objects = indexed_objects.exclude(tagged_produit_page__isnull=True)
@@ -180,10 +165,8 @@ class SearchTerm(index.Indexed, models.Model):
     @property
     def kind(self) -> str:
         instance = self.get_indexed_instance()
-        from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme
+        from qfdmd.models import ProduitPageSearchTerm, SearchTag
 
-        if isinstance(instance, Synonyme):
-            return "Synonyme (ancienne version)"
         if isinstance(instance, SearchTag):
             return "Synonyme de recherche"
         if isinstance(instance, ProduitPageSearchTerm):
@@ -195,7 +178,7 @@ class SearchTerm(index.Indexed, models.Model):
     @property
     def redirect_destination(self) -> str | None:
         instance = self.get_indexed_instance()
-        from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme
+        from qfdmd.models import ProduitPageSearchTerm, SearchTag
 
         if isinstance(instance, ProduitPageSearchTerm):
             if instance.produit_page:
@@ -206,16 +189,6 @@ class SearchTerm(index.Indexed, models.Model):
                 return instance.tagged_produit_page.content_object.url
             except Exception:
                 return None
-        if isinstance(instance, Synonyme):
-            try:
-                return instance.next_wagtail_page.page.url
-            except Exception:
-                pass
-            try:
-                return instance.produit.next_wagtail_page.page.url
-            except Exception:
-                pass
-            return instance.get_absolute_url()
         return None
 
     redirect_destination.fget.short_description = "Destination de redirection"

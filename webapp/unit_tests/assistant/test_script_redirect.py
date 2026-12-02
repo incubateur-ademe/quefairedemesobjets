@@ -5,11 +5,10 @@ import base64
 
 import pytest
 from django.test import RequestFactory
+from wagtail.contrib.redirects.models import Redirect
 
 from qfdmd.middleware import RequestEnhancementMiddleware
-from qfdmd.models import LegacyIntermediateProduitPage
 from unit_tests.assistant.helpers import query_of
-from unit_tests.qfdmd.qfdmod_factory import SynonymeFactory
 
 
 def ref(url):
@@ -94,12 +93,11 @@ class TestScriptRedirect:
     def test_legacy_synonyme_opens_its_fiche(self, client, fiche):
         """Embedders pass synonyme slugs (`montre-connectee`): follow them to
         their fiche, as the legacy assistant does."""
-        synonyme = SynonymeFactory(nom="Montre connectée")
-        LegacyIntermediateProduitPage.objects.create(
-            page=fiche, produit=synonyme.produit
+        Redirect.objects.create(
+            old_path="/dechet/montre-connectee", redirect_page=fiche
         )
         response = client.get(
-            f"/dechet/{synonyme.slug}/",
+            "/dechet/montre-connectee/",
             {"ref": ref("https://reutilisateur.example.fr/")},
         )
         assert response.status_code == 302

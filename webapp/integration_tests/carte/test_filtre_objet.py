@@ -2,7 +2,7 @@
 formulaire, seen from the outside: what is suggested, how many suggestions,
 and which acteurs the chosen objet keeps.
 
-Only `un_objet` knows how an objet is stored.
+Only `un_objet` and `un_synonyme` know how an objet is stored.
 """
 
 import json
@@ -11,9 +11,12 @@ import pytest
 from bs4 import BeautifulSoup
 from django.contrib.gis.geos import Point
 from django.urls import reverse
+from django.utils.text import slugify
 
+from qfdmd.models import ProduitPageSearchTerm, SearchTag, TaggedSearchTag
 from qfdmo.models.acteur import ActeurStatus
-from unit_tests.qfdmd.qfdmod_factory import ProduitFactory, SynonymeFactory
+from search.models import SearchTerm
+from unit_tests.qfdmd.qfdmod_factory import ProduitPageFactory
 from unit_tests.qfdmo.acteur_factory import (
     DisplayedActeurFactory,
     DisplayedPropositionServiceFactory,
@@ -27,10 +30,21 @@ FORMULAIRE_LIMIT = 10
 FILTRE_OBJET = "carte_filtres-synonyme"
 
 
-def un_objet(nom: str, *sous_categories):
-    produit = ProduitFactory(nom=f"Produit de {nom}")
-    produit.sous_categories.add(*sous_categories)
-    return SynonymeFactory(nom=nom, produit=produit)
+def un_objet(nom: str, *sous_categories) -> SearchTerm:
+    """An objet is the title of a live fiche, or one of its synonymes de
+    recherche (`un_synonyme`)."""
+    fiche = ProduitPageFactory(parent=None, title=nom)
+    fiche.sous_categorie_objet.set(sous_categories)
+    fiche.save()
+    return ProduitPageSearchTerm.objects.get(produit_page=fiche)
+
+
+def un_synonyme(nom: str, objet: SearchTerm, legacy_ids=()) -> SearchTag:
+    tag = SearchTag.objects.create(
+        name=nom, slug=slugify(nom), legacy_synonyme_ids=list(legacy_ids)
+    )
+    TaggedSearchTag.objects.create(tag=tag, content_object=objet.produit_page)
+    return tag
 
 
 def un_acteur(nom: str, sous_categorie):
@@ -174,18 +188,35 @@ class TestCarteFiltreObjet:
             "Quincaillerie",
         }
 
-    def test_two_objets_of_the_same_fiche_keep_their_own_sous_categorie(
-        self, client, meubles, outils
-    ):
-        """Production has objets whose sous-catégories differ from their
-        fiche's: each objet keeps its own."""
-        un_objet("Chaise", meubles)
-        un_objet("Perceuse", outils)
+    def test_a_synonyme_keeps_the_acteurs_of_its_fiche(self, client, meubles, outils):
+        un_synonyme("Fauteuil", un_objet("Chaise", meubles))
         un_acteur("Ressourcerie", meubles)
         un_acteur("Quincaillerie", outils)
-        perceuse = suggestions(client, q="perceuse")[0]["value"]
+        fauteuil = suggestions(client, q="fauteuil")[0]
 
-        assert acteurs_for(client, **{FILTRE_OBJET: perceuse}) == {"Quincaillerie"}
+        assert fauteuil["text"] == "Fauteuil Meubles"
+        assert acteurs_for(client, **{FILTRE_OBJET: fauteuil["value"]}) == {
+            "Ressourcerie"
+        }
+
+    def test_a_link_shared_with_a_legacy_synonyme_id_still_filters(
+        self, client, meubles, outils
+    ):
+        un_synonyme("Fauteuil", un_objet("Chaise", meubles), legacy_ids=[987654])
+        un_acteur("Ressourcerie", meubles)
+        un_acteur("Quincaillerie", outils)
+
+        assert acteurs_for(client, **{FILTRE_OBJET: 987654}) == {"Ressourcerie"}
+
+    def test_an_unknown_objet_filters_nothing_out(self, client, meubles, outils):
+        un_acteur("Ressourcerie", meubles)
+        un_acteur("Quincaillerie", outils)
+
+        for value in ("987654", "pas-un-id"):
+            assert acteurs_for(client, **{FILTRE_OBJET: value}) == {
+                "Ressourcerie",
+                "Quincaillerie",
+            }
 
 
 @pytest.mark.django_db
@@ -194,6 +225,11 @@ class TestFormulaireListeObjets:
         response = client.get(reverse("qfdmo:get_synonyme_list"), params)
         assert response.status_code == 200
         return json.loads(response.content)
+
+    def test_nothing_is_listed_without_a_query(self, client, meubles):
+        un_objet("Chaise", meubles)
+
+        assert self.get(client) == []
 
     def test_an_objet_carries_its_name_and_its_first_sous_categorie(
         self, client, meubles

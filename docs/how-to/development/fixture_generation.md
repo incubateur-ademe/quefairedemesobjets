@@ -22,7 +22,7 @@ Dans les tests, les fixtures peuvent être importées en utilisant la fonction `
 
 ```py
 from django.core.management import call_command
-call_command('loaddata', 'synonymes', 'produits')
+call_command('loaddata', 'categories', 'actions')
 ```
 
 Le nom des fixtures à utiliser est celui du nom du fichier `.json` de la fixture.

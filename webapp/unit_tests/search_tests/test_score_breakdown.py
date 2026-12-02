@@ -5,24 +5,23 @@ from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.test import Client
 
-from qfdmd.models import Produit, Synonyme
+from qfdmd.models import SearchTag, TaggedSearchTag
 from search.score_breakdown import compute_breakdown
+from unit_tests.qfdmd.qfdmod_factory import ProduitPageFactory
 
 
 @pytest.fixture
-def produit():
-    return Produit.objects.create(nom="Mouchoir score test")
-
-
-@pytest.fixture
-def synonyme_with_variant(produit):
-    syn = Synonyme.objects.create(
-        nom="Mouchoir score test",
-        produit=produit,
+def synonyme_with_variant():
+    tag = SearchTag.objects.create(
+        name="Mouchoir score test",
+        slug="mouchoir-score-test",
         search_variants="kleenex score",
     )
+    TaggedSearchTag.objects.create(
+        tag=tag, content_object=ProduitPageFactory(parent=None)
+    )
     call_command("rebuild_modelsearch_index")
-    return syn
+    return tag
 
 
 @pytest.fixture

@@ -13,7 +13,8 @@ from dsfr.enums import SegmentedControlChoices
 from dsfr.forms import DsfrBaseForm
 from dsfr.widgets import SegmentedControl
 
-from qfdmd.models import Synonyme
+from core.constants import MAP_CONTAINER_ID
+from qfdmo.constants import MAP_FORM_PREFIX
 from qfdmo.fields import GroupeActionChoiceField, LabelQualiteChoiceField
 from qfdmo.geo_api import formatted_epcis_as_list_of_tuple
 from qfdmo.mixins import AutoSubmitMixin, CarteConfigFormMixin, GetFormMixin
@@ -26,6 +27,7 @@ from qfdmo.models.action import (
     get_directions,
 )
 from qfdmo.models.config import CarteConfig
+from search.models import SearchTerm
 from qfdmo.widgets import (
     AutoCompleteInput,
     CarteAddressAutocompleteInput,
@@ -35,9 +37,6 @@ from qfdmo.widgets import (
     SegmentedControlSelect,
     SynonymeAutocompleteInput,
 )
-
-from core.constants import MAP_CONTAINER_ID
-from qfdmo.constants import MAP_FORM_PREFIX
 
 
 def generate_form_prefix(
@@ -433,7 +432,7 @@ class FiltresForm(GetFormMixin, CarteConfigFormMixin, DsfrBaseForm):
         "bonus": "bonus_reparation",
     }
     synonyme = forms.ModelChoiceField(
-        queryset=Synonyme.objects.all(),
+        queryset=SearchTerm.objects.all(),
         widget=SynonymeAutocompleteInput(),
         help_text="pantalon, perceuse, canapé...",
         label="Indiquer un objet",

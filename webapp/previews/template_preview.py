@@ -16,6 +16,7 @@ from django.utils.safestring import mark_safe
 from django_lookbook.preview import LookbookPreview
 from django_lookbook.utils import register_form_class
 from dsfr.forms import DsfrBaseForm
+from wagtail.contrib.redirects.models import Redirect
 
 from assistant.adresses import suggest_adresses
 from core.constants import DEFAULT_MAP_CONTAINER_ID
@@ -27,7 +28,7 @@ from infotri.forms import InfotriForm
 from previews.widgets import AdresseDatalistInput
 from qfdmd.forms import QfSearchForm
 from qfdmd.middleware import RequestEnhancementMiddleware
-from qfdmd.models import ProduitPage, Synonyme
+from qfdmd.models import ProduitPage
 from qfdmd.views import get_homepage
 from qfdmo.forms import (
     LegendeForm,
@@ -42,8 +43,8 @@ from qfdmo.models.acteur import (
 )
 from qfdmo.models.action import Action, GroupeAction
 from qfdmo.models.config import CarteConfig
-from search.models import SearchTerm
 from qfdmo.widgets import SynonymeAutocompleteInput
+from search.models import SearchTerm
 
 base_url = settings.BASE_URL
 PRODUCTION_URL = "https://quefairedemesdechets.ademe.fr"
@@ -234,20 +235,14 @@ def assistant_v2_objet_choices():
     """Read at each form instantiation: one example per case from the local
     database, then the slugs of a real embedder."""
     fiche = ProduitPage.objects.live().values_list("slug", flat=True).first()
-    synonyme = next(
-        (
-            s
-            for s in Synonyme.objects.exclude(
-                slug__in=ProduitPage.objects.values("slug")
-            ).filter(produit__next_wagtail_page__isnull=False)[:20]
-            if s.wagtail_page
-        ),
-        None,
-    )
+    legacy = Redirect.objects.filter(
+        old_path__startswith="/dechet/", redirect_page__isnull=False
+    ).first()
+    legacy_slug = legacy.old_path.rsplit("/", 1)[-1] if legacy else None
     cas = [
         ("", "Sans objet : accueil"),
         *([(fiche, f"Slug de fiche ({fiche})")] if fiche else []),
-        *([(synonyme.slug, f"Slug de synonyme ({synonyme.slug})")] if synonyme else []),
+        *([(legacy_slug, f"Slug de synonyme ({legacy_slug})")] if legacy_slug else []),
         ("objet-inconnu", "Slug inconnu (objet-inconnu)"),
     ]
     return [("Cas", cas), ("Combak", [(slug, slug) for slug in COMBAK_SLUGS])]
@@ -678,7 +673,7 @@ class FormulairesPreview(LookbookPreview):
     def autocompletion(self, **kwargs):
         class AutocompleteForm(DsfrBaseForm):
             synonyme = forms.ModelChoiceField(
-                queryset=Synonyme.objects.all(),
+                queryset=SearchTerm.objects.all(),
                 widget=SynonymeAutocompleteInput(),
                 help_text="pantalon, perceuse, canapé...",
                 label="Indiquer un objet ",
@@ -703,7 +698,7 @@ class FormulairesPreview(LookbookPreview):
 
         class AutocompleteFormExample(DsfrBaseForm):
             synonyme = forms.ModelChoiceField(
-                queryset=Synonyme.objects.all(),
+                queryset=SearchTerm.objects.all(),
                 widget=SynonymeAutocompleteInput(),
                 help_text="pantalon, perceuse, canapé...",
                 label="Autocomplétion Synonyme",

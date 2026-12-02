@@ -18,12 +18,10 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.contrib.sitemaps import GenericSitemap
 from django.contrib.sitemaps import views as sitemaps_views
 from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 from django.views.generic import RedirectView, TemplateView
-from qfdmd.models import Synonyme
 from sites_conformes.content_manager.urls import urlpatterns as sites_conformes_urls
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.contrib.sitemaps.sitemap_generator import Sitemap
@@ -33,18 +31,7 @@ from wagtail.documents import urls as wagtaildocs_urls
 from .api import api, api_v1
 from .views import AutocompleteSynonyme, backlink, healthz, robots_txt
 
-info_dict = {
-    "queryset": Synonyme.objects.filter().order_by("nom"),
-    "date_field": "modifie_le",
-}
-
-
-class PaginatedSitemap(GenericSitemap):
-    limit = 500
-
-
 sitemaps = {
-    "produits": PaginatedSitemap(info_dict, priority=1.0),
     "pages": Sitemap(),
 }
 

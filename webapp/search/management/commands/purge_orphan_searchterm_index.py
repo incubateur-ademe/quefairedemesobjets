@@ -32,14 +32,14 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme
+        from qfdmd.models import ProduitPageSearchTerm, SearchTag
 
         dry_run = options["dry_run"]
 
         # SearchTerm ids that have a more specific child; their base IndexEntry
         # is the orphan to remove. The child's own IndexEntry stays.
         child_ids = set()
-        for child_model in (Synonyme, SearchTag, ProduitPageSearchTerm):
+        for child_model in (SearchTag, ProduitPageSearchTerm):
             child_ids.update(
                 child_model.objects.values_list("searchterm_ptr_id", flat=True)
             )

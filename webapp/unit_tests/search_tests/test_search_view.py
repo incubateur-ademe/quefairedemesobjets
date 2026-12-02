@@ -4,11 +4,9 @@ from django.test import Client
 from wagtail.models import Page
 
 from qfdmd.models import (
-    Produit,
     ProduitIndexPage,
     ProduitPage,
     SearchTag,
-    Synonyme,
     TaggedSearchTag,
 )
 
@@ -34,26 +32,20 @@ def search_tag_on_page(produit_page):
     return tag
 
 
-@pytest.fixture
-def synonyme():
-    produit = Produit.objects.create(nom="Lave-linge")
-    return Synonyme.objects.create(nom="Lave-linge", produit=produit)
-
-
 def _rebuild_index():
     """Rebuild the search index, same as `make index` (rebuild_modelsearch_index).
     Must be called after all test data has been created so the index
-    includes SearchTags, Synonymes, and ProduitPageSearchTerms."""
+    includes SearchTags and ProduitPageSearchTerms."""
     call_command("rebuild_modelsearch_index")
 
 
 @pytest.mark.django_db
 class TestSearchViewResultTypes:
-    """Searching returns Synonyme and SearchTag results through the unified
-    SearchTerm search endpoint."""
+    """Searching returns fiche titles and SearchTag results through the
+    unified SearchTerm search endpoint."""
 
-    def test_synonyme_and_search_tag_returned(
-        self, produit_page, search_tag_on_page, synonyme
+    def test_fiche_title_and_search_tag_returned(
+        self, produit_page, search_tag_on_page
     ):
         _rebuild_index()
 
@@ -67,7 +59,7 @@ class TestSearchViewResultTypes:
         results = response.context["results"]
 
         specific_types = {type(r.specific).__name__ for r in results}
-        assert "Synonyme" in specific_types
+        assert "ProduitPageSearchTerm" in specific_types
         assert "SearchTag" in specific_types
 
 
@@ -117,16 +109,16 @@ class TestSearchViewSearchTagLinkParams:
 
 @pytest.mark.django_db
 class TestSearchVarianteDoesNotDuplicate:
-    """Searching for a `variante de recherche` returns the parent Synonyme
-    only once, not twice (see Notion ticket 3185)."""
+    """Searching for a `variante de recherche` returns its search term only
+    once, not twice (see Notion ticket 3185)."""
 
-    def test_search_by_variante_returns_single_result(self):
-        produit = Produit.objects.create(nom="Mouchoir en papier")
-        synonyme = Synonyme.objects.create(
-            nom="Mouchoir en papier",
-            produit=produit,
+    def test_search_by_variante_returns_single_result(self, produit_page):
+        synonyme = SearchTag.objects.create(
+            name="Mouchoir en papier",
+            slug="mouchoir-en-papier",
             search_variants="kleenex",
         )
+        TaggedSearchTag.objects.create(tag=synonyme, content_object=produit_page)
         _rebuild_index()
 
         response = Client().get(

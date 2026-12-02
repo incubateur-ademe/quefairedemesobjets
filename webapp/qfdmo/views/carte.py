@@ -12,7 +12,6 @@ from django.utils.functional import cached_property
 from django.views.generic import DetailView
 
 from core.constants import DEFAULT_MAP_CONTAINER_ID, MAP_CONTAINER_ID
-from qfdmd.models import Produit
 from qfdmo.constants import MAP_FORM_PREFIX
 from qfdmo.forms import (
     ActionDirectionForm,
@@ -27,6 +26,7 @@ from qfdmo.forms import (
 )
 from qfdmo.models import CarteConfig
 from qfdmo.models.action import Action
+from qfdmo.objets import sous_categorie_ids_of
 from qfdmo.views.adresses import AbstractSearchActeursView, MapPrefixMixin
 
 logger = logging.getLogger(__name__)
@@ -548,11 +548,7 @@ class CarteSearchActeursView(MapPrefixMixin, AbstractSearchActeursView):
         if not synonyme_id:
             return []
 
-        return list(
-            Produit.objects.filter(synonymes__id__in=[synonyme_id]).values_list(
-                "sous_categories__id", flat=True
-            )
-        )
+        return sous_categorie_ids_of(synonyme_id)
 
 
 class CarteConfigView(DetailView, CarteSearchActeursView):

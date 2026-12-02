@@ -5,7 +5,7 @@ from import_export import admin as import_export_admin
 from import_export import fields, resources, widgets
 
 from core.admin import CodeLibelleModelMixin
-from qfdmo.models import CategorieObjet, Objet, SousCategorieObjet
+from qfdmo.models import CategorieObjet, SousCategorieObjet
 
 
 class SousCategorieInline(admin.TabularInline):
@@ -52,46 +52,11 @@ class SousCategorieAdmin(
         "reemploi_possible",
     )
     resource_classes = [SousCategorieResource]
-    autocomplete_fields = ("qfdmd_produits",)
     search_fields = CodeLibelleModelMixin.search_fields + [
         "categorie__libelle",
         "categorie__code",
     ]
 
 
-class ObjetResource(resources.ModelResource):
-    delete = fields.Field(widget=widgets.BooleanWidget())
-    sous_categorie = fields.Field(
-        column_name="sous_categorie_id",
-        attribute="sous_categorie",
-        widget=widgets.ForeignKeyWidget(SousCategorieObjet, field="libelle"),
-    )
-
-    def for_delete(self, row, instance):
-        return self.fields["delete"].clean(row)
-
-    class Meta:
-        model = Objet
-        fields = (
-            "id",
-            "libelle",
-            "code",
-            "sous_categorie",
-            "delete",
-        )
-
-
-class ObjetAdmin(CodeLibelleModelMixin, import_export_admin.ImportExportModelAdmin):
-    list_display = CodeLibelleModelMixin.list_display + ("sous_categorie",)
-    search_fields = CodeLibelleModelMixin.search_fields + [
-        "sous_categorie__libelle",
-        "sous_categorie__code",
-        "sous_categorie__categorie__libelle",
-        "sous_categorie__categorie__code",
-    ]
-    resource_classes = [ObjetResource]
-
-
 admin.site.register(CategorieObjet, CategorieAdmin)
 admin.site.register(SousCategorieObjet, SousCategorieAdmin)
-admin.site.register(Objet, ObjetAdmin)
