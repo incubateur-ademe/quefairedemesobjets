@@ -1,50 +1,31 @@
 <%
-  # A variable set but empty counts as unset
-  env = lambda { |name, default = nil| ENV[name].to_s.empty? ? default : ENV[name] }
-
   # Upstream: a unix socket or host:port next to nginx (Scalingo, local), or
   # https://<host> when the webapp runs in another container (Scaleway gateway).
-  upstream = env.call("UPSTREAM_HOST", "unix:/tmp/gunicorn.sock")
+  upstream = ENV["UPSTREAM_HOST"] || "unix:/tmp/gunicorn.sock"
   upstream_tls = upstream.start_with?("https://")
   upstream_name = upstream.sub(%r{\Ahttps://}, "").chomp("/")
-  upstream_token = env.call("UPSTREAM_AUTH_TOKEN")
 
   nameservers = File.read("/etc/resolv.conf").scan(/^nameserver\s+(\d+\.\d+\.\d+\.\d+)/).flatten rescue []
   nameservers = ["8.8.8.8", "8.8.4.4"] if nameservers.empty?
 
-  # Every location that proxies to the webapp includes this block and sets no
-  # other proxy_set_header, so none can miss the Host the platform routes on.
-  # The token never goes to PostHog or IGN: their locations do not include it
-  # and clear the one a client may send.
-  webapp_proxy = [
-    "proxy_pass #{upstream_tls ? "https" : "http"}://gunicorn;",
-    # HTTP/1.1 + empty Connection header required for upstream keepalive
-    "proxy_http_version 1.1;",
-    'proxy_set_header Connection "";',
-    "proxy_set_header X-Forwarded-Proto $forwarded_proto;",
+  # The platform routes on its own host name: the public one goes in
+  # X-Forwarded-Host.
+  upstream_tls_proxy = [
+    "proxy_set_header Host #{upstream_name};",
     "proxy_set_header X-Forwarded-Host $host;",
-  ]
-  if upstream_tls
-    webapp_proxy += [
-      "proxy_set_header Host #{upstream_name};",
-      "proxy_ssl_server_name on;",
-      "proxy_ssl_name #{upstream_name};",
-      "proxy_ssl_verify on;",
-      "proxy_ssl_verify_depth 3;",
-      "proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;",
-    ]
-    webapp_proxy << "proxy_set_header X-Auth-Token \"#{upstream_token}\";" if upstream_token
-  else
-    webapp_proxy << "proxy_set_header Host $http_host;"
-  end
-  webapp_proxy = webapp_proxy.join("\n        ")
+    "proxy_ssl_server_name on;",
+    "proxy_ssl_name #{upstream_name};",
+    "proxy_ssl_verify on;",
+    "proxy_ssl_verify_depth 3;",
+    "proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;",
+  ].join("\n        ")
 %>
 open_file_cache max=1000 inactive=20s;
 open_file_cache_valid 30s;
 open_file_cache_min_uses 2;
 open_file_cache_errors on;
 
-proxy_cache_path <%= env.call("NGINX_CACHE_PATH", "/tmp/nginx_assistant_cache") %> levels=1:2 keys_zone=assistant:50m max_size=<%= env.call("NGINX_CACHE_MAX_SIZE", "1g") %> inactive=60m use_temp_path=off;
+proxy_cache_path <%= ENV["NGINX_CACHE_PATH"] || "/tmp/nginx_assistant_cache" %> levels=1:2 keys_zone=assistant:50m max_size=<%= ENV["NGINX_CACHE_MAX_SIZE"] || "1g" %> inactive=60m use_temp_path=off;
 
 # Disable cache when the user is logged in (session cookie present)
 map $http_cookie $cookie_no_cache {
@@ -112,8 +93,8 @@ upstream gunicorn {
 
 server {
     listen <%= ENV["PORT"] %>;
-    server_name <%= env.call("NGINX_SERVER_NAMES", "_") %>;
-<% if env.call("NGINX_GZIP") == "1" %>
+    server_name <%= ENV["NGINX_SERVER_NAMES"] || "_" %>;
+<% if ENV["NGINX_GZIP"] == "1" %>
 
     # Requests come through the Scaleway proxy, hence `gzip_proxied any`.
     gzip on;
@@ -134,10 +115,14 @@ server {
     }
 
 
-<% if env.call("NGINX_PROXY_STATIC") == "1" %>
+<% if ENV["NGINX_PROXY_STATIC"] == "1" %>
     # Static files come from whitenoise in the webapp container.
     location /static/ {
-        <%= webapp_proxy %>
+        proxy_pass https://gunicorn;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        <%= upstream_tls_proxy %>
 
         proxy_cache assistant;
         proxy_cache_key $scheme$host$request_uri;
@@ -159,10 +144,17 @@ server {
     # Cache embeddable JS assets (iframe.js, carte.js) - these are served to
     # third-party sites and must not vary by session
     location ~ ^/(static/)?(iframe|carte)\.js$ {
-        <%= webapp_proxy %>
+        # HTTP/1.1 + empty Connection header required for upstream keepalive
+        proxy_pass <%= upstream_tls ? "https" : "http" %>://gunicorn;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+<% if upstream_tls %>
+        <%= upstream_tls_proxy %>
+        proxy_cache_key $scheme$host$request_uri;
+<% end %>
 
         proxy_cache assistant;
-        proxy_cache_key $scheme$host$request_uri;
         proxy_cache_valid 200 301 302 10m;
         proxy_cache_valid 404 1m;
         add_header X-Cache-Status $upstream_cache_status always;
@@ -194,7 +186,6 @@ server {
         proxy_set_header Host $posthog_assets_host;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
-        proxy_set_header X-Auth-Token "";
         proxy_ssl_server_name on;
         proxy_ssl_name $posthog_assets_host;
         proxy_ssl_verify on;
@@ -209,7 +200,6 @@ server {
         proxy_set_header Host $posthog_assets_host;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
-        proxy_set_header X-Auth-Token "";
         proxy_ssl_server_name on;
         proxy_ssl_name $posthog_assets_host;
         proxy_ssl_verify on;
@@ -224,7 +214,6 @@ server {
         proxy_set_header Host $posthog_api_host;
         proxy_set_header Cookie "";
         proxy_set_header Authorization $posthog_authorization;
-        proxy_set_header X-Auth-Token "";
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Real-IP $remote_addr;
         # Strip Origin/Referer so PostHog doesn't reject requests from local/unknown domains
@@ -245,7 +234,6 @@ server {
         proxy_set_header Host $ign_host;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
-        proxy_set_header X-Auth-Token "";
         proxy_hide_header Set-Cookie;
         proxy_ssl_server_name on;
         proxy_ssl_name $ign_host;
@@ -256,12 +244,18 @@ server {
     }
 
     location /admin {
-        <%= webapp_proxy %>
-<% if env.call("NGINX_ADMIN_MAX_BODY_SIZE") %>
-        # Imports
-        client_max_body_size <%= env.call("NGINX_ADMIN_MAX_BODY_SIZE") %>;
-<% end %>
         # Longer timeout for admin operations (imports, exports, Wagtail)
+        proxy_pass <%= upstream_tls ? "https" : "http" %>://gunicorn;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+<% if upstream_tls %>
+        <%= upstream_tls_proxy %>
+<% end %>
+<% if ENV["NGINX_ADMIN_MAX_BODY_SIZE"] %>
+        # Imports
+        client_max_body_size <%= ENV["NGINX_ADMIN_MAX_BODY_SIZE"] %>;
+<% end %>
         proxy_read_timeout 120s;
         # Should not exceed 75s per the documentation
         # https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_connect_timeout
@@ -270,12 +264,22 @@ server {
         proxy_cache_bypass 1;
         proxy_no_cache 1;
 
+<% unless upstream_tls %>
+        proxy_set_header Host $http_host;
+<% end %>
         add_header X-Cache-Status $upstream_cache_status always;
         add_header X-Robots-Tag "noindex, nofollow" always;
     }
 
     location / {
-        <%= webapp_proxy %>
+        # HTTP/1.1 + empty Connection header required for upstream keepalive
+        proxy_pass <%= upstream_tls ? "https" : "http" %>://gunicorn;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+<% if upstream_tls %>
+        <%= upstream_tls_proxy %>
+<% end %>
         proxy_read_timeout 30s;
         proxy_connect_timeout 15s;
 
@@ -284,6 +288,9 @@ server {
         proxy_no_cache $no_cache;
 
         proxy_cache assistant;
+<% unless upstream_tls %>
+        proxy_set_header Host $http_host;
+<% end %>
         # Include $http_sec_fetch_dest in cache key to serve different cached
         # versions for standalone page loads vs iframe embeds
         proxy_cache_key $request_method$scheme$host$uri?$cache_args$http_sec_fetch_dest;

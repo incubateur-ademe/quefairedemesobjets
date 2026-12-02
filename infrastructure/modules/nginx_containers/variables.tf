@@ -107,18 +107,3 @@ variable "webapp" {
     error_message = "webapp: server_names are host names (*.<host> allowed) and include base_domain; domains are host names listed in server_names."
   }
 }
-
-variable "webapp_auth_token" {
-  description = "IAM secret key the gateway sends to the webapp as X-Auth-Token. Empty while the webapp is public."
-  type        = string
-  sensitive   = true
-  nullable    = false
-  default     = ""
-
-  validation {
-    # A malformed key would stop nginx at startup, and with it Airflow and
-    # Metabase.
-    condition     = var.webapp_auth_token == "" || can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.webapp_auth_token))
-    error_message = "webapp_auth_token must be empty or an IAM secret key (lowercase UUID)."
-  }
-}

@@ -25,16 +25,10 @@ render scalingo-staging PORT=5000 ENVIRONMENT=staging \
 # docker-compose.yml, proxy
 render local PORT=80 BASE_SCHEME=http DEBUG=True NGINX_DISABLE_CACHE=0 \
   BASE_DOMAIN=quefairedemesdechets.localhost UPSTREAM_HOST=webapp:8000
-# Defined but empty must behave as absent: compared with scalingo-production
-render scalingo-production-empty PORT=5000 ENVIRONMENT=production \
-  BASE_DOMAIN=quefairedemesdechets.ademe.fr \
-  UPSTREAM_HOST= UPSTREAM_AUTH_TOKEN= NGINX_SERVER_NAMES= NGINX_PROXY_STATIC= \
-  NGINX_GZIP= NGINX_ADMIN_MAX_BODY_SIZE= NGINX_CACHE_PATH= NGINX_CACHE_MAX_SIZE=
 render gateway PORT=8080 ENVIRONMENT=production \
   BASE_DOMAIN=quefairedemesdechets.ademe.fr \
   NGINX_SERVER_NAMES="quefairedemesdechets.ademe.fr quefairedemesobjets.ademe.fr" \
   UPSTREAM_HOST=https://lvaoprodwebapp-webapp.functions.fnc.fr-par.scw.cloud \
-  UPSTREAM_AUTH_TOKEN=00000000-0000-4000-8000-000000000000 \
   NGINX_PROXY_STATIC=1 NGINX_GZIP=1 NGINX_ADMIN_MAX_BODY_SIZE=100m \
   NGINX_CACHE_PATH=/var/cache/nginx/assistant NGINX_CACHE_MAX_SIZE=256m
 
@@ -63,11 +57,4 @@ for conf in "$OUT_DIR"/*.conf; do
     status=1
   fi
 done
-
-if cmp -s "$OUT_DIR/scalingo-production-empty.conf" "$OUT_DIR/scalingo-production.conf"; then
-  echo "ok      empty variables render as absent ones"
-else
-  echo "FAILED  an empty variable is not treated as absent"
-  status=1
-fi
 exit $status

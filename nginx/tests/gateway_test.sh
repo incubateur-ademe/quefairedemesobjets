@@ -11,7 +11,6 @@ IMAGE="qfdmo-gateway-test:$RUN"
 NET="$P"
 NATIVE=lvaotestwebapp-webapp.functions.fnc.fr-par.scw.cloud
 OTHER=lvaotestother-webapp.functions.fnc.fr-par.scw.cloud
-TOKEN=11111111-2222-4333-8444-555555555555
 TRIES=150 # 30 s
 WORK="$(mktemp -d)"
 containers=""
@@ -68,7 +67,7 @@ server {
         return 404;
     }
     location / {
-        return 200 "host=$host sni=$ssl_server_name xfh=$http_x_forwarded_host token=[$http_x_auth_token]\n";
+        return 200 "host=$host sni=$ssl_server_name xfh=$http_x_forwarded_host\n";
     }
 }
 EOF
@@ -98,19 +97,19 @@ edge() { # container, cert, alias...
 edge edge edge "$NATIVE" eu.i.posthog.com data.geopf.fr
 edge other other "$OTHER"
 edge_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$P-edge")"
-gateway() { # container, upstream host, token, extra docker run arguments
-  c="$1" upstream="$2" token="$3"
-  shift 3
+gateway() { # container, upstream host, extra docker run arguments
+  c="$1" upstream="$2"
+  shift 2
   run "$c" -v "$WORK/trusted-ca.pem:/etc/ssl/certs/ca-certificates.crt:ro" \
-    -e WEBAPP_UPSTREAM="https://$upstream" -e WEBAPP_AUTH_TOKEN="$token" \
+    -e WEBAPP_UPSTREAM="https://$upstream" \
     -e WEBAPP_BASE_DOMAIN=site.test -e WEBAPP_SERVER_NAMES="site.test alias.test" \
     -e WEBAPP_ENVIRONMENT=staging "$@" "$IMAGE"
 }
 # The gateway's own variables below must not reach the template (env -i)
-gateway gateway "$NATIVE" "$TOKEN" \
+gateway gateway "$NATIVE" \
   -e ROUTE_AIRFLOW_HOST=airflow.test -e ROUTE_AIRFLOW_UPSTREAM="$edge_ip" \
   -e NGINX_ALLOW_ALL_HOSTS=1 -e NGINX_DISABLE_CACHE=1 -e ENVIRONMENT=prod
-gateway badca "$OTHER" "$TOKEN"
+gateway badca "$OTHER"
 
 wait_for() { # container, url
   i=0
@@ -141,21 +140,20 @@ get() { # container, host, path, extra curl arguments
     -w ' status=%{http_code} cache=%header{x-cache-status} enc=%header{content-encoding} location=%header{location}' \
     "http://127.0.0.1:8080$path"
 }
-check "webapp: native Host, SNI, public X-Forwarded-Host, token" \
-  "host=$NATIVE sni=$NATIVE xfh=site.test token=[$TOKEN]" "$(get gateway site.test /)"
+check "webapp: native Host, SNI, public X-Forwarded-Host" \
+  "host=$NATIVE sni=$NATIVE xfh=site.test" "$(get gateway site.test /)"
 check "env -i: NGINX_DISABLE_CACHE of the container ignored" "status=200 cache=HIT" \
   "$(get gateway site.test /)"
-check "admin: token" "xfh=site.test token=[$TOKEN]" "$(get gateway site.test /admin/)"
+check "admin: public X-Forwarded-Host" "host=$NATIVE sni=$NATIVE xfh=site.test" "$(get gateway site.test /admin/)"
 get gateway site.test /static/app.css > /dev/null
 check "static: cached" "status=200 cache=HIT" "$(get gateway site.test /static/app.css)"
 get gateway site.test /static/missing.css > /dev/null
 check "static: 404 not cached" "status=404 cache=MISS" \
   "$(get gateway site.test /static/missing.css)"
-check "posthog: no token, even the client's" \
-  "host=eu.i.posthog.com sni=eu.i.posthog.com xfh= token=[]" \
-  "$(get gateway site.test /ph/e/ -H 'X-Auth-Token: from-client')"
-check "ign: no token, even the client's" "host=data.geopf.fr sni=data.geopf.fr xfh= token=[]" \
-  "$(get gateway site.test /tuiles/plan-ign/0/0/0.pbf -H 'X-Auth-Token: from-client')"
+check "posthog" "host=eu.i.posthog.com sni=eu.i.posthog.com xfh=" \
+  "$(get gateway site.test /ph/e/)"
+check "ign" "host=data.geopf.fr sni=data.geopf.fr xfh=" \
+  "$(get gateway site.test /tuiles/plan-ign/0/0/0.pbf)"
 check "webapp: gzip" "enc=gzip location=" \
   "$(get gateway site.test /page.html -o /dev/null -H 'Accept-Encoding: gzip')"
 check "airflow route: no gzip" "status=200 cache= enc= location=" \
@@ -164,11 +162,5 @@ check "env -i: NGINX_ALLOW_ALL_HOSTS of the container ignored (alias redirected)
   "status=301 cache= enc= location=https://site.test/x" "$(get gateway alias.test /x)"
 check "unknown host: default server" "status=404" "$(get gateway unknown.test /)"
 check "healthz with an IP Host" "status=200" "$(get gateway 100.96.3.4:8080 /healthz)"
-check "rendered config readable by root only" "-rw-------" \
-  "$(docker exec "$P-gateway" ls -l /etc/nginx/conf.d/webapp.conf)"
 check "certificate from another CA: 502" "status=502" "$(get badca site.test /)"
-case "$(docker logs "$P-gateway" 2>&1)" in
-  *"$TOKEN"*) echo "FAILED  logs contain the key"; fail=1 ;;
-  *) echo "ok      logs never contain the key" ;;
-esac
 exit $fail
