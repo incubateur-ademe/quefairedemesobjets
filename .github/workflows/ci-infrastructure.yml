@@ -32,6 +32,9 @@ jobs:
       - name: Render servers.conf.erb and run nginx -t
         run: make nginx-check
 
+      - name: Test the gateway serving the webapp
+        run: make nginx-gateway-test
+
 # Address actions/missing-workflow-permissions rule in
 # code scanning alerts
 permissions:
