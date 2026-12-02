@@ -2,6 +2,8 @@ import pytest
 from django.core.exceptions import ValidationError
 from wagtail.models import Page, Site
 
+from core.constants import SEARCH_TERM_ID_QUERY_PARAM
+
 from qfdmd.models import (
     LegacyIntermediateProduitPage,
     LegacyIntermediateProduitPageSynonymeExclusion,
@@ -328,3 +330,20 @@ class TestDechetDetailRedirection:
 
         # Should NOT redirect (exclusion blocks it): no page left to serve
         assert response.status_code == 404
+
+    def test_redirection_keeps_the_search_term(self, client, produit_page_a, db):
+        produit = ProduitFactory(nom="Produit Test")
+        synonyme = SynonymeFactory(nom="Synonyme Test", produit=produit)
+        LegacyIntermediateProduitPage.objects.create(
+            page=produit_page_a, produit=produit
+        )
+
+        response = client.get(
+            synonyme.get_absolute_url(), {SEARCH_TERM_ID_QUERY_PARAM: "42"}
+        )
+
+        assert response.status_code == 302
+        assert response.url == f"{produit_page_a.url}?{SEARCH_TERM_ID_QUERY_PARAM}=42"
+
+    def test_unknown_slug_is_not_found(self, client, db):
+        assert client.get("/dechet/objet-inconnu/").status_code == 404
