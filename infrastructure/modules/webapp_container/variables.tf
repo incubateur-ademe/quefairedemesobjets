@@ -156,15 +156,11 @@ variable "extra_secret_environment_variables" {
   }
 }
 
-## Worker (django-tasks)
-
 variable "worker_enabled" {
-  description = "Previews run without a worker, as they did before"
+  description = "Previews run without a worker"
   type        = bool
   default     = true
 }
-
-## Gunicorn
 
 variable "GUNICORN_WORKERS" {
   type    = number

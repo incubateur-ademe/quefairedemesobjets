@@ -31,10 +31,9 @@ dependency "database" {
 inputs = {
   registry_image = "rg.fr-par.scw.cloud/ns-qfdmo/webapp:${get_env("IMAGE_TAG", "")}"
 
-  # An explicit list and not "*": while the container is public, anyone can
-  # call its generated domain (.functions.fnc.fr-par.scw.cloud) with the
-  # X-Forwarded-Host of their choice. Domains declared in env.hcl. The probes
-  # go through HealthzMiddleware, whatever the host.
+  # An explicit list and not "*": anyone can call the container's generated
+  # domain with the X-Forwarded-Host of their choice. The probes go through
+  # HealthzMiddleware, whatever the host.
   ALLOWED_HOSTS = join(",", concat(
     [local.env.webapp_base_domain, local.env.webapp_gateway_domain],
     local.env.webapp_alias_domains,

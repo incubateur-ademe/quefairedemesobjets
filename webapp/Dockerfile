@@ -135,17 +135,14 @@ FROM runtime_base
 # Kept apart, so a code change does not push all the dependencies again
 COPY --from=python_build /app/.venv /app/.venv
 COPY --from=python_build /app/webapp /app/webapp
-# Run by CI before a preprod/prod rollout, as Scalingo's postdeploy does
+# Run by CI before a preprod/prod rollout
 COPY bin/post_deploy /app/bin/post_deploy
 
 WORKDIR /app/webapp
 
-# Not root: nothing is written under /app at runtime
 RUN useradd --system --create-home --uid 10001 app
 USER app
 
-# gunicorn only: the nginx gateway serves the cache, the PostHog and IGN
-# proxies and the host redirects, whitenoise the static files.
 EXPOSE 8000
 
 CMD ["./bin/entrypoint.sh"]
