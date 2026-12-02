@@ -105,7 +105,7 @@ USER root
 # unzip for Airflow DAG
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-    curl gdal-bin jq unzip \
+    curl gdal-bin jq unzip osm2pgsql \
     && rm -rf /var/lib/apt/lists/*
 
 USER ${AIRFLOW_UID:-50000}:0
