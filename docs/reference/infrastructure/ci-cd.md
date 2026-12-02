@@ -80,8 +80,16 @@ A pull request labeled `hotfix` gets its draft release as soon as it is merged: 
 
 - The label must be on the pull request when it is merged: it is read from the merged pull request of the pushed commit.
 - The pull request still needs its required checks to be merged.
-- The release holds every pull request merged since the previous one, not only the hotfix: check the draft before publishing.
 - Production then runs code that `preprod` may not have received yet, and that CI has not checked on `main`.
+
+#### Releasing a hotfix
+
+1. Label the pull request `hotfix` before merging it.
+2. List what `main` holds since the last release: the current draft release, or the comparison of the last tag with `main`.
+3. Revert on `main` every pull request that must not reach production yet.
+4. Merge the hotfix, check the draft release, then publish it.
+
+⚠️ The release holds every pull request merged since the previous one, not only the hotfix. What is on `main` should normally be fit for production: a pull request that is not must be reverted on `main` before the release is published, and reopened afterwards.
 
 ## Publishing a release
 
