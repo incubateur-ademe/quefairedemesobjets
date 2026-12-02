@@ -231,6 +231,10 @@ DSFR customization for tabs
   @apply qf-hidden;
 }
 
+.fr-segmented input + label {
+  white-space: normal;
+}
+
 /* Duplicated styles from DSFR source to provide responsive approach for
 segmented elements in the view mode switch
 https://github.com/GouvernementFR/dsfr/blob/6a2bbfe02e396d8d77c50efee9638ab78c7b277b/src/dsfr/component/segmented/style/module/_sm.scss#L9
