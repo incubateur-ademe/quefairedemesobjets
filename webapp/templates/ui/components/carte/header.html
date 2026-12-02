@@ -1,4 +1,4 @@
-{% load dsfr_tags modal_tags %}
+{% load dsfr_tags modal_tags a11y_settings_tags %}
 <header
     {% if not embedded_in_page %}role="banner"{% endif %}
     class="
@@ -16,7 +16,10 @@
             class="qf-items-center qf-hidden nolegend:qf-flex qf-flex-row"
             id="logo"
         >
-            {% include 'ui/layout/_partials/header_logos.html' %}
+            <a href="/" data-turbo-frame="_top" {% if is_embedded %}target="_top"{% endif %} title="{% a11y_label "home_link_label" %} — {{ SITE_CONFIG.site_title }}">
+                <span class="qf-sr-only">{% a11y_label "home_link_label" %} — {{ SITE_CONFIG.site_title }}</span>
+                {% include "ui/components/header/combined_logos.html" %}
+            </a>
         </div>
         {% endif %}
 
