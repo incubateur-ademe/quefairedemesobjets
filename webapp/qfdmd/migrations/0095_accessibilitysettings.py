@@ -270,6 +270,15 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "list_empty_message",
+                    models.CharField(
+                        default="Nous n'avons pas trouvé de lieux pour votre recherche. Essayez avec une autre adresse ou avec d'autres filtres pour obtenir des résultats.",
+                        help_text="Lu par les lecteurs d'écran, non affiché : texte de l'illustration.",
+                        max_length=255,
+                        verbose_name="Message du mode liste sans résultat",
+                    ),
+                ),
+                (
                     "pagination_current_label",
                     models.CharField(
                         default="Page {page} / {total}",

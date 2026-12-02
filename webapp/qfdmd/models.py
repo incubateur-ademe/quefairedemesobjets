@@ -1898,6 +1898,13 @@ class AccessibilitySettings(BaseGenericSetting):
         "Fiche",
         "Lu par les lecteurs d'écran, non affiché.",
     )
+    list_empty_message = _a11y_label(
+        "Message du mode liste sans résultat",
+        "Nous n'avons pas trouvé de lieux pour votre recherche. "
+        "Essayez avec une autre adresse ou avec d'autres filtres "
+        "pour obtenir des résultats.",
+        "Lu par les lecteurs d'écran, non affiché : texte de l'illustration.",
+    )
     pagination_current_label = _a11y_label(
         "Page courante de la pagination",
         "Page {page} / {total}",
@@ -1998,6 +2005,7 @@ class AccessibilitySettings(BaseGenericSetting):
                         [
                             FieldPanel("list_table_caption"),
                             FieldPanel("list_table_fiche_header"),
+                            FieldPanel("list_empty_message"),
                             FieldPanel("pagination_current_label"),
                         ],
                         heading="Mode liste",
