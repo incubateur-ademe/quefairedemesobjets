@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: osm
+    description: "Données OpenStreetMap chargées par osm2pgsql (DAG osm_extract_load)"
+    schema: public
+    tables:
+      - name: base_osm
