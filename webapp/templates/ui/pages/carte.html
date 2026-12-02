@@ -1,6 +1,8 @@
 {% extends base_template %}
 {% load static turbo_tags %}
 
+{% block page_title %}Carte interactive - {{ block.super }}{% endblock page_title %}
+
 {% block body_classes %}qf-h-screen{% endblock %}
 
 {% block content_wrapper_open %}<div class="qf-h-full qf-overflow-y-auto qf-overflow-x-hidden">{% endblock %}
