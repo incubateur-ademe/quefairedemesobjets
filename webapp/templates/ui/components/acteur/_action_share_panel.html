@@ -10,7 +10,7 @@
                    title="{{ sharer.facebook.title }}"
                    href="{{ sharer.facebook.url }}"
                 >
-                    Partager sur Facebook
+                    {{ sharer.facebook.label }}
                 </a>
             </li>
             <li>
@@ -20,7 +20,7 @@
                    title="{{ sharer.twitter.title }}"
                    href="{{ sharer.twitter.url }}"
                 >
-                    Partager sur X (anciennement Twitter)
+                    {{ sharer.twitter.label }}
                 </a>
             </li>
             <li>
@@ -29,7 +29,7 @@
                    rel="noreferrer"
                    title="{{ sharer.linkedin.title }}"
                    href="{{ sharer.linkedin.url }}"
-                   onclick="window.open(this.href,'Partager sur LinkedIn','toolbar=no,location=yes,status=no,menubar=no,scrollbars=yes,resizable=yes,width=550,height=550'); event.preventDefault();"
+                   onclick="window.open(this.href,'{{ sharer.linkedin.label }}','toolbar=no,location=yes,status=no,menubar=no,scrollbars=yes,resizable=yes,width=550,height=550'); event.preventDefault();"
                 >
                     Partager sur LinkedIn
                 </a>
@@ -41,7 +41,7 @@
                    title="{{ sharer.email.title }}"
                    href="{{ sharer.email.url }}"
                 >
-                    Partager par email
+                    {{ sharer.email.label }}
                 </a>
             </li>
             <li

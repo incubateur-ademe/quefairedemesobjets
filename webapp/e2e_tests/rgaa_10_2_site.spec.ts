@@ -36,8 +36,7 @@ async function linksOpeningInNewWindowWithoutMention(page: Page) {
         const title = collapse(link.getAttribute("title"))
         const hasTitleMention =
           /^(.+) - (ouvre une )?nouvelle fenêtre$/i.test(title) &&
-          (link.closest(".fr-share") !== null ||
-            title.toLowerCase().startsWith(visibleText.toLowerCase()))
+          title.toLowerCase().startsWith(visibleText.toLowerCase())
         return !hasSrOnlyMention && !hasTitleMention
       })
       .map((link) => `${collapse(link.textContent)} -> ${link.href}`)

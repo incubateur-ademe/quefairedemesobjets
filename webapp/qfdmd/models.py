@@ -1914,7 +1914,7 @@ class AccessibilitySettings(BaseGenericSetting):
     share_label = _a11y_label(
         "Bouton et liens de partage",
         "partager",
-        "Les liens deviennent « <libellé> <fiche> sur Facebook - <mention> ».",
+        "Lu par les lecteurs d'écran sur le bouton qui ouvre les liens de partage.",
     )
 
     # Formulaire

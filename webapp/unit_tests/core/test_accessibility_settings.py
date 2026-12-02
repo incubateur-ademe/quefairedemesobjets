@@ -162,8 +162,7 @@ def test_carte_fiche_labels_come_from_settings():
 
     request.resolver_match = type("M", (), {"view_name": "qfdmd:home"})()
     title = get_sharer_content(request, "Lieu", "facebook")["title"]
-    assert title == "diffuser Lieu sur Facebook - onglet neuf"
-
+    assert title == "Partager sur Facebook : Lieu - onglet neuf"
 
 
 @pytest.mark.django_db

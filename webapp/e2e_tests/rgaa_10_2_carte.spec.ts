@@ -17,9 +17,8 @@ async function linksWithoutNewWindowTitle(context: Page | FrameLocator) {
       links.flatMap((link) => {
         const text = (link.textContent ?? "").replace(/\s+/g, " ").trim()
         const title = link.getAttribute("title") ?? ""
-        const isSharer = link.closest(".fr-share") !== null
         const repeatsText = title.toLowerCase().startsWith(text.toLowerCase())
-        const isValid = title.endsWith(suffix) && (isSharer || repeatsText)
+        const isValid = title.endsWith(suffix) && repeatsText
         return isValid ? [] : [`${text} | ${title}`]
       }),
     NEW_WINDOW_SUFFIX,
@@ -64,8 +63,8 @@ test.describe("♿ RGAA 10.2 — Liens de la carte ouvrant une nouvelle fenêtre
     await page.getByTestId("acteur-details-close").click()
     await switchToListeMode(page)
     await expect(
-      page.getByRole("link", { name: /Proposer un nouveau lieu|Proposer une adresse/ }),
-    ).toHaveAttribute("title", /nouvelle fenêtre$/)
+      page.getByRole("link", { name: "Proposer un nouveau lieu" }),
+    ).toHaveAttribute("title", `Proposer un nouveau lieu${NEW_WINDOW_SUFFIX}`)
     await expectNewWindowLinksToBeAnnounced(page)
   })
 
