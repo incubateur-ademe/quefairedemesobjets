@@ -14,7 +14,15 @@ class ActeurController extends Controller<HTMLDialogElement> {
   declare readonly modalValue: boolean
   declare readonly contentTarget: HTMLElement
 
+  // Same breakpoint as the `md:` styles that stop the panel from covering the page.
+  readonly #coversPage = window.matchMedia("(max-width: 767.98px)")
+
   #opener: HTMLElement | null = null
+  #isSwitchingMode = false
+
+  #shouldBeModal() {
+    return this.modalValue || this.#coversPage.matches
+  }
 
   #show() {
     // Reset scroll when jumping from a acteur detail to another.
@@ -24,8 +32,8 @@ class ActeurController extends Controller<HTMLDialogElement> {
       this.#opener = active
     }
     if (!this.element.open) {
-      // The map stays usable next to the panel; the list does not.
-      if (this.modalValue) {
+      // The map stays usable next to the panel, unless the panel covers the page.
+      if (this.#shouldBeModal()) {
         this.element.showModal()
       } else {
         this.element.show()
@@ -43,6 +51,10 @@ class ActeurController extends Controller<HTMLDialogElement> {
   }
 
   hide(event?: Event) {
+    if (this.#isSwitchingMode && event?.type === "close") {
+      this.#isSwitchingMode = false
+      return
+    }
     const shareToggle = this.element.querySelector<HTMLElement>(
       '[aria-controls$="sharePanel"][aria-expanded="true"]',
     )
@@ -65,7 +77,7 @@ class ActeurController extends Controller<HTMLDialogElement> {
 
   // Keeps Tab and Shift+Tab looping inside the modal panel.
   trapFocus(event: KeyboardEvent) {
-    if (event.key !== "Tab" || !this.modalValue) return
+    if (event.key !== "Tab" || !this.element.matches(":modal")) return
     const tabbables = [
       ...this.element.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR),
     ].filter(
@@ -112,11 +124,34 @@ class ActeurController extends Controller<HTMLDialogElement> {
   readonly #onTurboFrameLoad = (event: Event) =>
     this.#showPanelWhenTurboFrameLoad(event as CustomEvent)
 
+  // A dialog cannot change mode while open: reopen it in the mode the new width needs.
+  readonly #onCoversPageChange = () => {
+    if (
+      !this.element.open ||
+      this.element.matches(":modal") === this.#shouldBeModal()
+    ) {
+      return
+    }
+    const focused = document.activeElement
+    this.#isSwitchingMode = true
+    this.element.close()
+    if (this.#shouldBeModal()) {
+      this.element.showModal()
+    } else {
+      this.element.show()
+    }
+    if (focused instanceof HTMLElement && this.element.contains(focused)) {
+      focused.focus()
+    }
+  }
+
   connect() {
     document.addEventListener("turbo:frame-load", this.#onTurboFrameLoad)
+    this.#coversPage.addEventListener("change", this.#onCoversPageChange)
   }
 
   disconnect() {
+    this.#coversPage.removeEventListener("change", this.#onCoversPageChange)
     document.removeEventListener("turbo:frame-load", this.#onTurboFrameLoad)
   }
 }
