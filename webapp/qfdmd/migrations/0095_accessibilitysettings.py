@@ -100,9 +100,18 @@ class Migration(migrations.Migration):
                     "home_link_label",
                     models.CharField(
                         default="Accueil",
-                        help_text="Suivi du nom du site : « Accueil — <nom du site> ».",
+                        help_text="Suivi du nom du site : « Accueil - <nom du site> ».",
                         max_length=255,
                         verbose_name="Lien vers l'accueil",
+                    ),
+                ),
+                (
+                    "home_link_operators",
+                    models.CharField(
+                        default="ADEME - République française",
+                        help_text="Texte visible des logos, ajouté au nom du lien : « Accueil - <nom du site> - <textes des logos> ».",
+                        max_length=255,
+                        verbose_name="Textes des logos du lien vers l'accueil",
                     ),
                 ),
                 (
