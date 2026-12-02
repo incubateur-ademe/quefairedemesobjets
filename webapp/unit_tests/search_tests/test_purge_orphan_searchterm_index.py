@@ -3,8 +3,9 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management import call_command
 from modelsearch.models import IndexEntry
 
-from qfdmd.models import Produit, Synonyme
+from qfdmd.models import ProduitPageSearchTerm
 from search.models import SearchTerm
+from unit_tests.qfdmd.qfdmod_factory import ProduitPageFactory
 
 
 def _make_index_entry(content_type, object_id):
@@ -22,18 +23,17 @@ class TestPurgeOrphanSearchtermIndex:
     why rebuild_modelsearch_index cannot do this on its own."""
 
     def test_deletes_orphan_base_entry_keeps_child_entry(self):
-        produit = Produit.objects.create(nom="Mouchoir en papier")
-        synonyme = Synonyme.objects.create(nom="Mouchoir en papier", produit=produit)
+        term = ProduitPageFactory(parent=None).produit_page_search_term
 
         searchterm_ct = ContentType.objects.get_for_model(SearchTerm)
-        synonyme_ct = ContentType.objects.get_for_model(Synonyme)
+        child_ct = ContentType.objects.get_for_model(ProduitPageSearchTerm)
 
         # Simulate the pre-fix state: the same object indexed twice.
         # The child entry is auto-created by modelsearch's post_save signal.
-        orphan = _make_index_entry(searchterm_ct, synonyme.searchterm_ptr_id)
+        orphan = _make_index_entry(searchterm_ct, term.searchterm_ptr_id)
         child = IndexEntry.objects.get(
-            content_type=synonyme_ct,
-            object_id=str(synonyme.searchterm_ptr_id),
+            content_type=child_ct,
+            object_id=str(term.searchterm_ptr_id),
         )
 
         call_command("purge_orphan_searchterm_index")
@@ -55,13 +55,12 @@ class TestPurgeOrphanSearchtermIndex:
         assert IndexEntry.objects.filter(pk=entry.pk).exists()
 
     def test_dry_run_deletes_nothing(self):
-        produit = Produit.objects.create(nom="Mouchoir en papier")
-        synonyme = Synonyme.objects.create(nom="Mouchoir en papier", produit=produit)
+        term = ProduitPageFactory(parent=None).produit_page_search_term
         searchterm_ct = ContentType.objects.get_for_model(SearchTerm)
 
         # Only the orphan base entry exists (auto-index created the child,
         # which should also exist — but we only assert the orphan survives).
-        orphan = _make_index_entry(searchterm_ct, synonyme.searchterm_ptr_id)
+        orphan = _make_index_entry(searchterm_ct, term.searchterm_ptr_id)
 
         call_command("purge_orphan_searchterm_index", "--dry-run")
 

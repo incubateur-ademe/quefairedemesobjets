@@ -1,9 +1,0 @@
-{% load qfdmd_tags %}
-<div class="icon item-{{ forloop.counter }}" data-testid="patchwork-icon">
-    <a
-        href="{{ produit.url }}"
-        title="Que faire de mon/ma {{ produit.nom }} ?"
-    >
-        {% render_file_content produit.picto %}
-    </a>
-</div>

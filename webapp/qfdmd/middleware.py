@@ -67,9 +67,9 @@ class RequestEnhancementMiddleware:
 
         `iframe.js` always adds `ref`; a bare `<iframe>` has none, but its
         browser sends `Sec-Fetch-Dest: iframe`. Either tells an embed from a
-        visit to the site. `data-objet` is a fiche or a legacy synonyme slug,
-        resolved to its fiche as the legacy assistant does; a fiche that does not
-        exist in V2 stays on the legacy assistant rather than 404ing.
+        visit to the site. `data-objet` is a fiche slug or a legacy one,
+        resolved to its fiche; one that resolves to no live fiche is left to
+        the route, which 404s.
         """
         if "ref" not in request.GET and not request.iframe:
             return None
@@ -93,13 +93,13 @@ class RequestEnhancementMiddleware:
 
     @staticmethod
     def _fiche_slug(slug: str) -> str | None:
-        from qfdmd.models import ProduitPage, Synonyme
+        from qfdmd.models import ProduitPage
+        from qfdmd.utils import page_for_legacy_slug
 
         fiches = ProduitPage.objects.live()
         if fiches.filter(slug=slug).exists():
             return slug
-        synonyme = Synonyme.objects.filter(slug=slug).first()
-        page = synonyme and synonyme.wagtail_page
+        page = page_for_legacy_slug(slug)
         if page and fiches.filter(pk=page.pk).exists():
             return page.slug
         return None

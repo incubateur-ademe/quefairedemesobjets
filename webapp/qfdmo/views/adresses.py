@@ -2,16 +2,12 @@ import json
 import logging
 from abc import ABC, abstractmethod
 
-import unidecode
 from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
-from django.contrib.postgres.lookups import Unaccent
-from django.contrib.postgres.search import TrigramWordDistance
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
 from django.db.models import Q
-from django.db.models.functions import Length, Lower
 from django.db.models.query import QuerySet
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -21,15 +17,20 @@ from django.views.generic.edit import FormView
 from wagtail.query import Any
 
 from core.constants import FORMULAIRE_MAP_CONTAINER_ID, MAP_CONTAINER_ID
-from qfdmd.models import Synonyme
 from qfdmo.constants import MAP_FORM_PREFIX
 from qfdmo.forms import MapForm, generate_form_prefix
 from qfdmo.geo_api import retrieve_epci_geojson_from_api_or_cache
 from qfdmo.map_utils import (
     sanitize_frontend_bbox,
 )
-from qfdmo.models import Acteur, ActeurStatus, DisplayedActeur, RevisionActeur
+from qfdmo.models import (
+    Acteur,
+    ActeurStatus,
+    DisplayedActeur,
+    RevisionActeur,
+)
 from qfdmo.models.action import get_reparer_action_id
+from qfdmo.objets import suggest_objets
 from qfdmo.models.geo import EPCI
 
 logger = logging.getLogger(__name__)
@@ -348,38 +349,15 @@ def get_synonyme_list(request):
     if not query:
         return JsonResponse([], safe=False)
 
-    query = unidecode.unidecode(query)
-    # FIXME : reemploi_possible = True should be only user for formulaire
-    # else we just need to be sure that a sous_categorie_objet is linked to the synonyme
-    # via produit
-    # FIXME : we get the first sous_categorie_objet of the synonyme but we should get
-    # all sous_categorie_objets of the synonyme and manage multi-sous_categorie_objets
-    synonymes = (
-        Synonyme.objects.annotate(
-            nom_unaccent=Unaccent(Lower("nom")),
-        )
-        .prefetch_related("produit__sous_categories")
-        .annotate(  # TODO: use django-modelsearch
-            distance=TrigramWordDistance(query, "nom_unaccent"),
-            length=Length("nom"),
-        )
-        .filter(produit__sous_categories__id__isnull=False)
-        .order_by("distance", "length")
-    )
-    if only_reemploi:
-        synonymes = synonymes.filter(produit__sous_categories__reemploi_possible=True)
-    synonymes = synonymes.distinct()[:10]
-
-    synonyme_list = []
-    for synonyme in synonymes:
-        if premiere_sous_categorie := synonyme.produit.sous_categories.first():
-            synonyme_list.append(
-                {
-                    "label": synonyme.nom,
-                    "sub_label": premiere_sous_categorie.libelle,
-                    "identifier": premiere_sous_categorie.id,
-                }
-            )
+    # FIXME : only the first sous-catégorie of the objet is used
+    synonyme_list = [
+        {
+            "label": objet.nom,
+            "sub_label": objet.premiere_sous_categorie.libelle,
+            "identifier": objet.premiere_sous_categorie.id,
+        }
+        for objet in suggest_objets(query, 10, only_reemploi=only_reemploi)
+    ]
 
     return JsonResponse(
         synonyme_list,

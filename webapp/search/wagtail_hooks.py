@@ -9,7 +9,7 @@ from wagtail.snippets.views.snippets import (
     SnippetViewSetGroup,
 )
 
-from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme, TaggedSearchTag
+from qfdmd.models import ProduitPageSearchTerm, SearchTag, TaggedSearchTag
 from search.constants import SEARCH_TAG_HELP_TEXT
 from search.models import SearchTerm
 
@@ -19,7 +19,6 @@ class KindFilter(django_filters.ChoiceFilter):
         kwargs.setdefault(
             "choices",
             [
-                ("synonyme", "Synonyme (ancienne version)"),
                 ("search_tag", "Synonyme de recherche"),
                 ("produit_page", "Page produit"),
             ],
@@ -30,8 +29,6 @@ class KindFilter(django_filters.ChoiceFilter):
 
     def filter(self, qs, value):
 
-        if value == "synonyme":
-            return qs.filter(synonyme__isnull=False)
         if value == "search_tag":
             return qs.filter(searchtag__isnull=False)
         if value == "produit_page":
@@ -112,53 +109,6 @@ class SearchTagViewSet(SnippetViewSet):
     ]
 
 
-class SynonymeMigrationStatusFilter(django_filters.ChoiceFilter):
-    def __init__(self, *args, **kwargs):
-        kwargs.setdefault(
-            "choices",
-            [
-                ("migrated_active", "Migrés mais encore actifs (anomalie)"),
-                ("migrated_disabled", "Migrés et désactivés"),
-                ("not_migrated", "Non migrés"),
-            ],
-        )
-        kwargs.setdefault("label", "Statut migration")
-        kwargs.setdefault("empty_label", "Tous")
-        super().__init__(*args, **kwargs)
-
-    def filter(self, qs, value):
-        if value == "migrated_active":
-            return qs.filter(imported_as_search_tag__isnull=False, disabled=False)
-        if value == "migrated_disabled":
-            return qs.filter(imported_as_search_tag__isnull=False, disabled=True)
-        if value == "not_migrated":
-            return qs.filter(imported_as_search_tag__isnull=True)
-        return qs
-
-
-class SynonymeFilterSet(WagtailFilterSet):
-    migration_status = SynonymeMigrationStatusFilter()
-
-    class Meta:
-        model = Synonyme
-        fields = []
-
-
-class SynonymeViewSet(SnippetViewSet):
-    model = Synonyme
-    icon = "doc-full"
-    menu_label = "Synonymes (ancienne version)"
-    menu_name = "synonymes"
-    list_display = ["nom", "imported_as_search_tag", "disabled", "modifie_le"]
-    search_backend_name = settings.MODELSEARCH_BACKENDS["default"]["BACKEND"]
-    filterset_class = SynonymeFilterSet
-    panels = [
-        FieldPanel("nom"),
-        FieldPanel("disabled"),
-        FieldPanel("search_variants"),
-    ]
-
-
 class NonLiveProduitPageSearchTermIndexView(IndexView):
     def get_base_queryset(self):
         return ProduitPageSearchTerm.objects.filter(produit_page__live=False)
@@ -177,7 +127,6 @@ class RechercheViewSetGroup(SnippetViewSetGroup):
     items = (
         SearchTermViewSet,
         SearchTagViewSet,
-        SynonymeViewSet,
         NonLiveProduitPageSearchTermViewSet,
     )
     menu_icon = "search"

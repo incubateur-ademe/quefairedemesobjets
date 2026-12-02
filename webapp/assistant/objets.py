@@ -4,7 +4,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db import OperationalError, connection, transaction
 from modelsearch.query import Fuzzy
 
-from qfdmd.models import ProduitPageSearchTerm, SearchTag, Synonyme
+from qfdmd.models import ProduitPageSearchTerm, SearchTag
 from search.models import SearchTerm
 
 RESULTS_COUNT = 7
@@ -16,7 +16,6 @@ SEARCH_TIMEOUT_MS = 300
 LABEL_FIELDS = (
     (ProduitPageSearchTerm, "searchable_title"),
     (SearchTag, "name"),
-    (Synonyme, "nom"),
 )
 FICHE_RELATIONS = ("produit_page", "page")
 
@@ -109,14 +108,12 @@ def _suggestion(specific) -> dict | None:
 
 def synonyme_of(slug: str, fiche):
     """The synonyme named by `slug`, if it still leads to `fiche`, else None:
-    a synonyme removed or moved since the URL was shared is ignored.
-    `SearchTag` first: the tags imported from `Synonyme` reuse its slugs."""
+    a synonyme removed or moved since the URL was shared is ignored."""
     if not slug:
         return None
-    for model in (SearchTag, Synonyme):
-        for term in model.objects.filter(slug=slug)[:5]:
-            if _leads_to(term, fiche):
-                return term
+    for term in SearchTag.objects.filter(slug=slug)[:5]:
+        if _leads_to(term, fiche):
+            return term
     return None
 
 

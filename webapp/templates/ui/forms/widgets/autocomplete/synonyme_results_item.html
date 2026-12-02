@@ -2,13 +2,13 @@
 
 {% block data %}
   data-value="{{ object.id }}"
-  data-selected-value="{{ object }}"
+  data-selected-value="{{ object.nom }}"
   data-action="keydown->next-autocomplete#navigate:prevent click->next-autocomplete#commitSelection"
 {% endblock data %}
 
 {% block rendering %}
-    {{ object }}
+    {{ object.nom }}
     <small class="qf-mt-auto qf-italic">
-    {{ object.produit.first_sous_categorie|default:"" }}
+    {{ object.premiere_sous_categorie|default:"" }}
     </small>
 {% endblock rendering %}

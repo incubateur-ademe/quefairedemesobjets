@@ -1,20 +1,18 @@
 import mimetypes
 from typing import override
 
-import unidecode
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.postgres.lookups import Unaccent
-from django.contrib.postgres.search import TrigramWordDistance
 from django.contrib.staticfiles import finders
 from django.db import connection
-from django.db.models.functions import Length, Lower
 from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.views.decorators.cache import cache_control
 from django.views.generic import ListView
 from wagtail.templatetags.wagtailcore_tags import richtext
 
-from qfdmd.models import EmbedSettings, Synonyme
+from qfdmd.models import EmbedSettings
+from qfdmo.objets import suggest_objets
+from search.models import SearchTerm
 
 
 def backlink(request):
@@ -88,7 +86,7 @@ class IsStaffMixin(LoginRequiredMixin):
 
 class AutocompleteSynonyme(ListView):
     template_name = "ui/forms/widgets/autocomplete/synonyme.html"
-    model = Synonyme
+    model = SearchTerm
 
     @override
     def get_queryset(self):
@@ -98,26 +96,7 @@ class AutocompleteSynonyme(ListView):
         if not query:
             return super().get_queryset().none()
 
-        query = unidecode.unidecode(query)
-
-        # TODO: use django-modelsearch
-        synonymes = (
-            super()
-            .get_queryset()
-            .annotate(
-                nom_unaccent=Unaccent(Lower("nom")),
-            )
-            .prefetch_related("produit__sous_categories")
-            .annotate(
-                distance=TrigramWordDistance(query, "nom_unaccent"),
-                length=Length("nom"),
-            )
-            .filter(produit__sous_categories__id__isnull=False)
-            .order_by("distance", "length")
-            .distinct()[: int(limit)]
-        )
-
-        return synonymes
+        return suggest_objets(query, int(limit))
 
     @override
     def get_context_data(self, **kwargs):

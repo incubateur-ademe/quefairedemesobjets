@@ -1,29 +1,15 @@
-import csv
 import logging
-import re
-from pathlib import Path
 from typing import NamedTuple, override
 
-from bs4 import BeautifulSoup
-from django.conf import settings
 from django.contrib.gis.db import models
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.db.models.functions import Now
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
-from django.template.loader import render_to_string
-from django.urls.base import reverse
 from django.utils.functional import cached_property
-from django_extensions.db.fields import AutoSlugField
 from modelcluster.contrib.taggit import ClusterTaggableManager
 from modelcluster.fields import ParentalManyToManyField
 from modelsearch import index
-from qfdmd.blocks import STREAMFIELD_COMMON_BLOCKS, DecorativeImageBlock
-from qfdmd.utils import see_more_button
-from qfdmo.models.utils import NomAsNaturalKeyManager, NomAsNaturalKeyModel
-from search.constants import SEARCH_TAG_HELP_TEXT
-from search.models import SearchTerm
 
 # Update when migrating to v4
 from sites_conformes.content_manager.abstract import SitesFacilesBasePage
@@ -35,7 +21,6 @@ from wagtail.admin.panels import (
     FieldPanel,
     FieldRowPanel,
     HelpPanel,
-    InlinePanel,
     MultiFieldPanel,
     ObjectList,
     PageChooserPanel,
@@ -46,6 +31,11 @@ from wagtail.fields import RichTextField, StreamField
 from wagtail.images.blocks import ImageBlock
 from wagtail.models import Page, ParentalKey
 from wagtail.snippets.models import register_snippet
+
+from qfdmd.blocks import STREAMFIELD_COMMON_BLOCKS, DecorativeImageBlock
+from qfdmd.utils import see_more_button
+from search.constants import SEARCH_TAG_HELP_TEXT
+from search.models import SearchTerm
 
 from . import forms as qfdmd_forms
 
@@ -58,10 +48,8 @@ LEGACY_PRODUIT_INDEX_SLUG = "dechet"
 # Index page hosting the hand-made produit pages; finalized migrations move there.
 CATEGORIES_INDEX_SLUG = "categories"
 
-# TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-# ont été migré vers des qfdmd.ProduitPage
-# Fields copied verbatim from the legacy Produit model onto ProduitPage
-# (prefixed with legacy_) by the migrate_produits_legacy command.
+# Fields of the removed legacy Produit model, kept as a read-only archive on
+# ProduitPage (prefixed with legacy_).
 PRODUIT_LEGACY_COPIED_FIELDS = (
     "nom",
     "code",
@@ -91,200 +79,6 @@ class PartitionedBody(NamedTuple):
 
     always_visible: list
     hidden_in_iframe: list
-
-
-# Legacy rich-text fields sometimes embed a raw <script> or <iframe> (e.g.
-# the impactco2.fr widget). RichTextBlock strips those on save, so they must
-# be split out into their own "html" StreamField block (sites_conformes'
-# RawHTMLBlock) instead.
-_EMBED_TAG_RE = re.compile(
-    r"<(script|iframe)\b[^>]*>.*?</\1>", flags=re.IGNORECASE | re.DOTALL
-)
-
-
-def _split_off_embeds(html: str) -> tuple[str, list[str]]:
-    """Return ``(html_without_embeds, [extracted_embed_html, ...])``."""
-    embeds = [match.group(0) for match in _EMBED_TAG_RE.finditer(html)]
-    cleaned = _EMBED_TAG_RE.sub("", html)
-    return cleaned, embeds
-
-
-def _repaired_html(html: str) -> str:
-    """Balance tags in legacy HTML before it becomes a RichTextBlock value.
-
-    Some legacy fields contain unbalanced markup (e.g. a stray ``</b>``
-    with no matching opening tag), which crashes Wagtail's contentstate
-    converter (``AssertionError: Unmatched tags``) as soon as the page is
-    opened in the editor. BeautifulSoup re-serializes the HTML, dropping
-    unmatched tags instead of erroring.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    _internalize_links(soup)
-    return str(soup)
-
-
-# Les contenus legacy ne pointent que vers ces deux hôtes.
-OWN_HOSTS = {"quefairedemesobjets.ademe.fr", "quefairedemesdechets.ademe.fr"}
-
-
-def _internalize_links(soup: BeautifulSoup) -> None:
-    """Turn absolute links to our own site into internal ones, in place.
-
-    A link whose path matches a live Wagtail page becomes a Wagtail page
-    link (``<a linktype="page" id="…">``), editable as such in the CMS.
-    Otherwise the link becomes relative so it stays on the current host
-    (preview, prod…). Either way the ``target="_blank"`` set on legacy
-    links is dropped: internal links open in the same tab.
-    """
-    from urllib.parse import urlparse
-
-    from wagtail.models import Page, Site
-
-    own_links = [
-        (link, parsed)
-        for link in soup.find_all("a", href=True)
-        if (parsed := urlparse(link["href"])).hostname in OWN_HOSTS
-    ]
-    if not own_links:
-        return
-
-    site = Site.objects.filter(is_default_site=True).select_related("root_page").first()
-    root_url_path = site.root_page.url_path if site else None
-
-    for link, parsed in own_links:
-        path = parsed.path or "/"
-        if not path.endswith("/"):
-            path += "/"
-        link.attrs.pop("target", None)
-        link.attrs.pop("rel", None)
-        page = (
-            Page.objects.live()
-            .filter(url_path=root_url_path + path.lstrip("/"))
-            .first()
-            if root_url_path
-            else None
-        )
-        if page:
-            del link["href"]
-            link["linktype"] = "page"
-            link["id"] = str(page.pk)
-        else:
-            link["href"] = path + (f"?{parsed.query}" if parsed.query else "")
-
-
-_BLOCK_TAGS = {
-    "p",
-    "div",
-    "ul",
-    "ol",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "table",
-    "blockquote",
-}
-
-
-def _wrapped_in_paragraph(html: str) -> str:
-    """Wrap bare top-level text/inline HTML in a <p> tag.
-
-    Legacy fields are plain text with <br> line breaks, not RichText, so
-    they have no enclosing <p>. The DSFR card template's
-    ``richtext_p_add_class`` filter only adds its layout class to existing
-    <p> tags (``soup.find_all("p")``): with no <p> at all, the card's
-    description renders as unwrapped text, breaking the CSS layout that
-    positions title/description/badge (visible live, since live rendering
-    outputs the stored HTML as-is — unlike the editor preview, whose
-    Draftail/contentstate round-trip always wraps top-level text in <p>).
-    Content that already starts with a block element is left untouched.
-    """
-    soup = BeautifulSoup(html, "html.parser")
-    if any(getattr(child, "name", None) in _BLOCK_TAGS for child in soup.contents):
-        return str(soup)
-
-    wrapped = BeautifulSoup("", "html.parser")
-    p_tag = wrapped.new_tag("p")
-    for child in list(soup.contents):
-        p_tag.append(child)
-    wrapped.append(p_tag)
-    return str(wrapped)
-
-
-def _decapitalized(nom: str) -> str:
-    """Lowercase the first letter, except when the first word holds another
-    capital (acronym or CamelCase brand): "Bougie" → "bougie", "DVD" → "DVD"."""
-    first_word = nom.split(" ", 1)[0]
-    if any(c.isupper() for c in first_word[1:]):
-        return nom
-    return nom[:1].lower() + nom[1:]
-
-
-def _build_consignes_avec_etat(bon_etat: str, mauvais_etat: str) -> dict:
-    """Build a streamfield value for the consignes avec état.
-
-    Returns a ``{"type": "item_grid", "value": ...}`` dict with two
-    vertical cards: "Bon état" (Donner ou revendre) then "Mauvais état"
-    (Déposer), each with a badge and the corresponding content.
-    """
-    return {
-        "type": "item_grid",
-        "value": {
-            "column_width": "6",
-            "items": [
-                {
-                    "type": "card",
-                    "value": {
-                        "title": "Donner ou revendre",
-                        "heading_tag": "h3",
-                        "description": _wrapped_in_paragraph(_repaired_html(bon_etat)),
-                        "top_detail_badges_tags": [
-                            {
-                                "type": "badges",
-                                "value": [
-                                    {
-                                        "type": "badge",
-                                        "value": {
-                                            "text": "Bon état",
-                                            "color": "blue-cumulus",
-                                            "hide_icon": False,
-                                        },
-                                    }
-                                ],
-                            }
-                        ],
-                    },
-                },
-                {
-                    "type": "card",
-                    "value": {
-                        "title": "Déposer",
-                        "heading_tag": "h3",
-                        "description": _wrapped_in_paragraph(
-                            _repaired_html(mauvais_etat)
-                        ),
-                        "top_detail_badges_tags": [
-                            {
-                                "type": "badges",
-                                "value": [
-                                    {
-                                        "type": "badge",
-                                        "value": {
-                                            "text": "Mauvais état",
-                                            "color": "purple-glycine",
-                                            "hide_icon": False,
-                                        },
-                                    }
-                                ],
-                            }
-                        ],
-                    },
-                },
-            ],
-        },
-    }
 
 
 class GenreNombreModel(models.Model):
@@ -477,18 +271,6 @@ class SearchTag(SearchTerm, TagBase):
     Inherits from SearchTerm for unified search across different content types.
     """
 
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    legacy_existing_synonyme = models.ForeignKey(
-        "qfdmd.Synonyme",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="search_tag_reference",
-        verbose_name="Synonyme legacy associé",
-        help_text="Référence vers le synonyme legacy dont ce tag est issu.",
-    )
-
     def get_title(self):
         return self.name
 
@@ -602,8 +384,6 @@ def find_duplicate_search_tag_names(tag_names, page_id=None):
     return duplicates
 
 
-# TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-# ont été migré vers des qfdmd.ProduitPage
 class LegacyProduitObjectList(ObjectList):
     """Tab only shown on pages automatically migrated from a legacy Produit."""
 
@@ -646,9 +426,6 @@ class ProduitPage(
     TitleFields,
 ):
     exclude_fields_in_copy = [
-        "legacy_synonymes_to_exclude",
-        "legacy_produit",
-        "legacy_synonymes",
         "produit_page_search_term",
         "search_tags_items",
     ]
@@ -681,10 +458,6 @@ class ProduitPage(
     )
 
     # Config
-    migree_depuis_synonymes_legacy = models.BooleanField(
-        "Migration des synonymes effectuée",
-        default=False,
-    )
     usage_unique = models.BooleanField(
         "À usage unique",
         default=False,
@@ -784,10 +557,7 @@ class ProduitPage(
 
     commentaire = RichTextField(blank=True)
 
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    # Legacy Produit data, filled by the migrate_produits_legacy command.
-    # Raw copy (read-only in the admin) of the qfdmd.Produit fields, kept
+    # Raw copy (read-only in the admin) of the removed qfdmd.Produit fields, kept
     # as a reference while editors rework the content.
     automatically_migrated_from_legacy_produit = models.BooleanField(
         "Produit legacy migré automatiquement",
@@ -843,75 +613,6 @@ class ProduitPage(
         FieldPanel("body"),
     ]
 
-    migration_panels = [
-        MultiFieldPanel(
-            [
-                HelpPanel(
-                    "<strong>Migration Django → Wagtail</strong><br/>"
-                    "Cette page Wagtail remplace une ou plusieurs fiches "
-                    "produit Django (ancien système).<br/><br/>"
-                    "<strong>Redirection automatique :</strong> Sélectionnez "
-                    "les fiches produit Django qui doivent rediriger vers "
-                    "cette page Wagtail. Les utilisateurs qui visitent "
-                    "l'ancienne URL seront automatiquement redirigés (HTTP 301) "
-                    "vers cette nouvelle page."
-                ),
-                InlinePanel(
-                    "legacy_produit",
-                    heading="Fiches produit Django à rediriger ici",
-                ),
-            ],
-            heading="Redirection des produits Django",
-        ),
-        MultiFieldPanel(
-            [
-                HelpPanel(
-                    "<strong>Redirection directe de synonymes</strong><br/>"
-                    "Ajoutez ici des synonymes Django qui doivent rediriger "
-                    "directement vers cette page Wagtail.<br/><br/>"
-                    "<strong>Différence avec les produits :</strong> "
-                    "Contrairement aux produits qui redirigent tous leurs "
-                    "synonymes, ici vous pouvez sélectionner des synonymes "
-                    "individuellement pour les rediriger vers cette page."
-                    "<br/><br/>"
-                    "<strong>⚠️ Priorité des redirections :</strong> "
-                    "Les redirections de synonymes ont la priorité la plus "
-                    "élevée. Si un synonyme est listé ici ET que son produit "
-                    "est redirigé ailleurs, c'est la redirection du synonyme "
-                    "qui sera utilisée. Si vous souhaitez qu'un synonyme ne "
-                    "soit pas redirigé du tout, utilisez la section "
-                    "'Exceptions aux redirections' ci-dessous."
-                ),
-                InlinePanel(
-                    "legacy_synonymes",
-                    heading="Synonymes Django à rediriger ici",
-                ),
-            ],
-            heading="Redirection des synonymes Django",
-        ),
-        MultiFieldPanel(
-            [
-                HelpPanel(
-                    "<strong>Exceptions aux redirections</strong><br/>"
-                    "Par défaut, tous les synonymes d'un produit Django "
-                    "sont redirigés avec le produit.<br/><br/>"
-                    "<strong>Pour exclure certains synonymes :</strong> "
-                    "Si un synonyme doit pointer vers une autre page Wagtail "
-                    "(ou ne pas être redirigé), ajoutez-le ici. "
-                    "Ces synonymes ne seront pas affectés par la redirection "
-                    "configurée ci-dessus."
-                ),
-                InlinePanel(
-                    "legacy_synonymes_to_exclude",
-                    heading="Synonymes à ne PAS rediriger",
-                ),
-            ],
-            heading="Exceptions aux redirections",
-        ),
-        FieldPanel("commentaire"),
-        FieldPanel("migree_depuis_synonymes_legacy"),
-    ]
-
     config_panels = [
         MultiFieldPanel(
             [
@@ -938,6 +639,7 @@ class ProduitPage(
             ],
             heading="Tests A/B",
         ),
+        FieldPanel("commentaire"),
     ]
 
     search_panels = [
@@ -950,8 +652,6 @@ class ProduitPage(
         ),
     ]
 
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
     legacy_produit_panels = [
         MultiFieldPanel(
             [
@@ -978,268 +678,15 @@ class ProduitPage(
             ObjectList(content_panels, heading="Contenu"),
             ObjectList(config_panels, heading="Configuration"),
             ObjectList(search_panels, heading="Recherche"),
-            ObjectList(migration_panels, heading="Migration"),
             LegacyProduitObjectList(legacy_produit_panels, heading="Produit legacy"),
             ObjectList(Page.promote_panels, heading="Promotion (SEO)"),
             ObjectList(Page.settings_panels, heading="Paramètres"),
         ],
     )
 
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    @property
-    def related_legacy_produit_display(self) -> str:
-        """Return the name of the legacy Produit this page was migrated from.
-
-        Used in Wagtail admin list_display to show cross-link information.
-        """
-        return self.legacy_imported_produits.values_list("nom", flat=True).first() or ""
-
-    related_legacy_produit_display.fget.short_description = "Produit legacy"
-
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    @property
-    def linked_legacy_produit(self) -> "Produit | None":
-        """Return the legacy Produit this page was migrated from, if any."""
-        return self.legacy_imported_produits.first()
-
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    @cached_property
-    def _main_synonyme(self):
-        """Return the main synonyme (matching nom with its produit) for
-        the linked legacy produit."""
-        produit = self.linked_legacy_produit
-        if produit is None:
-            return None
-        return produit.synonymes.filter(nom=produit.nom).first()
-
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    def sync_from_legacy_produit(self) -> list[str]:
-        """Rebuild ``body`` and ``infotri`` from the linked legacy Produit.
-
-        Content is resolved from the main synonyme (whose ``nom`` matches
-        the product's ``nom``) so that ``bon_etat`` / ``mauvais_etat``
-        properties follow the same fallback chain as the legacy rendering
-        (synonyme fields → produit fields → parsed HTML).
-
-        Builds the body according to the migration spec:
-        - Avec état: item_grid with two vertical cards (Bon / Mauvais état)
-        - Sans état: simple paragraph
-        - Below break: devenir, consommer responsable, en savoir plus, date
-
-        Returns a list of messages describing what was synchronised.
-        """
-        from datetime import date
-
-        from qfdmd.legacy_migration import log_without_raising
-        from qfdmo.models import CarteConfig
-
-        msgs = []
-        produit = self.linked_legacy_produit
-        if produit is None:
-            return ["Aucun produit legacy lié."]
-
-        synonyme = self._main_synonyme
-
-        bon_etat = synonyme.bon_etat if synonyme else produit.bon_etat
-        mauvais_etat = synonyme.mauvais_etat if synonyme else produit.mauvais_etat
-        body = []
-
-        if bon_etat and mauvais_etat:
-            body.append(_build_consignes_avec_etat(bon_etat, mauvais_etat))
-            msgs.append("Consignes avec état (grille 2 cartes verticales).")
-        elif produit.qu_est_ce_que_j_en_fais:
-            body.append(
-                {
-                    "type": "paragraph",
-                    "value": _repaired_html(produit.qu_est_ce_que_j_en_fais),
-                }
-            )
-            msgs.append("Consignes sans état (texte riche).")
-        else:
-            msgs.append("Aucune consigne trouvée.")
-
-        all_sous_categories = produit.sous_categories.all()
-        # Waste ("à usage unique") when no sous-catégorie allows reuse.
-        self.usage_unique = (
-            all_sous_categories.exists()
-            and not all_sous_categories.filter(reemploi_possible=True).exists()
-        )
-        if self.usage_unique:
-            msgs.append("Produit à usage unique (aucune sous-catégorie réemployable).")
-
-        carte_slug = (
-            "ass-deposer-uniquement" if self.usage_unique else "tous-les-gestes"
-        )
-        if all_sous_categories.exists():
-            carte = CarteConfig.objects.filter(slug=carte_slug).first()
-            if carte:
-                body.append({"type": "paragraph", "value": "<h2>Où l'apporter ?</h2>"})
-                body.append({"type": "carte", "value": {"carte_config": carte.pk}})
-                msgs.append(f"Carte sur mesure ajoutée ({carte_slug}).")
-
-        body.append({"type": "break", "value": ""})
-
-        after_break = 0
-        embed_count = 0
-        for title, field in [
-            ("Que va-t-il devenir ?", produit.que_va_t_il_devenir),
-            (
-                "Comment consommer responsable ?",
-                produit.comment_les_eviter,
-            ),
-        ]:
-            if field:
-                cleaned_field, embeds = _split_off_embeds(field)
-                cleaned_field = _repaired_html(cleaned_field)
-                body.append(
-                    {
-                        "type": "paragraph",
-                        "value": f"<h2>{title}</h2>{cleaned_field}",
-                    }
-                )
-                for embed in embeds:
-                    body.append({"type": "html", "value": embed})
-                embed_count += len(embeds)
-                after_break += 1
-        if after_break:
-            msgs.append(f"{after_break} section(s) après la césure iframe.")
-        if embed_count:
-            msgs.append(
-                f"{embed_count} bloc(s) HTML (script/iframe) extrait(s) en bloc dédié."
-            )
-
-        liens_qs = produit.liens.order_by("produitlien__poids")
-        if liens_qs.exists():
-            body.append({"type": "paragraph", "value": "<h2>En savoir plus</h2>"})
-            body.append({"type": "liens", "value": [lien.pk for lien in liens_qs]})
-            msgs.append(f"{liens_qs.count()} lien(s) « en savoir plus » ajouté(s).")
-
-        body.append(
-            {
-                "type": "separator",
-                "value": {"top_margin": 3, "bottom_margin": 3},
-            }
-        )
-        body.append(
-            {
-                "type": "paragraph",
-                "value": f"<p>Dernière mise à jour : "
-                f"{date.today().strftime('%d/%m/%Y')}</p>",
-            }
-        )
-        msgs.append("Date de mise à jour ajoutée.")
-
-        self.body = body
-
-        if produit.infotri and produit.infotri.raw_data:
-            self.infotri = produit.infotri.raw_data
-            msgs.append("Images infotri copiées.")
-
-        self.seo_title = f"Que faire de mon {produit.nom}"
-        msgs.append("Balise title initialisée.")
-
-        # Used mid-sentence ("Que faire de mon xxx"): drop the leading capital,
-        # unless the first word looks like an acronym (DVD, PC portable…).
-        self.titre_phrase = _decapitalized(produit.nom)
-        msgs.append("Titre utilisé dans les phrases initialisé.")
-
-        if synonyme and synonyme.meta_description:
-            self.search_description = synonyme.meta_description
-            msgs.append("Meta description copiée depuis le synonyme principal.")
-
-        self.save()
-
-        produit_sous_categories = list(produit.sous_categories.all())
-        if produit_sous_categories:
-            self.sous_categorie_objet.set(produit_sous_categories)
-            msgs.append(
-                f"{len(produit_sous_categories)} sous-catégorie(s) objet copiée(s)."
-            )
-
-        if not self.genre or not self.nombre:
-            GENRE_NOMBRE_CSV = Path(settings.BASE_DIR / "qfdmd" / "genre_nombre.csv")
-            with open(GENRE_NOMBRE_CSV, newline="", encoding="utf-8") as f:
-                for row in csv.DictReader(f):
-                    if not row["nom"] == self.title:
-                        continue
-                    else:
-                        mapping = {
-                            "genre": {
-                                "masculin": GenreNombreModel.Genre.MASCULIN,
-                                "féminin": GenreNombreModel.Genre.FEMININ,
-                            },
-                            "nombre": {
-                                "singulier": GenreNombreModel.Nombre.SINGULIER,
-                                "pluriel": GenreNombreModel.Nombre.PLURIEL,
-                            },
-                        }
-                        self.genre = mapping["genre"][row["genre"]]
-                        self.nombre = mapping["nombre"][row["nombre"]]
-                        msgs.append("Les genre et nombre ont été trouvés et définis")
-                        break
-
-        # Wagtail's editor and live rendering read the latest revision, so a
-        # plain save() leaves the synced content invisible.
-        self.save_revision().publish()
-
-        log_without_raising(produit, "qfdmd.sync_produit", data={"page_id": self.pk})
-
-        return msgs
-
     search_fields = Page.search_fields + [
         index.SearchField("title", boost=10),
     ]
-
-    def clean(self):
-        super().clean()
-
-        # Validate legacy_synonyme inline items
-        for synonyme_item in self.legacy_synonymes.all():
-            try:
-                synonyme = synonyme_item.synonyme
-            except Synonyme.DoesNotExist:
-                # The related synonyme was deleted, skip validation
-                continue
-
-            if synonyme:
-                # Check if the synonyme's produit is already redirected
-                try:
-                    produit_page = synonyme.produit.next_wagtail_page
-                    if produit_page.page != self:
-                        logger.warning(
-                            f"Synonyme '{synonyme.nom}' has a direct "
-                            f"redirection to page '{self.title}' but its "
-                            f"produit '{synonyme.produit.nom}' is "
-                            f"redirected to '{produit_page.page.title}'. "
-                            "The synonyme redirection will take priority."
-                        )
-                except Exception:
-                    # If produit has no redirection or any other error, that's fine
-                    pass
-
-                # Check if this synonyme is marked as excluded somewhere else
-                try:
-                    exclusion = (
-                        LegacyIntermediateProduitPageSynonymeExclusion.objects.get(
-                            synonyme=synonyme
-                        )
-                    )
-                    if exclusion.page != self:
-                        raise ValidationError(
-                            f"Conflit : le synonyme '{synonyme.nom}' "
-                            "est marqué comme exclu de la redirection vers la page "
-                            f"'{exclusion.page.title}'. "
-                            "Vous ne pouvez pas créer une redirection directe "
-                            "tant que cette exclusion existe. "
-                            "Veuillez d'abord supprimer l'exclusion."
-                        )
-                except LegacyIntermediateProduitPageSynonymeExclusion.DoesNotExist:
-                    # No exclusion exists, that's fine
-                    pass
 
     def save(self, *args, **kwargs):
         # Not enforced at the database level (a page can be created without
@@ -1259,334 +706,11 @@ class ProduitPage(
         verbose_name = "Produit"
 
 
-# LEGACY MODELS
-# ==============
-class LegacyIntermediateProduitPage(models.Model):
-    page = ParentalKey(
-        "wagtailcore.page",
-        on_delete=models.CASCADE,
-        related_name="legacy_produit",
-    )
-    produit = models.OneToOneField(
-        "qfdmd.produit",
-        on_delete=models.CASCADE,
-        related_name="next_wagtail_page",
-    )
-
-    panels = [FieldPanel("produit")]
-
-    class Meta:
-        verbose_name = "Fiche produit"
-        verbose_name_plural = "Fiches produit"
-
-
-class LegacyIntermediateProduitPageSynonymeExclusion(models.Model):
-    page = ParentalKey(
-        "wagtailcore.page",
-        on_delete=models.CASCADE,
-        related_name="legacy_synonymes_to_exclude",
-    )
-    synonyme = models.OneToOneField(
-        "qfdmd.synonyme",
-        on_delete=models.CASCADE,
-        related_name="should_not_redirect_to",
-    )
-
-    panels = [FieldPanel("synonyme")]
-
-    def clean(self):
-        super().clean()
-
-        if self.synonyme:
-            # Check if this synonyme has a direct redirection elsewhere
-            try:
-                direct_redirection = self.synonyme.next_wagtail_page
-                raise ValidationError(
-                    f"Conflit : ce synonyme a déjà une redirection directe "
-                    f"vers la page '{direct_redirection.page.title}'. "
-                    f"Vous ne pouvez pas l'exclure ici. "
-                    f"Veuillez d'abord supprimer la redirection directe "
-                    f"du synonyme."
-                )
-            except Synonyme.next_wagtail_page.RelatedObjectDoesNotExist:
-                # No direct redirection exists, that's fine
-                pass
-
-    class Meta:
-        verbose_name = "Fiche synonyme"
-        verbose_name_plural = "Fiches synonyme"
-
-
-class LegacyIntermediateSynonymePage(models.Model):
-    page = ParentalKey(
-        "wagtailcore.page",
-        on_delete=models.CASCADE,
-        related_name="legacy_synonymes",
-    )
-    synonyme = models.OneToOneField(
-        "qfdmd.synonyme",
-        on_delete=models.CASCADE,
-        related_name="next_wagtail_page",
-    )
-
-    panels = [FieldPanel("synonyme")]
-
-    def clean(self):
-        super().clean()
-
-        if self.synonyme:
-            existing = (
-                LegacyIntermediateSynonymePage.objects.filter(synonyme=self.synonyme)
-                .exclude(pk=self.pk)
-                .first()
-            )
-            if existing:
-                raise ValidationError(
-                    f"Conflit : le synonyme « {self.synonyme.nom} » "
-                    "a déjà une redirection directe vers la page "
-                    f"« {existing.page.title} ». "
-                    "Vous ne pouvez pas créer une redirection directe "
-                    "vers cette page."
-                )
-
-            existing_exclusion = (
-                LegacyIntermediateProduitPageSynonymeExclusion.objects.filter(
-                    synonyme=self.synonyme
-                )
-                .exclude(page_id=self.page_id)
-                .first()
-            )
-            if existing_exclusion:
-                raise ValidationError(
-                    f"Conflit : le synonyme « {self.synonyme.nom} » "
-                    "est marqué comme exclu de la redirection vers la "
-                    f"page « {existing_exclusion.page.title} ». "
-                    "Vous ne pouvez pas créer une redirection directe "
-                    "tant que cette exclusion existe. "
-                    "Veuillez d'abord supprimer l'exclusion."
-                )
-
-    class Meta:
-        verbose_name = "Fiche synonyme"
-        verbose_name_plural = "Fiches synonyme"
-
-
-class AbstractBaseProduit(NomAsNaturalKeyModel):
-    modifie_le = models.DateTimeField(auto_now=True, db_default=Now())
-    # Le nom des champs conserve ici délibérément l'ancienne nomenclature,
-    # car le travail sur le nommage n'a pas encore été effectué.
-    # TODO : renommer ces champs lorsque le métier + technique seront tombés
-    # d'accord sur un nom pour ces champs
-    qu_est_ce_que_j_en_fais_mauvais_etat = models.TextField(
-        blank=True,
-        help_text="Qu'est-ce que j'en fais ? - Mauvais état",
-    )
-    # TODO : idem ci-dessus
-    qu_est_ce_que_j_en_fais_bon_etat = models.TextField(
-        blank=True,
-        help_text="Qu'est-ce que j'en fais ? - Bon état",
-    )
-    comment_les_eviter = models.TextField(
-        blank=True,
-        help_text="Comment consommer responsable ?",
-    )
-    que_va_t_il_devenir = models.TextField(
-        blank=True,
-        help_text="Que va-t-il devenir ?",
-    )
-
-    class Meta:
-        abstract = True
-        ordering = ("id",)
-
-
-# TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-# ont été migré vers des qfdmd.ProduitPage
-class ProduitQuerySet(models.QuerySet):
-    def to_migrate(self):
-        """Produits legacy pas encore migrés vers une ProduitPage.
-
-        Exclut à la fois les produits migrés automatiquement
-        (legacy_imported_as_produit_page), ceux redirigés manuellement vers
-        une page Wagtail (next_wagtail_page) et ceux dont tous les synonymes
-        sont déjà migrés : il ne reste rien à migrer.
-        """
-        return self.filter(
-            legacy_imported_as_produit_page__isnull=True,
-            next_wagtail_page__isnull=True,
-        ).with_synonymes_to_migrate()
-
-    def with_synonymes_to_migrate(self):
-        """Produits having at least one synonyme not migrated yet.
-
-        A synonyme still needs migration when it has not been imported as
-        a SearchTag, neither manually (imported_as_search_tag) nor
-        automatically (legacy_imported_as_search_tag).
-        """
-        return self.filter(
-            synonymes__imported_as_search_tag__isnull=True,
-            synonymes__legacy_imported_as_search_tag__isnull=True,
-        ).distinct()
-
-
-@register_snippet
-class Produit(index.Indexed, AbstractBaseProduit):
-    objects = NomAsNaturalKeyManager.from_queryset(ProduitQuerySet)()
-
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    legacy_imported_as_produit_page = models.ForeignKey(
-        "qfdmd.ProduitPage",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="legacy_imported_produits",
-        verbose_name="Migré automatiquement vers la page",
-        help_text="Si renseigné, ce produit a été migré automatiquement vers "
-        "cette ProduitPage par la commande migrate_produits_legacy.",
-    )
-
-    @cached_property
-    def bon_etat(self) -> str:
-        if self.qu_est_ce_que_j_en_fais_bon_etat:
-            return self.qu_est_ce_que_j_en_fais_bon_etat
-        try:
-            return self.get_etats_descriptions()[1]
-        except (KeyError, TypeError):
-            return ""
-
-    @cached_property
-    def mauvais_etat(self) -> str:
-        if self.qu_est_ce_que_j_en_fais_mauvais_etat:
-            return self.qu_est_ce_que_j_en_fais_mauvais_etat
-        try:
-            return self.get_etats_descriptions()[0]
-        except (KeyError, TypeError):
-            return ""
-
-    id = models.AutoField(
-        primary_key=True,
-        help_text="A l'origine : Correspond à l'identifiant ID défini dans les données "
-        "<i>Que Faire</i>. Maintenant : Identifiant auto-généré.",
-    )
-
-    nom = models.CharField(
-        unique=True,
-        verbose_name="Libellé",
-    )
-    synonymes_existants = models.TextField(
-        blank=True,
-        help_text="Ce champ est obsolète,"
-        " il n'est actuellement pas mis à jour automatiquement.",
-    )
-    code = models.CharField(blank=True, help_text="Code")
-    bdd = models.CharField(blank=True, help_text="Bdd")
-    qu_est_ce_que_j_en_fais = models.TextField(
-        blank=True,
-        help_text="Qu'est-ce que j'en fais ? - ANCIEN CHAMP.",
-    )
-    nom_eco_organisme = models.CharField(blank=True, help_text="Nom de l’éco-organisme")
-    filieres_rep = models.CharField(blank=True, help_text="Filière(s) REP concernée(s)")
-    slug = models.CharField(blank=True, help_text="Slug - ne pas modifier")
-    infotri = StreamField([("image", DecorativeImageBlock())], blank=True)
-
-    panels = [FieldPanel("infotri")]
-
-    def __str__(self):
-        return f"{self.pk} - {self.nom}"
-
-    # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-    # ont été migré vers des qfdmd.ProduitPage
-    def synonymes_to_migrate(self) -> models.QuerySet:
-        """Synonymes de ce produit pas encore importés comme SearchTag."""
-        return self.synonymes.filter(
-            imported_as_search_tag__isnull=True,
-            legacy_imported_as_search_tag__isnull=True,
-        )
-
-    def nb_synonymes_to_migrate(self) -> int:
-        return self.synonymes_to_migrate().count()
-
-    nb_synonymes_to_migrate.short_description = "Synonymes à migrer"
-
-    search_fields = [
-        index.AutocompleteField("nom"),
-        index.RelatedFields("synonymes", [index.SearchField("nom")]),
-        index.SearchField("id"),
-    ]
-
-    @cached_property
-    def first_sous_categorie(self):
-        return self.sous_categories.first()
-
-    def get_etats_descriptions(self) -> tuple[str, str] | None:
-        # TODO: rename this method
-        # Une fois que les fiches déchet auront toutes
-        # la notion de bon etat / mauvais état stockée en
-        # base de donnée au bon endroit, cette méthode deviendra caduque.
-        text = self.qu_est_ce_que_j_en_fais
-        if "En bon état" not in text and "En mauvais état" not in text:
-            return None
-
-        _, _, mauvais_etat_and_rest = text.partition("<b>En bon état</b>")
-        mauvais_etat, _, bon_etat = mauvais_etat_and_rest.partition(
-            "<b>En mauvais état</b>",
-        )
-
-        return (bon_etat, mauvais_etat)
-
-    @cached_property
-    def en_savoir_plus(self):
-        produit_liens = (
-            ProduitLien.objects.filter(produit=self)
-            .select_related("lien")
-            .order_by("poids")
-        )
-
-        if not produit_liens:
-            return None
-
-        return render_to_string(
-            "ui/components/produit/_en_savoir_plus.html",
-            {"liens": [produit_lien.lien for produit_lien in produit_liens]},
-        )
-
-    @cached_property
-    def content_display(self) -> list[dict[str, str]]:
-        return [
-            item
-            for item in [
-                {
-                    "id": "Que va-t-il devenir ?",
-                    "title": "Que va-t-il devenir ?",
-                    "content": self.que_va_t_il_devenir,
-                },
-                {
-                    "id": "Comment consommer responsable ?",
-                    "title": "Comment consommer responsable ?",
-                    "content": self.comment_les_eviter,
-                },
-                {
-                    "id": "En savoir plus",
-                    "title": "En savoir plus",
-                    "content": self.en_savoir_plus,
-                },
-            ]
-            if item["content"]
-        ]
-
-
 @register_snippet
 class Lien(models.Model):
     titre_du_lien = models.CharField(blank=True, unique=True, help_text="Titre du lien")
     url = models.URLField(blank=True, help_text="URL", max_length=300)
     description = models.TextField(blank=True, help_text="Description")
-    produits = models.ManyToManyField(
-        Produit,
-        through="qfdmd.ProduitLien",
-        related_name="liens",
-        help_text="Produits associés",
-    )
 
     def __str__(self):
         return self.titre_du_lien
@@ -1624,144 +748,6 @@ class LieuDeDepot(models.Model):
         return self.libelle
 
 
-class ProduitLien(models.Model):
-    produit = models.ForeignKey(Produit, on_delete=models.CASCADE)
-    lien = models.ForeignKey(Lien, on_delete=models.CASCADE)
-    poids = models.IntegerField(
-        default=0,
-        help_text=(
-            "Ce champ détermine la position d'un élément dans la liste affichée.<br>"
-            "Les éléments avec un poids plus élevé apparaissent plus bas dans "
-            "la liste.<br>"
-            "Les éléments avec un poids plus faible apparaissent plus haut."
-        ),
-    )
-
-    class Meta:
-        ordering = ("poids",)
-        unique_together = ("produit", "lien")  # Prevent duplicate relations
-
-
-class Synonyme(SearchTerm, AbstractBaseProduit):
-    slug = AutoSlugField(populate_from=["nom"], max_length=255)
-    nom = models.CharField(blank=True, unique=True, help_text="Nom du produit")
-    produit = models.ForeignKey(
-        Produit,
-        related_name="synonymes",
-        on_delete=models.CASCADE,
-    )
-    imported_as_search_tag = models.ForeignKey(
-        "qfdmd.SearchTag",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="imported_synonymes",
-        verbose_name="Importé comme SearchTag",
-        help_text="Si renseigné, ce synonyme a été importé comme SearchTag "
-        "et ne devrait plus apparaître dans les résultats de recherche.",
-    )
-    legacy_imported_as_search_tag = models.ForeignKey(
-        "qfdmd.SearchTag",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="legacy_imported_synonymes",
-        verbose_name="Importé automatiquement comme SearchTag",
-        help_text="Si renseigné, ce synonyme a été importé comme SearchTag "
-        "par la migration automatique (migrate_produits_legacy) et ne devrait "
-        "plus apparaître dans les résultats de recherche. Les synonymes "
-        "migrés manuellement utilisent imported_as_search_tag.",
-    )
-    picto = models.FileField(
-        upload_to="pictos",
-        blank=True,
-        null=True,
-        help_text="Ce pictogramme est affiché en page d'accueil "
-        "s'il est renseigné et si la case ci-dessous est cochée.",
-    )
-    pin_on_homepage = models.BooleanField(
-        "Épingler en page d'accueil",
-        default=False,
-        help_text="Si un pictogramme est renseigné pour ce synonyme, "
-        "celui-ci s'affichera en page d'accueil. À noter : seuls les "
-        "30 premiers synonymes avec la case cochée s'afficheront.",
-    )
-    meta_description = models.TextField(
-        "Description lue et affichée par les moteurs de recherche.",
-        blank=True,
-    )
-
-    @property
-    def url(self) -> str:
-        return self.get_absolute_url()
-
-    @cached_property
-    def wagtail_page(self) -> Page | None:
-        """The Wagtail page that replaces this synonyme's legacy fiche, if any:
-        its own redirection first, then its produit's, then the page its
-        produit was migrated to."""
-        try:
-            return self.next_wagtail_page.page
-        except Synonyme.next_wagtail_page.RelatedObjectDoesNotExist:
-            pass
-
-        excluded = getattr(self, "should_not_redirect_to", None)
-        excluded_page_id = excluded.page_id if excluded else None
-        try:
-            page = self.produit.next_wagtail_page.page
-            if page.pk != excluded_page_id:
-                return page
-        except Produit.next_wagtail_page.RelatedObjectDoesNotExist:
-            pass
-
-        # TODO_FINDEMIGRATION : à supprimer une fois que tous les qfdmd.Produit
-        # ont été migré vers des qfdmd.ProduitPage
-        page = self.produit.legacy_imported_as_produit_page
-        if page is not None and page.live and page.pk != excluded_page_id:
-            return page
-        return None
-
-    @cached_property
-    def bon_etat(self) -> str:
-        if self.qu_est_ce_que_j_en_fais_bon_etat:
-            return self.qu_est_ce_que_j_en_fais_bon_etat
-        if self.produit.qu_est_ce_que_j_en_fais_bon_etat:
-            return self.produit.qu_est_ce_que_j_en_fais_bon_etat
-
-        try:
-            return self.produit.get_etats_descriptions()[1]
-        except (KeyError, TypeError):
-            return ""
-
-    @cached_property
-    def mauvais_etat(self) -> str:
-        if self.qu_est_ce_que_j_en_fais_mauvais_etat:
-            return self.qu_est_ce_que_j_en_fais_mauvais_etat
-        if self.produit.qu_est_ce_que_j_en_fais_mauvais_etat:
-            return self.produit.qu_est_ce_que_j_en_fais_mauvais_etat
-
-        try:
-            return self.produit.get_etats_descriptions()[0]
-        except (KeyError, TypeError):
-            return ""
-
-    def get_absolute_url(self) -> str:
-        return reverse("qfdmd:synonyme-detail", args=[self.slug])
-
-    def __str__(self) -> str:
-        return self.nom
-
-    def get_title(self):
-        return self.nom
-
-    search_fields = SearchTerm.search_fields + [
-        index.AutocompleteField("nom"),
-    ]
-
-    search_result_template = "ui/components/search/search_result_synonyme.html"
-
-
-@register_setting
 class SearchSettings(BaseGenericSetting):
     home_search_placeholder = models.CharField(
         "Placeholder du champ de recherche (page d'accueil)",

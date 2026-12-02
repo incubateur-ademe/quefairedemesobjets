@@ -128,4 +128,34 @@ test.describe("🎛️ Configuration Carte - Cacher Filtre Objet", () => {
     await expect(synonymeField).toBeAttached({ timeout: TIMEOUT.SHORT })
     await expect(synonymeField).toBeVisible({ timeout: TIMEOUT.SHORT })
   })
+
+  test("Le filtre objet suggère des objets et retient celui qui est choisi", async ({
+    page,
+  }) => {
+    await navigateTo(page, "/lookbook/preview/tests/t_12_default_filtre_objet")
+    const iframe = getIframe(page)
+    await iframe
+      .locator('[data-testid="carte-adresse-input"]')
+      .waitFor({ timeout: TIMEOUT.DEFAULT })
+    await mockApiAdresse(page)
+    await searchForAurayInIframe(iframe, undefined, page)
+    await openFiltresModal(iframe)
+
+    const objetField = iframe.locator('input[id$="_filtres-synonyme"]')
+    await objetField.pressSequentially("chaise")
+
+    const modal = iframe.locator('[data-testid="modal-carte:filtres"]')
+    const options = modal.locator('[role="option"]')
+    await expect(options.first()).toContainText(/chaise/i, { timeout: TIMEOUT.DEFAULT })
+    // The widget asks for five suggestions at most.
+    expect(await options.count()).toBeLessThanOrEqual(5)
+
+    const chosenLabel = await options.first().getAttribute("data-selected-value")
+    await options.first().click()
+
+    await expect(objetField).toHaveValue(chosenLabel ?? "")
+    await expect(
+      modal.locator('input[type="hidden"][name$="_filtres-synonyme"]'),
+    ).toHaveValue(/^\d+$/)
+  })
 })

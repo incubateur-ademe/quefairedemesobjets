@@ -8,33 +8,6 @@ import {
 } from "./helpers"
 
 test.describe("🤖 Assistant et Recherche", () => {
-  test("L'adresse sélectionnée est stockée dans le sessionStorage", async ({
-    page,
-  }) => {
-    // Navigate to the carte page
-    await navigateTo(page, `/dechet/lave-linge`)
-    await searchOnProduitPage(page, "Auray")
-
-    // Wait for sessionStorage to be updated after selecting the address
-    // The address selection triggers an event chain: autocomplete -> state controller -> sessionStorage
-    await page.waitForFunction(
-      () => window.sessionStorage.getItem("adresse") === "Auray",
-      { timeout: TIMEOUT.DEFAULT },
-    )
-
-    const sessionStorage = await getSessionStorage(page)
-    expect(sessionStorage.adresse).toBe("Auray")
-    expect(sessionStorage.latitude).toContain("47.6")
-    expect(sessionStorage.longitude).toContain("-2.9")
-  })
-
-  test("Le lien infotri pointe vers le bon URL", async ({ page }) => {
-    // Navigate to the carte page
-    await navigateTo(page, `/dechet/lave-linge`)
-    const href = await page.getByTestId("infotri-link").getAttribute("href")
-    expect(href).toBe("https://www.ecologie.gouv.fr/info-tri")
-  })
-
   // The UI is changing for this test.
   // It will be rewritten once DSFR in header search will be merged, alongside the homepage revamp
   // that introduces a new search design.

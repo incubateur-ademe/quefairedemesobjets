@@ -36,18 +36,6 @@ def get_search_term_name(context):
         return None
 
 
-@register.inclusion_tag("ui/components/patchwork/patchwork.html")
-def patchwork() -> dict:
-    from qfdmd.models import Synonyme
-
-    produits = (
-        Synonyme.objects.exclude(picto="")
-        .exclude(picto=None)
-        .filter(pin_on_homepage=True)[:28]
-    )
-    return {"produits": produits}
-
-
 @register.inclusion_tag("templatetags/canonical_url.html", takes_context=True)
 def canonical_url(context: dict) -> dict:
     if request := context.get("request"):

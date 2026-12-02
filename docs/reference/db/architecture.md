@@ -20,7 +20,7 @@ What action do you want to perform, for example: réparer un objet, acheter de s
 
 Way of grouping actions when the direction is not specified.
 
-**Catégorie / Sous-catégorie / Objet** (`qfdmo_categorieobjet`, `qfdmo_souscategorieobjet`)
+**Catégorie / Sous-catégorie** (`qfdmo_categorieobjet`, `qfdmo_souscategorieobjet`)
 
 Classification of objects.
 
@@ -118,13 +118,6 @@ classDiagram
         …
     }
 
-    class Objet {
-        - id: int
-        - code: str
-        - libelle: str
-        …
-    }
-
     Direction --> Action
     _Acteur --> _PropositionService
     _Acteur <--> ActeurService
@@ -135,7 +128,6 @@ classDiagram
     _PropositionService <-- Action
     _PropositionService <--> SousCategorieObjet
     CategorieObjet --> SousCategorieObjet
-    SousCategorieObjet --> Objet
     GroupeAction --> Action
 ```
 
