@@ -12,6 +12,13 @@ from utils import logging_utils as log
 
 
 def task_info_get():
+    """Provide the markdown description of the download task for the UI.
+
+    Returns
+    -------
+    str
+        Markdown text describing the dataset download task.
+    """
     return "#### Téléchargement du dataset OSM France depuis Geofrabrik.de"
 
 
@@ -19,6 +26,22 @@ def task_info_get():
 def download_osm_dataset_task(
     config: OSMExtractLoadConfig,
 ) -> str:
+    """Download the OSM dataset into a temporary directory.
+
+    Downloads the dataset from the configured Geofabrik URL and logs the
+    download progress every 10 percent.
+
+    Parameters
+    ----------
+    config : OSMExtractLoadConfig
+        Extract & load configuration, holding the dataset URL.
+
+    Returns
+    -------
+    str
+        Path of the downloaded ``dataset.osm.pbf`` file inside a temporary
+        directory (``delete=False``, kept after the function returns).
+    """
     logger = log.logger_get()
     start_time = time.time()
     url = str(config.osm_dataset_url)
@@ -26,6 +49,21 @@ def download_osm_dataset_task(
     last_pct = None
 
     def reporthook(block_num: int, block_size: int, total_size: int) -> None:
+        """Log the download progress every 10 percent.
+
+        Parameters
+        ----------
+        block_num : int
+            Number of blocks transferred so far.
+        block_size : int
+            Size of a block, in bytes.
+        total_size : int
+            Total size of the file to download, in bytes (0 when unknown).
+
+        Returns
+        -------
+        None
+        """
         nonlocal last_pct
         downloaded = (
             min(block_num * block_size, total_size)
