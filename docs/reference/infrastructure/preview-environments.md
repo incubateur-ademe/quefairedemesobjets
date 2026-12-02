@@ -32,7 +32,7 @@ re-seeded from the other source whenever the label is added or removed
 | ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Env keying          | **PR number** (`pr-<n>`)                 | Stable URL across pushes, one env per PR, destroyed on close.                                                                                                                                                                  |
 | Trigger             | **Label-gated** (`preview` label)        | Each up run builds a Docker image and seeds a DB: real cost, several minutes. Labeling opts a PR in.                                                                                                                           |
-| Hostname            | **Scaleway generated domain**            | No DNS to manage. The hostname is unknown before apply, so the container runs with `ALLOWED_HOSTS` relaxed to `.functions.fnc.fr-par.scw.cloud`.                                                                               |
+| Hostname            | **Scaleway generated domain**            | No DNS to manage. The hostname derives from the PR number and is the only `ALLOWED_HOSTS` entry; the probes are answered before the host check.                                                                                |
 | Container namespace | **Dedicated `qfdmod-preview` namespace** | Isolation from preprod; the cleanup cron can list it exhaustively.                                                                                                                                                             |
 | DB seeding          | **`pg_dump` sample DB → `pg_restore`**   | Realistic data on the carte from the preprod sample database.                                                                                                                                                                  |
 | Isoprod seeding     | **Latest Scaleway backup of prod**       | With `preview:isoprod`, the seed downloads the most recent ready backup of the `webapp` database of `lvao-prod-webapp` (one is taken every 24 h) instead of creating one: no extra load on production, data at most a day old. |
@@ -151,8 +151,11 @@ On a test PR:
 - Webapp only: no Airflow/data-platform previews, no warehouse database
   (the entrypoint skips `create_remote_db_server` when `DB_WAREHOUSE` is
   unset).
-- Production deployment is unchanged (Scalingo); the Docker image is
-  used by previews only for now.
+- The image runs gunicorn only, without nginx: no cache, no PostHog or IGN
+  proxy. `BLOCK_ROBOTS=true` sets the noindex meta tag. No django-tasks
+  worker.
+- Production is still served by Scalingo; the same image runs the Scaleway
+  containers of preprod and prod, see [CI/CD](ci-cd.md#webapp-on-scaleway).
 - Served on the Scaleway-generated domain; no custom URLs.
 - No bucket-scoped IAM key for the media bucket: the CI Terraform credentials
   (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY`) lack IAM write permission, so the
