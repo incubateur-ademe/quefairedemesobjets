@@ -184,6 +184,33 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "view_mode_legend",
+                    models.CharField(
+                        default="Affichage des résultats",
+                        help_text="Lue par les lecteurs d'écran, non affichée.",
+                        max_length=255,
+                        verbose_name="Légende du choix carte ou liste",
+                    ),
+                ),
+                (
+                    "digital_legend",
+                    models.CharField(
+                        default="Type de solution",
+                        help_text="Lue par les lecteurs d'écran, non affichée.",
+                        max_length=255,
+                        verbose_name="Légende du choix en ligne ou à proximité",
+                    ),
+                ),
+                (
+                    "direction_legend",
+                    models.CharField(
+                        default="Votre besoin",
+                        help_text="Lue par les lecteurs d'écran, non affichée.",
+                        max_length=255,
+                        verbose_name="Légende du choix de l'objet",
+                    ),
+                ),
+                (
                     "map_region_label",
                     models.CharField(
                         default="Carte des solutions",

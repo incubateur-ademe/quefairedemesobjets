@@ -1875,6 +1875,21 @@ class AccessibilitySettings(BaseGenericSetting):
     view_mode_nav_label = _a11y_label(
         "Navigation entre les modes d'affichage", "Mode d'affichage"
     )
+    view_mode_legend = _a11y_label(
+        "Légende du choix carte ou liste",
+        "Affichage des résultats",
+        "Lue par les lecteurs d'écran, non affichée.",
+    )
+    digital_legend = _a11y_label(
+        "Légende du choix en ligne ou à proximité",
+        "Type de solution",
+        "Lue par les lecteurs d'écran, non affichée.",
+    )
+    direction_legend = _a11y_label(
+        "Légende du choix de l'objet",
+        "Votre besoin",
+        "Lue par les lecteurs d'écran, non affichée.",
+    )
     map_region_label = _a11y_label("Zone de la carte", "Carte des solutions")
     list_region_label = _a11y_label("Zone de la liste", "Liste des solutions")
     assistant_map_region_label = _a11y_label(
@@ -1984,6 +1999,9 @@ class AccessibilitySettings(BaseGenericSetting):
                     MultiFieldPanel(
                         [
                             FieldPanel("view_mode_nav_label"),
+                            FieldPanel("view_mode_legend"),
+                            FieldPanel("digital_legend"),
+                            FieldPanel("direction_legend"),
                             FieldPanel("map_region_label"),
                             FieldPanel("list_region_label"),
                             FieldPanel("assistant_map_region_label"),
