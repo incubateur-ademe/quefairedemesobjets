@@ -174,27 +174,6 @@ variable "worker_enabled" {
   default     = true
 }
 
-variable "worker_cpu_limit" {
-  type    = number
-  default = 1000
-}
-
-variable "worker_memory_limit" {
-  type    = number
-  default = 2048
-}
-
-variable "worker_min_scale" {
-  description = "Keep at least 1: the worker polls the queue, it is not request-driven"
-  type        = number
-  default     = 1
-}
-
-variable "worker_max_scale" {
-  type    = number
-  default = 1
-}
-
 ## Gunicorn
 
 variable "GUNICORN_WORKERS" {
@@ -209,7 +188,7 @@ variable "GUNICORN_THREADS" {
 }
 
 variable "CONN_MAX_AGE" {
-  description = "Persistent DB connections, in seconds. Defaults to 0 in settings/base.py, so it must be set explicitly here or the migration silently loses connection pooling."
+  description = "Persistent DB connections, in seconds (0 in settings/base.py when unset)"
   type        = number
   default     = 600
 }

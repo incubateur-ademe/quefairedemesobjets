@@ -1,11 +1,6 @@
-# django-tasks worker: replaces the Scalingo `worker:` Procfile entry.
-#
-# Same image as the webapp, switched to the worker role by CONTAINER_ROLE
-# (see webapp/bin/entrypoint.sh). It polls the task queue in Postgres rather
-# than serving requests, but Serverless Containers require an HTTP listener
-# on `port` for the probe, so the entrypoint runs python -m http.server next
-# to db_worker (same trick as the Airflow dag-processor). min_scale
-# stays at 1: scaling to zero would stop tasks being processed.
+# django-tasks worker: the webapp image with CONTAINER_ROLE=worker (see
+# webapp/bin/entrypoint.sh). It polls the task queue, so it never scales to
+# zero.
 resource "scaleway_container" "worker" {
   count = var.worker_enabled ? 1 : 0
 
@@ -21,10 +16,10 @@ resource "scaleway_container" "worker" {
   namespace_id   = local.namespace_id
   registry_image = var.registry_image
   port           = 8000
-  cpu_limit      = var.worker_cpu_limit
-  memory_limit   = var.worker_memory_limit
-  min_scale      = var.worker_min_scale
-  max_scale      = var.worker_max_scale
+  cpu_limit      = 1000
+  memory_limit   = 2048
+  min_scale      = 1
+  max_scale      = 1
   privacy        = "private"
   protocol       = "http1"
 
@@ -44,10 +39,4 @@ resource "scaleway_container" "worker" {
     { CONTAINER_ROLE = "worker" },
   )
   secret_environment_variables = local.secret_environment_variables
-}
-
-# The worker was a single resource before it became optional.
-moved {
-  from = scaleway_container.worker
-  to   = scaleway_container.worker[0]
 }

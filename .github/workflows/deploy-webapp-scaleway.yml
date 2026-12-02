@@ -15,9 +15,7 @@ on:
         required: true
 
 # The S3 state backend has no locking: two applies of the stack must never
-# overlap. The group holds the build too, so an older run cannot apply after a
-# newer one. Deployments queue: a newer pending one replaces an older pending
-# one, the one in flight finishes.
+# overlap.
 concurrency:
   group: deploy-webapp-scaleway-${{ inputs.environment }}
   cancel-in-progress: false
@@ -43,14 +41,9 @@ jobs:
       post_deploy: true
 
   # The gateway carries the webapp's image as WEBAPP_RELEASE: applying it
-  # with the image it runs starts new instances, whose cache is empty. Even
-  # when apply fails: the webapp may be rolled out with the wait timing out,
-  # and cached pages would then point to static files the new image no longer
-  # has. A gateway that does not serve the webapp has nothing to change.
-  #
-  # Same group as _deploy-nginx.yml, for the state has no locking. queue: max
-  # keeps every pending run, where the default keeps only the newest: this
-  # apply must not replace a pending new gateway image.
+  # starts new instances, whose cache is empty. Even when apply fails: the
+  # webapp may be rolled out with the wait timing out.
+  # Same group and queue as _deploy-nginx.yml.
   gateway:
     name: 🧹 Purge the gateway cache
     needs: [build, apply]

@@ -311,7 +311,7 @@ fmt-infra:
 	tofu fmt -recursive infrastructure
 	terragrunt hcl fmt infrastructure
 
-# Render servers.conf.erb in each mode (Scalingo, local, preview, gateway) and
+# Render servers.conf.erb in each mode (Scalingo, local, gateway) and
 # run nginx -t on each rendering in docker without network
 .PHONY: nginx-check
 nginx-check:

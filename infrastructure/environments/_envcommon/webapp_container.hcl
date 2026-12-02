@@ -1,24 +1,6 @@
 # What the `webapp_container` stack (Django webapp + django-tasks worker) is in
 # every environment. An environment's terragrunt.hcl includes this file and
 # adds what is its own.
-#
-# The two files are the inventory of the application's environment variables:
-# every key the application reads is written here or there, in clear (config),
-# derived from the outputs of another stack, or listed in secrets.example.json
-# (read from Secret Manager by root.hcl). A missing variable is a visible
-# diff, not a silent default.
-#
-# Scalingo keys left out on purpose:
-# - read nowhere in the code: ASSISTANT_BASE_URL, ASSISTANT_HOSTS,
-#   CARTE_POSTHOG_KEY, LVAO_POSTHOG_KEY, CORS_ALLOWED_ORIGINS,
-#   MAX_SOLUTION_DISPLAYED_ON_MAP, REDIRECT_LEGACY_PRODUIT_TO_WAGTAIL_PAGES,
-#   LEGACY_SITE_VITRINE_DOMAIN, DB_READONLY, INSEE_KEY, INSEE_SECRET,
-#   SCALEWAY_ACCESS_KEY_ID, SCALEWAY_SECRET_KEY
-# - DB_WEBAPP_SAMPLE: the webapp_sample alias is only used by the local
-#   create_webapp_sample_db command; Airflow is the consumer of the sample
-#   database
-# - specific to the Scalingo buildpacks: LD_LIBRARY_PATH, PROJ_LIB,
-#   PYTHONPATH, DISABLE_COLLECTSTATIC
 locals {
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
 }
