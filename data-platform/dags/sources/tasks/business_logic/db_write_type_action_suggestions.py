@@ -124,6 +124,60 @@ def db_write_type_action_suggestions(
     df_log_warning: pd.DataFrame,
     use_legacy_suggestions: bool,
 ) -> None:
+    """Write the acteur changes as backoffice suggestions in the webapp database.
+
+    Create, delete and update changes between the source data and the current
+    webapp acteurs are persisted as "to validate" suggestions (SuggestionCohorte
+    \\+ SuggestionUnitaire rows). One cohorte is written per action type, named
+    ``{dag_name} - AJOUT`` / ``{dag_name} - SUP`` / ``{dag_name} - MODIF``.
+
+    Error and warning logs are split by the action each affected
+    ``identifiant_unique`` belongs to. The ``metadata_*`` dicts are updated in
+    place with the counts of ignored lines and fields.
+
+    Requires a Django setup: app-level models (``data.models.suggestion``,
+    ``qfdmo.models.acteur``) are used when ``use_legacy_suggestions`` is False.
+
+    Parameters
+    ----------
+    dag_name : str
+        Name of the DAG that produced the changes. Used as the cohorte
+        ``identifiant_action``, suffixed with the action type.
+    run_id : str
+        Airflow run_id of the DAG run. ``__`` is replaced by `` - `` and used as
+        the cohorte ``identifiant_execution``.
+    df_acteur_to_create : pd.DataFrame
+        Rows representing acteurs to create, enriched with a ``suggestion`` and
+        a ``contexte`` column holding the suggested field values.
+    df_acteur_to_delete : pd.DataFrame
+        Rows representing acteurs to delete (source no longer provides them).
+    df_acteur_to_update : pd.DataFrame
+        Rows representing existing acteurs whose fields changed.
+    metadata_to_create : dict
+        Metadata for the creation cohorte. Updated in place with the numbers of
+        ignored rows/fields.
+    metadata_to_update : dict
+        Metadata for the update cohorte. Updated in place with the numbers of
+        ignored field modifications.
+    metadata_to_delete : dict
+        Metadata for the deletion cohorte.
+    df_log_error : pd.DataFrame
+        Transformation error log, at least with an ``identifiant_unique``
+        column. Rows are routed to the cohorte of the acteur they concern.
+    df_log_warning : pd.DataFrame
+        Transformation warning log, at least with an ``identifiant_unique``
+        column. Rows are routed to the cohorte of the acteur they concern.
+    use_legacy_suggestions : bool
+        If True, use the legacy raw-SQL insertion (``insert_suggestion_legacy``)
+        writing directly into ``data_suggestioncohorte`` / ``data_suggestion``;
+        if False, use the ORM-based insertion (``insert_suggestion``).
+
+    Returns
+    -------
+    None
+        Suggestions are persisted to the database; nothing is returned. Empty
+        DataFrames for an action type simply result in no cohorte being written.
+    """
     from utils.django import django_setup_full
 
     django_setup_full()
