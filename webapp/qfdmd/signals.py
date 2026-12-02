@@ -9,7 +9,12 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from modelsearch.index import insert_or_update_object
 from pydantic import ValidationError
-from qfdmd.models import FormPageValidationSettings, ProduitPage, HomePage
+from qfdmd.models import (
+    AccessibilitySettings,
+    FormPageValidationSettings,
+    HomePage,
+    ProduitPage,
+)
 from sites_conformes.forms.models import FormPage
 from sites_conformes.menus.models import FooterBottomMenu
 from wagtail.contrib.forms.models import FormSubmission
@@ -52,8 +57,10 @@ def invalidate_icons_home_cache(sender, instance, **kwargs):
 
 @receiver(post_save, sender=FlatMenu)
 @receiver(post_save, sender=FooterBottomMenu)
+@receiver(post_save, sender=AccessibilitySettings)
 def invalidate_footer_cache(sender, instance, **kwargs):
-    """Invalidate footer fragment caches when a footer menu is saved."""
+    """Invalidate footer fragment caches when a footer menu or the accessibility
+    settings (the footer navigation label) are saved."""
     cache.delete(make_template_fragment_key(FRAGMENT_CACHE_KEYS["footer_top"]))
     cache.delete(make_template_fragment_key(FRAGMENT_CACHE_KEYS["footer_links"]))
 
