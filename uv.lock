@@ -5617,6 +5617,7 @@ name = "webapp-quefairedemesobjetsetdechets"
 version = "9.5.0"
 source = { editable = "webapp" }
 dependencies = [
+    { name = "beautifulsoup4" },
     { name = "bern" },
     { name = "boto3" },
     { name = "diff-match-patch" },
@@ -5658,6 +5659,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "beautifulsoup4", specifier = ">=4.15.0,<5" },
     { name = "bern", specifier = ">=2026.11.19.3" },
     { name = "boto3", specifier = "<1.44" },
     { name = "diff-match-patch", specifier = ">=20241021,<20241022" },

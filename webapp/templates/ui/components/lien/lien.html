@@ -1,9 +1,11 @@
+{% load external_link_tags %}
 <div class="qf-flex qf-flex-col qf-items-start qf-gap-1v">
     <a
         class="qf-text-blue-france-sun-113-625 qf-font-medium"
         href="{{ lien.url }}"
         target="_blank"
         rel="noreferrer"
+        title="{{ lien.titre_du_lien }} - {% new_window_mention %}"
     >
         {{ lien.titre_du_lien }}
     </a>
