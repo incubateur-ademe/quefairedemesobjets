@@ -261,6 +261,15 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "list_table_fiche_header",
+                    models.CharField(
+                        default="Fiche",
+                        help_text="Lu par les lecteurs d'écran, non affiché.",
+                        max_length=255,
+                        verbose_name="En-tête de la colonne des fiches du mode liste",
+                    ),
+                ),
+                (
                     "pagination_current_label",
                     models.CharField(
                         default="Page {page} / {total}",
