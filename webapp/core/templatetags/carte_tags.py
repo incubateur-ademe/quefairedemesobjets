@@ -6,7 +6,11 @@ from django.db.models import Q
 from django.template.defaulttags import register
 from django.template.loader import render_to_string
 
-from core.constants import DEFAULT_MAP_CONTAINER_ID, MAP_CONTAINER_ID
+from core.constants import (
+    DEFAULT_MAP_CONTAINER_ID,
+    EMBEDDED_IN_PAGE_QUERY_PARAM,
+    MAP_CONTAINER_ID,
+)
 from core.templatetags.acteur_tags import acteur_url
 from core.url_utils import with_query
 from qfdmo.forms import MapForm
@@ -298,6 +302,8 @@ def carte(context: dict, carte_config: CarteConfig, in_modal: bool = False) -> d
         initial_query_string=carte_config.SOLUTION_TEMPORAIRE_A_SUPPRIMER_DES_QUE_POSSIBLE_parametres_url,
     )
 
+    base_url = with_query(base_url, EMBEDDED_IN_PAGE_QUERY_PARAM, "1")
+
     if in_modal:
         base_url = with_query(base_url, "in_modal", "1")
 
@@ -335,7 +341,11 @@ def legacy_produit_carte(context: dict, slug: str = "product") -> dict:
     return {
         # TODO: Mutualiser avec le _get_map_container_id de views/carte.py
         "id": carte_config.slug,
-        "url": carte_config.get_absolute_url(
-            override_sous_categories=list(sous_categories_ids),
+        "url": with_query(
+            carte_config.get_absolute_url(
+                override_sous_categories=list(sous_categories_ids),
+            ),
+            EMBEDDED_IN_PAGE_QUERY_PARAM,
+            "1",
         ),
     }
