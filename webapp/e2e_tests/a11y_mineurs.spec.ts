@@ -102,13 +102,13 @@ test.describe("♿ RGAA Mineurs", () => {
   })
 
   test.describe("A11Y-13 — Liens explicites (RGAA 6.1)", () => {
-    test('Le lien header logo expose un libellé textuel "Accueil — ..."', async ({
+    test('Le lien header logo expose un libellé textuel "Accueil - ..."', async ({
       page,
     }) => {
       await navigateTo(page, "/")
       const headerLogoLink = page.locator("header[role='banner'] a[href='/']").first()
       // The accessible name comes from the visually-hidden span.
-      await expect(headerLogoLink).toHaveAccessibleName(/Accueil — /)
+      await expect(headerLogoLink).toHaveAccessibleName(/Accueil - /)
     })
 
     test("Le lien \"disponible librement\" de la modale d'intégration a un title qui reprend l'intitulé visible", async ({

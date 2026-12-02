@@ -1834,7 +1834,13 @@ class AccessibilitySettings(BaseGenericSetting):
     home_link_label = _a11y_label(
         "Lien vers l'accueil",
         "Accueil",
-        "Suivi du nom du site : « Accueil — <nom du site> ».",
+        "Suivi du nom du site : « Accueil - <nom du site> ».",
+    )
+    home_link_operators = _a11y_label(
+        "Textes des logos du lien vers l'accueil",
+        "ADEME - République française",
+        "Texte visible des logos, ajouté au nom du lien : "
+        "« Accueil - <nom du site> - <textes des logos> ».",
     )
 
     # Pied de page
@@ -1976,7 +1982,11 @@ class AccessibilitySettings(BaseGenericSetting):
                 heading="Toutes les pages",
             ),
             ObjectList(
-                [FieldPanel("header_search_label"), FieldPanel("home_link_label")],
+                [
+                    FieldPanel("header_search_label"),
+                    FieldPanel("home_link_label"),
+                    FieldPanel("home_link_operators"),
+                ],
                 heading="En-tête",
             ),
             ObjectList([FieldPanel("footer_nav_label")], heading="Pied de page"),

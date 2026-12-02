@@ -2,7 +2,7 @@ import { expect, Page } from "@playwright/test"
 import { test } from "./fixtures"
 import { getIframe, navigateTo } from "./helpers"
 
-const HOME_LINK_NAME = /^Accueil — Que faire de mes objets/i
+const HOME_LINK_NAME = /^Accueil - Que faire de mes objets/i
 
 async function expectLogoToBeRenderedAsHomeLink(page: Page, logoShouldShow: boolean) {
   const logo = page.locator("#logo")
