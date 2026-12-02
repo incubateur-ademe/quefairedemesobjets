@@ -9,6 +9,12 @@ variable "prefix" {
 
 variable "airflow_scheduler_registry_image" {
   type = string
+  validation {
+    # An empty tag is what get_env("IMAGE_TAG", "") gives without IMAGE_TAG.
+    # The three images share the tag: checked once.
+    condition     = can(regex(":[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$", var.airflow_scheduler_registry_image))
+    error_message = "Set IMAGE_TAG to the tag to deploy. To apply without redeploying, use the tag of the registry_image output."
+  }
 }
 
 variable "airflow_scheduler_cpu_limit" {
@@ -91,10 +97,6 @@ variable "DB_WEBAPP_SAMPLE" {
   type      = string
   sensitive = true
 }
-variable "ENVIRONMENT" {
-  type      = string
-  sensitive = true
-}
 variable "POSTGRES_DB" {
   type      = string
   sensitive = true
@@ -120,14 +122,6 @@ variable "POSTGRES_USER" {
   sensitive = true
 }
 variable "SCW_ACCESS_KEY" {
-  type      = string
-  sensitive = true
-}
-variable "SCW_DEFAULT_ORGANIZATION_ID" {
-  type      = string
-  sensitive = true
-}
-variable "SCW_DEFAULT_PROJECT_ID" {
   type      = string
   sensitive = true
 }

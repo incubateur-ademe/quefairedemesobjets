@@ -29,10 +29,14 @@ Make sure you have administration rights on the project targeted by this infrast
 ```
 infrastructure/
 ├── environments/
+│   ├── root.hcl                     -> backend, provider, secrets: every stack
+│   ├── _envcommon/
+│   │   └── database.hcl             -> what the stack is in every environment
 │   ├── prod/
-│   │   ├── terragrunt.hcl
-│   │   ├── terraform.tfvars.example
-│   │   └── terraform.tfvars -> not versioned
+│   │   ├── env.hcl                  -> what the stacks share about prod (domain…)
+│   │   └── database/
+│   │       ├── terragrunt.hcl       -> includes both, adds what is prod's own
+│   │       └── secrets.example.json -> keys of the stack's secret
 │   ├── preprod/
 │   └── preview/
 └── modules/
@@ -43,20 +47,64 @@ infrastructure/
     └── provider/
 ```
 
+A stack is described once, in `_envcommon/<stack>.hcl`: its module, its dependencies and the inputs that are the same everywhere. The `terragrunt.hcl` of an environment only holds what differs there (sizing, names). A stack that exists in a single environment (`metabase_containers`, `container_registry`) keeps everything in its `terragrunt.hcl`.
+
 #### Configuration
 
-1. Copy `environments/<ENV>/terraform.tfvars.example` to `terraform.tfvars`.
-2. Edit the values in `terraform.tfvars` with your information:
-   - `project_id`: Scaleway project ID
-   - `organization_id`: Scaleway organization ID
-   - `db_password`: secure password for the database
-   - …
+No local `terraform.tfvars` is needed.
+
+1. Export the Scaleway credentials, in your shell or in the repo root `.env`:
+   `SCW_ACCESS_KEY`, `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID`,
+   `SCW_DEFAULT_ORGANIZATION_ID`. `root.hcl` passes them to every stack.
+2. The other secrets of a stack live in Scaleway Secret Manager: one secret
+   per stack, named after it at path `/terraform/<ENV>`, holding a JSON object
+   with the keys of the stack's `secrets.example.json`. `root.hcl` reads it on
+   every `terragrunt` run, through `scripts/infrastructure/stack_secrets.sh`
+   (needs the `scw` CLI and `jq`). A stack without a `secrets.example.json`
+   has no secret.
+
+Your API key needs `SecretManagerReadOnly` and `SecretManagerSecretAccess` to
+plan or apply, and `SecretManagerFullAccess` to change a secret.
+
+To read or change the secret of a stack:
+
+```sh
+make -C infrastructure secrets-show ENV=preprod STACK=database > infrastructure/environments/preprod/database/secrets.json
+# edit secrets.json (gitignored), then
+make -C infrastructure secrets-push ENV=preprod STACK=database
+rm infrastructure/environments/preprod/database/secrets.json
+```
+
+`secrets-push` creates the secret if needed, adds a version and disables the
+previous one. It refuses a file whose keys differ from `secrets.example.json`:
+a new secret input is added there first.
+
+An input set in a stack's `terragrunt.hcl` wins over its secret, and a local
+`terraform.tfvars` wins over both.
+
+Only secrets go there. A value that is not one (a user name, a database name,
+an image tag) is written in the stack's `terragrunt.hcl`, or read from the
+output of the stack that creates the resource.
 
 ### Execution
 
 #### tfstate
 
 ⚠️ The Terraform state is stored in a Scaleway S3 bucket: `s3://lvao-terraform-state`.
+
+The states of `preprod` and `prod`, and the plans saved with `-out`, are
+encrypted by OpenTofu before they leave the machine (AES-GCM, key derived from
+a passphrase). The passphrase of an environment is the secret
+`state-passphrase` at path `/terraform/<ENV>` in Scaleway Secret Manager:
+`root.hcl` reads it on every run, nothing has to be exported. The states of
+the preview stacks are not encrypted.
+
+⚠️ A state cannot be read without its passphrase: never delete this secret nor
+its versions, and keep a copy in the team's password manager.
+
+A state written before the encryption stays readable, and is encrypted by the
+next `terragrunt apply` of its stack, even one that changes nothing. To check
+a stack, its state object in the bucket must hold an `encrypted_data` key.
 
 #### Per environment
 
@@ -83,6 +131,19 @@ terragrunt apply --all
 
 For each command, the environment must be specified.
 
+#### Stacks deployed by the CI
+
+`airflow_containers` and `nginx_containers` are applied by the CI on every deployment, with the image tag passed as `IMAGE_TAG` (see [CI/CD](ci-cd.md)). To plan or apply one by hand without changing the image, check that no deployment is in progress, then:
+
+```sh
+make -C infrastructure live-plan ENV=<ENV> STACK=airflow_containers
+make -C infrastructure live-apply ENV=<ENV> STACK=airflow_containers
+```
+
+These pass as `IMAGE_TAG` the tag of the container running now, read from Scaleway. The `registry_image` output comes from the state, which lags behind an image deployed outside Terragrunt.
+
+Without `IMAGE_TAG` the plan fails instead of deploying a placeholder image.
+
 ## Composants déployés
 
 > **Voir aussi** : [Architecture applicative](../architecture/README.md), [Bases de données](../db/db_organisation.md), [Airflow](../data-platform/airflow.md), [Sauvegardes](../security/backups.md), [PCA](../security/pca.md), [PRA](../security/pra.md).
@@ -106,14 +167,14 @@ Toutes les ressources suivent la nomenclature `lvao-{env}-{nom}` où `env ∈ {p
 
 #### Container as a Service (CaaS)
 
-Trois Serverless Containers distincts pour Airflow 3 (`apache/airflow:slim-3.1.7-python3.12`), construits via Dockerfiles dédiés, plus un gateway nginx par environnement :
+Trois Serverless Containers distincts pour Airflow 3 (`apache/airflow:slim-<version>-python3.12`, version de `apache-airflow` dans `data-platform/pyproject.toml`), construits depuis `data-platform/Dockerfile` (une cible par image), plus un gateway nginx par environnement :
 
-| Container                    | Image                              | Rôle                                                                                                                                                                                                                     |
-| ---------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `lvao-airflow-webserver`     | `airflow-webserver.Dockerfile`     | Interface UI/API Airflow (`airflow api-server`, port 8080). Création du compte admin au premier démarrage via `_AIRFLOW_WWW_USER_*`.                                                                                     |
-| `lvao-airflow-scheduler`     | `airflow-scheduler.Dockerfile`     | Orchestrateur (`LocalExecutor`). Embarque le runtime **dbt** (`dbt deps`), `gdal-bin`, le CLI Scaleway, `jq`, `unzip` pour les pipelines ETL.                                                                            |
-| `lvao-airflow-dag-processor` | `airflow-dag-processor.Dockerfile` | Parsing isolé des DAGs avec nginx en façade pour le healthcheck.                                                                                                                                                         |
-| `lvao-nginx`                 | `nginx/nginx.Dockerfile`           | Reverse-proxy public. Les CNAME wildcard `*.quefairedemesobjets.ademe.fr` (prod) et `*.preprod.quefairedemesobjets.ademe.fr` (preprod) pointent vers ce container, qui route `airflow.` / `metabase.` vers les backends. |
+| Container                    | Image                    | Rôle                                                                                                                                                                                                                     |
+| ---------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lvao-airflow-webserver`     | cible `webserver`        | Interface UI/API Airflow (`airflow api-server`, port 8080). Création du compte admin au premier démarrage via `_AIRFLOW_WWW_USER_*`.                                                                                     |
+| `lvao-airflow-scheduler`     | cible `scheduler`        | Orchestrateur (`LocalExecutor`). Embarque le runtime **dbt** (`dbt deps`), `gdal-bin`, le CLI Scaleway, `jq`, `unzip` pour les pipelines ETL.                                                                            |
+| `lvao-airflow-dag-processor` | cible `dag-processor`    | Parsing isolé des DAGs avec nginx en façade pour le healthcheck.                                                                                                                                                         |
+| `lvao-nginx`                 | `nginx/nginx.Dockerfile` | Reverse-proxy public. Les CNAME wildcard `*.quefairedemesobjets.ademe.fr` (prod) et `*.preprod.quefairedemesobjets.ademe.fr` (preprod) pointent vers ce container, qui route `airflow.` / `metabase.` vers les backends. |
 
 Voir [`data-platform/airflow.md`](../data-platform/airflow.md) pour le détail de la configuration runtime (auth manager, JWT, métadonnées).
 

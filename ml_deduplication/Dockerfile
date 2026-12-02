@@ -15,8 +15,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# System deps: git for uv, libpq for psycopg2, build tools for wheels
+# System deps: git for uv, libpq for psycopg2, build tools for wheels.
+# Base slim-bookworm images lag Debian security; upgrade before Trivy (same as data-platform).
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
