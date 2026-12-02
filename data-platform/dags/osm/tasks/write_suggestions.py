@@ -5,18 +5,15 @@ Les candidats ``int_osm_ban`` (dbt) sont transformés en acteurs candidats
 suggestions SOURCE_AJOUT à valider dans le backoffice (Data Admin).
 
 On réutilise le pipeline métier des sources (``db_read_acteur``,
-``keep_acteur_changed``, ``db_data_prepare``, ``db_write_type_action_suggestions``) :
-les acteurs OSM créés le sont via les suggestions sources, pas en écrivant
-directement la table ``Acteur``.
+``keep_acteur_changed``, ``db_data_prepare``, ``db_write_type_action_suggestions``).
 """
 
-import os
-
 import logging
+import os
 
 import numpy as np
 import pandas as pd
-from airflow.sdk import task, get_current_context
+from airflow.sdk import get_current_context, task
 from airflow.sdk.exceptions import AirflowSkipException
 from osm.config.models import OSMSourceConfig
 from sources.tasks.business_logic.db_data_prepare import db_data_prepare
@@ -26,6 +23,7 @@ from sources.tasks.business_logic.db_write_type_action_suggestions import (
 )
 from sources.tasks.business_logic.keep_acteur_changed import keep_acteur_changed
 from sources.tasks.transform.transform_df import compute_identifiant_unique
+from sqlalchemy import create_engine, make_url
 from utils import logging_utils as log
 
 logger = logging.getLogger(__name__)
@@ -101,11 +99,11 @@ def _read_int_osm_ban() -> pd.DataFrame:
     pd.DataFrame
         The ``int_osm_ban`` table restricted to ``CANDIDATE_COLUMNS``.
     """
-    warehouse_con_url = os.environ["DB_WAREHOUSE"]
-
-    df = pd.read_sql_table(table_name="int_osm_ban", con=warehouse_con_url).replace(
-        {np.nan: None}
+    warehouse_con_url = make_url(os.environ["DB_WAREHOUSE"]).set(
+        drivername="postgresql+psycopg2"
     )
+    engine = create_engine(warehouse_con_url)
+    df = pd.read_sql_table(table_name="int_osm_ban", con=engine).replace({np.nan: None})
     for col in CANDIDATE_COLUMNS:
         if col not in df.columns:
             df[col] = None
