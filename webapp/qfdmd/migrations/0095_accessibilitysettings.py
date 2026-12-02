@@ -211,6 +211,24 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "actions_legend",
+                    models.CharField(
+                        default="Actions possibles",
+                        help_text="Lue par les lecteurs d'écran, non affichée.",
+                        max_length=255,
+                        verbose_name="Légende du groupe des actions",
+                    ),
+                ),
+                (
+                    "labels_legend",
+                    models.CharField(
+                        default="Labels et certifications",
+                        help_text="Lue par les lecteurs d'écran, non affichée.",
+                        max_length=255,
+                        verbose_name="Légende du groupe des labels",
+                    ),
+                ),
+                (
                     "map_region_label",
                     models.CharField(
                         default="Carte des solutions",

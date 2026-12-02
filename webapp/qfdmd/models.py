@@ -1890,6 +1890,16 @@ class AccessibilitySettings(BaseGenericSetting):
         "Votre besoin",
         "Lue par les lecteurs d'écran, non affichée.",
     )
+    actions_legend = _a11y_label(
+        "Légende du groupe des actions",
+        "Actions possibles",
+        "Lue par les lecteurs d'écran, non affichée.",
+    )
+    labels_legend = _a11y_label(
+        "Légende du groupe des labels",
+        "Labels et certifications",
+        "Lue par les lecteurs d'écran, non affichée.",
+    )
     map_region_label = _a11y_label("Zone de la carte", "Carte des solutions")
     list_region_label = _a11y_label("Zone de la liste", "Liste des solutions")
     assistant_map_region_label = _a11y_label(
@@ -2002,6 +2012,8 @@ class AccessibilitySettings(BaseGenericSetting):
                             FieldPanel("view_mode_legend"),
                             FieldPanel("digital_legend"),
                             FieldPanel("direction_legend"),
+                            FieldPanel("actions_legend"),
+                            FieldPanel("labels_legend"),
                             FieldPanel("map_region_label"),
                             FieldPanel("list_region_label"),
                             FieldPanel("assistant_map_region_label"),
