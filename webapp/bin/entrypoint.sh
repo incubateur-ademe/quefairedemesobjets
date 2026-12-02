@@ -29,8 +29,8 @@ if [ "${RUN_MIGRATIONS_ON_START:-true}" = "true" ]; then
   python manage.py generate_consignes || echo "generate_consignes failed, starting anyway" >&2
 fi
 
-# Same settings as bin/start on Scalingo. Keep-alive: 75 s, the default of
-# the nginx that faced the Scaleway edge before (gunicorn's is 2 s).
+# Same settings as bin/start. Keep-alive well above gunicorn's 2 s: the
+# proxy in front reuses its connections.
 exec gunicorn core.wsgi \
   --bind "0.0.0.0:${PORT:-8000}" \
   --worker-class gthread \

@@ -26,7 +26,6 @@ def robots_meta(response):
     return [meta["content"] for meta in soup.select('meta[name="robots"]')]
 
 
-# Previews have no nginx to send X-Robots-Tag: BLOCK_ROBOTS is their noindex.
 @pytest.mark.django_db
 @pytest.mark.parametrize("page", [home_page, infotri_page])
 class TestBlockRobots:

@@ -1,5 +1,3 @@
-# Both containers run the same image against the same database and bucket, so
-# the environment is defined once here. The worker overrides CONTAINER_ROLE.
 locals {
   environment_variables = merge(
     {
