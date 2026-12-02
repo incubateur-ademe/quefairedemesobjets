@@ -58,6 +58,12 @@ def generate_form_prefix(
     return prefix
 
 
+def set_a11y_legend(form, field_name, setting_name):
+    from qfdmd.models import AccessibilitySettings
+
+    form[field_name].label = getattr(AccessibilitySettings.load(), setting_name)
+
+
 class MapForm(GetFormMixin, CarteConfigFormMixin, forms.Form):
     """
     Form that manages geographic search parameters for the map interface.
@@ -315,6 +321,10 @@ class LegendeForm(GetFormMixin, CarteConfigFormMixin, DsfrBaseForm):
         initial=GroupeAction.objects.filter(afficher=True).prefetch_related("actions"),
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        set_a11y_legend(self, "groupe_action", "actions_legend")
+
     def _apply_legacy_querystring_overrides(self, legacy_form):
         """Apply legacy querystring parameters to override form behavior.
 
@@ -470,6 +480,10 @@ class FiltresForm(GetFormMixin, CarteConfigFormMixin, DsfrBaseForm):
         "n'apparaîtront pas si cette case est cochée. (uniquement valable lorsque"
         " l'action « réparer » est sélectionnée)",
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        set_a11y_legend(self, "label_qualite", "labels_legend")
 
     def _apply_legacy_querystring_overrides(self, legacy_form):
         """Apply legacy querystring parameters to override form behavior.
@@ -851,6 +865,4 @@ class ViewModeForm(AutoSubmitMixin, GetFormMixin, CarteConfigFormMixin, DsfrBase
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from qfdmd.models import AccessibilitySettings
-
-        self["view"].label = AccessibilitySettings.load().view_mode_legend
+        set_a11y_legend(self, "view", "view_mode_legend")
