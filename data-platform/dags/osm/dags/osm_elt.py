@@ -5,6 +5,7 @@ dbt (int_osm / int_osm_ban) and create the candidates as suggestions.
 
 from airflow.sdk import Param, dag
 from decouple import config
+
 from osm.tasks.cleanup import osm_dataset_cleanup_task
 from osm.tasks.config_create import (
     osm_extract_load_config_create_task,
@@ -106,6 +107,6 @@ if __name__ == "__main__":
     osm_extract_load_dag.test(
         run_conf={
             "dry_run": False,
-            "osm_dataset_url": "https://download.geofabrik.de/europe/france/languedoc-roussillon/languedoc-roussillon-latest.osm.pbf",
+            "osm_dataset_url": "https://download.geofabrik.de/europe/france/corse/corse-latest.osm.pbf",
         }
     )
