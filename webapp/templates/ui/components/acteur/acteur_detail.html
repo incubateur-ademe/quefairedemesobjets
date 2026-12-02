@@ -52,8 +52,8 @@ data-action="keydown.esc@window->acteur-details#hide:stop"
           qf-border-0"
           data-action="click->acteur-details#hide"
           data-testid="acteur-details-close"
-          aria-label="Fermer"
       >
+          <span class="qf-sr-only">{% a11y_label "acteur_close_label" %}</span>
       </button>
       <turbo-frame
           id="{% acteur_frame_id %}"
