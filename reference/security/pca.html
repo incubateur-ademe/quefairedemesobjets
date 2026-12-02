@@ -603,7 +603,7 @@
 <tr class="row-odd"><td><p><strong>Scaleway Cockpit (Grafana)</strong></p></td>
 <td><p>Métriques RDB PostgreSQL &amp; containers Airflow.</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>PostHog / Matomo</strong></p></td>
+<tr class="row-even"><td><p><strong>PostHog</strong></p></td>
 <td><p>Surveillance indirecte de l’usage (chute de trafic = signal faible d’incident).</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Dashlord ADEME</strong></p></td>
@@ -633,16 +633,13 @@
 <tr class="row-even"><td><p><strong>PostHog</strong></p></td>
 <td><p>A/B testing et <code class="docutils literal notranslate"><span class="pre">/api/stats</span></code> indisponibles, mais le service principal (carte, assistant) reste fonctionnel.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Matomo</strong></p></td>
-<td><p>Aucune incidence fonctionnelle (analytics uniquement).</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Sentry</strong></p></td>
+<tr class="row-odd"><td><p><strong>Sentry</strong></p></td>
 <td><p>Aucune incidence fonctionnelle, mais perte temporaire de visibilité sur les erreurs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Scaleway Object Storage</strong></p></td>
+<tr class="row-even"><td><p><strong>Scaleway Object Storage</strong></p></td>
 <td><p>Les images médias (uploads Django Admin) ne se chargent plus côté front, mais les pages restent servies.</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Airflow</strong></p></td>
+<tr class="row-odd"><td><p><strong>Airflow</strong></p></td>
 <td><p>Les pipelines de données sont retardés — la webapp et l’API publique continuent de servir les données déjà consolidées.</p></td>
 </tr>
 </tbody>

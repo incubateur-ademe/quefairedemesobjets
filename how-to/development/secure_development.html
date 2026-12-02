@@ -471,7 +471,7 @@
 <li><p>Les modifications d’infrastructure passent par <strong>OpenTofu/Terragrunt</strong> ; relire les <em>plans</em> avant <code class="docutils literal notranslate"><span class="pre">apply</span></code>.</p></li>
 <li><p>Les variables sensibles vivent dans Scaleway Secret Manager, un secret par stack (<code class="docutils literal notranslate"><span class="pre">sensitive</span> <span class="pre">=</span> <span class="pre">true</span></code>), voir <a class="reference internal" href="../../reference/infrastructure/provisioning.html"><span class="std std-doc">Provisioning</span></a>.</p></li>
 <li><p>Les secrets CI/CD vivent dans les <strong>GitHub Environments</strong> <code class="docutils literal notranslate"><span class="pre">preprod</span></code>/<code class="docutils literal notranslate"><span class="pre">prod</span></code> (protection sur <code class="docutils literal notranslate"><span class="pre">main</span></code>).</p></li>
-<li><p>Ne <strong>jamais</strong> logguer un token, un secret ou une donnée personnelle en clair, ni dans Sentry, PostHog ou Matomo.</p></li>
+<li><p>Ne <strong>jamais</strong> logguer un token, un secret ou une donnée personnelle en clair, ni dans Sentry ou PostHog.</p></li>
 </ul>
 </section>
 <section id="ne-pas-utiliser-les-donnees-de-production-hors-production">

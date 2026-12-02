@@ -378,39 +378,35 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">ASSISTANT_POSTHOG_KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">POSTHOG_BASE_URL</span></code>, <code class="docutils literal notranslate"><span class="pre">POSTHOG_STATS_PROJECT_ID</span></code>, <code class="docutils literal notranslate"><span class="pre">POSTHOG_PERSONAL_API_KEY</span></code></p></td>
 <td><p>Analytics, A/B testing (feature flag <code class="docutils literal notranslate"><span class="pre">produit-carte-default-view-mobile</span></code>), HogQL pour l’API <code class="docutils literal notranslate"><span class="pre">/api/stats</span></code>. Proxifié via nginx <code class="docutils literal notranslate"><span class="pre">/ph/*</span></code> (first-party).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Matomo</strong></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">ASSISTANT_MATOMO_ID</span></code>, <code class="docutils literal notranslate"><span class="pre">LVAO_MATOMO_ID</span></code></p></td>
-<td><p>Statistiques d’audience (<code class="docutils literal notranslate"><span class="pre">stats.beta.gouv.fr</span></code>).</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>BAN</strong> (<code class="docutils literal notranslate"><span class="pre">data.geopf.fr</span></code>)</p></td>
+<tr class="row-even"><td><p><strong>BAN</strong> (<code class="docutils literal notranslate"><span class="pre">data.geopf.fr</span></code>)</p></td>
 <td><p>—</p></td>
 <td><p>Autocomplete adresses + reverse-geocode (proxy server-side, cache HTTP 1 h).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>geo.api.gouv.fr</strong></p></td>
+<tr class="row-odd"><td><p><strong>geo.api.gouv.fr</strong></p></td>
 <td><p>—</p></td>
 <td><p>EPCI codes &amp; contours (cache 30 j / 1 an).</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Notion API</strong></p></td>
+<tr class="row-even"><td><p><strong>Notion API</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">NOTION_TOKEN</span></code>, <code class="docutils literal notranslate"><span class="pre">NOTION_CONTACT_FORM_DATABASE_ID</span></code></p></td>
 <td><p>Réception du formulaire de contact (signal <code class="docutils literal notranslate"><span class="pre">post_save</span></code> sur <code class="docutils literal notranslate"><span class="pre">FormSubmission</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Tally.so</strong></p></td>
+<tr class="row-odd"><td><p><strong>Tally.so</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">FEEDBACK_FORM</span></code>, <code class="docutils literal notranslate"><span class="pre">ADDRESS_SUGGESTION_FORM</span></code>, <code class="docutils literal notranslate"><span class="pre">UPDATE_SUGGESTION_FORM</span></code>, <code class="docutils literal notranslate"><span class="pre">CONTACT_FORM</span></code>, <code class="docutils literal notranslate"><span class="pre">ASSISTANT_SURVEY_FORM</span></code></p></td>
 <td><p>Formulaires hébergés (redirections).</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Google Search Console</strong></p></td>
+<tr class="row-even"><td><p><strong>Google Search Console</strong></p></td>
 <td><p>—</p></td>
 <td><p>Vérification de propriété via fichier statique <code class="docutils literal notranslate"><span class="pre">google9dfbbc61adbe3888.html</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Google Maps</strong></p></td>
+<tr class="row-odd"><td><p><strong>Google Maps</strong></p></td>
 <td><p>—</p></td>
 <td><p>Liens « Itinéraire » construits côté serveur.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Scaleway S3</strong></p></td>
+<tr class="row-even"><td><p><strong>Scaleway S3</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">AWS_ACCESS_KEY_ID</span></code>, <code class="docutils literal notranslate"><span class="pre">AWS_S3_ENDPOINT_URL</span></code>, <code class="docutils literal notranslate"><span class="pre">AWS_S3_REGION_NAME</span></code>, <code class="docutils literal notranslate"><span class="pre">AWS_STORAGE_BUCKET_NAME</span></code></p></td>
 <td><p>Stockage des fichiers uploadés depuis le Django Admin (bucket <code class="docutils literal notranslate"><span class="pre">qfdmo-interface</span></code>).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Cloudflare CDN</strong></p></td>
+<tr class="row-odd"><td><p><strong>Cloudflare CDN</strong></p></td>
 <td><p>—</p></td>
 <td><p>Sert <code class="docutils literal notranslate"><span class="pre">iframeResizer.contentWindow.js</span></code> aux pages intégratrices.</p></td>
 </tr>

@@ -417,6 +417,25 @@
     F --&gt; H
     G --&gt; H
     </pre></section>
+<section id="hotfix">
+<h3>Hotfix<a class="headerlink" href="#hotfix" title="Lien vers cette rubrique">¶</a></h3>
+<p>A pull request labeled <code class="docutils literal notranslate"><span class="pre">hotfix</span></code> gets its draft release as soon as it is merged: the <strong>🔢 Release Hotfix</strong> job of <code class="docutils literal notranslate"><span class="pre">cd.yml</span></code> does not wait for CI nor for the deployments to <code class="docutils literal notranslate"><span class="pre">preprod</span></code>, which go on in parallel. The release can then be published at once to deploy to production (see below).</p>
+<ul class="simple">
+<li><p>The label must be on the pull request when it is merged: it is read from the merged pull request of the pushed commit.</p></li>
+<li><p>The pull request still needs its required checks to be merged.</p></li>
+<li><p>Production then runs code that <code class="docutils literal notranslate"><span class="pre">preprod</span></code> may not have received yet, and that CI has not checked on <code class="docutils literal notranslate"><span class="pre">main</span></code>.</p></li>
+</ul>
+<section id="releasing-a-hotfix">
+<h4>Releasing a hotfix<a class="headerlink" href="#releasing-a-hotfix" title="Lien vers cette rubrique">¶</a></h4>
+<ol class="arabic simple">
+<li><p>Label the pull request <code class="docutils literal notranslate"><span class="pre">hotfix</span></code> before merging it.</p></li>
+<li><p>List what <code class="docutils literal notranslate"><span class="pre">main</span></code> holds since the last release: the current draft release, or the comparison of the last tag with <code class="docutils literal notranslate"><span class="pre">main</span></code>.</p></li>
+<li><p>Revert on <code class="docutils literal notranslate"><span class="pre">main</span></code> every pull request that must not reach production yet.</p></li>
+<li><p>Merge the hotfix, check the draft release, then publish it.</p></li>
+</ol>
+<p>⚠️ The release holds every pull request merged since the previous one, not only the hotfix. What is on <code class="docutils literal notranslate"><span class="pre">main</span></code> should normally be fit for production: a pull request that is not must be reverted on <code class="docutils literal notranslate"><span class="pre">main</span></code> before the release is published, and reopened afterwards.</p>
+</section>
+</section>
 </section>
 <section id="publishing-a-release">
 <h2>Publishing a release<a class="headerlink" href="#publishing-a-release" title="Lien vers cette rubrique">¶</a></h2>
@@ -547,6 +566,10 @@
 </li>
 <li><a class="reference internal" href="#merging-a-pr-into-main">Merging a PR into main</a><ul>
 <li><a class="reference internal" href="#cd-workflow-flow">CD workflow flow</a></li>
+<li><a class="reference internal" href="#hotfix">Hotfix</a><ul>
+<li><a class="reference internal" href="#releasing-a-hotfix">Releasing a hotfix</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li><a class="reference internal" href="#publishing-a-release">Publishing a release</a><ul>

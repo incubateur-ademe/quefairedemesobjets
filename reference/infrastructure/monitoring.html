@@ -380,19 +380,15 @@
 <td><p>Analytics produit + feature flags</p></td>
 <td><p>A/B testing (<code class="docutils literal notranslate"><span class="pre">produit-carte-default-view-mobile</span></code>), HogQL pour <code class="docutils literal notranslate"><span class="pre">/api/stats</span></code>. Proxy <code class="docutils literal notranslate"><span class="pre">/ph/*</span></code> côté nginx Scalingo (first-party).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Matomo</strong></p></td>
-<td><p>Statistiques d’audience</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">stats.beta.gouv.fr</span></code> via template tag <code class="docutils literal notranslate"><span class="pre">{%</span> <span class="pre">matomo</span> <span class="pre">%}</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Scaleway Cockpit (Grafana)</strong></p></td>
+<tr class="row-even"><td><p><strong>Scaleway Cockpit (Grafana)</strong></p></td>
 <td><p>Métriques infra</p></td>
 <td><p>Dashboards RDB PostgreSQL et containers (voir ci-dessous).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Mattermost</strong></p></td>
+<tr class="row-odd"><td><p><strong>Mattermost</strong></p></td>
 <td><p>Notifications</p></td>
 <td><p>Canal <code class="docutils literal notranslate"><span class="pre">lvao-tour-de-controle</span></code> — début de déploiement, succès (avec URL), échec (avec lien logs), site down post-deploy.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Healthcheck post-deploy</strong></p></td>
+<tr class="row-even"><td><p><strong>Healthcheck post-deploy</strong></p></td>
 <td><p>Disponibilité</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">HEALTHCHECK_URLS</span></code> vérifié après chaque déploiement webapp.</p></td>
 </tr>

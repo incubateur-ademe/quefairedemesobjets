@@ -413,7 +413,6 @@
     subgraph monitoring[&quot;📈 Monitoring &amp; analytics&quot;]
         sentry[&quot;Sentry (beta.gouv)&quot;]
         posthog[&quot;PostHog EU&quot;]
-        matomo[&quot;Matomo (stats.beta.gouv.fr)&quot;]
         cockpit[&quot;Scaleway Cockpit (Grafana)&quot;]
         mattermost[&quot;Mattermost\nlvao-tour-de-controle&quot;]
         dashlord[&quot;Dashlord ADEME&quot;]
@@ -460,7 +459,6 @@
     ns_qfdmo --&gt;|&quot;pull&quot;| CaaS
     sync --&gt;|&quot;restore&quot;| db_webapp
 
-    user -.-&gt;|&quot;analytics&quot;| matomo
     Databases -.-&gt;|&quot;métriques&quot;| cockpit
     cd -.-&gt;|&quot;notif deploy&quot;| mattermost
     </pre></section>
@@ -624,7 +622,7 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Sentry, PostHog, Matomo, Scaleway Cockpit, Mattermost, healthcheck</p></td>
+<tr class="row-even"><td><p>Sentry, PostHog, Scaleway Cockpit, Mattermost, healthcheck</p></td>
 <td><p><a class="reference internal" href="../infrastructure/monitoring.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">infrastructure/monitoring.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>CodeQL, GitGuardian, Dependabot, Dashlord</p></td>
