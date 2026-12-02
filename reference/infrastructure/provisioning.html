@@ -437,6 +437,17 @@ output of the stack that creates the resource.</p>
 <section id="tfstate">
 <h4>tfstate<a class="headerlink" href="#tfstate" title="Lien vers cette rubrique">¶</a></h4>
 <p>⚠️ The Terraform state is stored in a Scaleway S3 bucket: <code class="docutils literal notranslate"><span class="pre">s3://lvao-terraform-state</span></code>.</p>
+<p>The states of <code class="docutils literal notranslate"><span class="pre">preprod</span></code> and <code class="docutils literal notranslate"><span class="pre">prod</span></code>, and the plans saved with <code class="docutils literal notranslate"><span class="pre">-out</span></code>, are
+encrypted by OpenTofu before they leave the machine (AES-GCM, key derived from
+a passphrase). The passphrase of an environment is the secret
+<code class="docutils literal notranslate"><span class="pre">state-passphrase</span></code> at path <code class="docutils literal notranslate"><span class="pre">/terraform/&lt;ENV&gt;</span></code> in Scaleway Secret Manager:
+<code class="docutils literal notranslate"><span class="pre">root.hcl</span></code> reads it on every run, nothing has to be exported. The states of
+the preview stacks are not encrypted.</p>
+<p>⚠️ A state cannot be read without its passphrase: never delete this secret nor
+its versions, and keep a copy in the team’s password manager.</p>
+<p>A state written before the encryption stays readable, and is encrypted by the
+next <code class="docutils literal notranslate"><span class="pre">terragrunt</span> <span class="pre">apply</span></code> of its stack, even one that changes nothing. To check
+a stack, its state object in the bucket must hold an <code class="docutils literal notranslate"><span class="pre">encrypted_data</span></code> key.</p>
 </section>
 <section id="per-environment">
 <h4>Per environment<a class="headerlink" href="#per-environment" title="Lien vers cette rubrique">¶</a></h4>
