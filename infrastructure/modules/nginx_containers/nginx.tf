@@ -23,13 +23,6 @@ locals {
     WEBAPP_ENVIRONMENT  = var.webapp.environment
     WEBAPP_SERVER_NAMES = join(" ", var.webapp.server_names)
   }
-
-  # null rather than {}: the gateway keeps the configuration it has today.
-  webapp_secret_environment_variables = (
-    var.webapp != null && var.webapp_auth_token != ""
-    ? { WEBAPP_AUTH_TOKEN = var.webapp_auth_token }
-    : null
-  )
 }
 
 resource "scaleway_container" "nginx" {
@@ -61,7 +54,6 @@ resource "scaleway_container" "nginx" {
     local.route_environment_variables,
     local.webapp_environment_variables,
   )
-  secret_environment_variables = local.webapp_secret_environment_variables
 }
 
 # Each hostname needs to be attached for Scaleway to issue the ACME cert.
