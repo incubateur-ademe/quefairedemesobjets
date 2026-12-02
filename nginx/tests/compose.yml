@@ -1,0 +1,47 @@
+# The gateway in front of a fake Scaleway edge, without internet access.
+# Started by gateway_test.sh, which sets NATIVE and CERTS.
+services:
+  edge:
+    image: nginx:1.30-alpine
+    volumes:
+      - ./edge.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${CERTS}/edge.pem:/certs/cert.pem:ro
+      - ${CERTS}/edge.key:/certs/key.pem:ro
+    networks:
+      default:
+        aliases: ["${NATIVE}"]
+    healthcheck:
+      test: curl -sfk -o /dev/null https://127.0.0.1/
+      interval: 1s
+
+  gateway: &gateway
+    build:
+      context: ../..
+      dockerfile: nginx/nginx.Dockerfile
+    depends_on:
+      edge:
+        condition: service_healthy
+    volumes:
+      - ${CERTS}/edge.pem:/etc/ssl/certs/ca-certificates.crt:ro
+    environment:
+      WEBAPP_UPSTREAM: https://${NATIVE}
+      WEBAPP_BASE_DOMAIN: site.test
+      WEBAPP_SERVER_NAMES: site.test alias.test
+      WEBAPP_ENVIRONMENT: staging
+      # Read by the gateway and by the template: must not reach the template
+      NGINX_ALLOW_ALL_HOSTS: 1
+      NGINX_DISABLE_CACHE: 1
+      ENVIRONMENT: prod
+    healthcheck:
+      test: curl -sf -o /dev/null http://127.0.0.1:8080/healthz
+      interval: 1s
+
+  # Same gateway, which does not trust the certificate of the edge
+  badca:
+    <<: *gateway
+    volumes:
+      - ${CERTS}/other.pem:/etc/ssl/certs/ca-certificates.crt:ro
+
+networks:
+  default:
+    internal: true
