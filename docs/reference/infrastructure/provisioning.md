@@ -144,6 +144,14 @@ These pass as `IMAGE_TAG` the tag of the container running now, read from Scalew
 
 Without `IMAGE_TAG` the plan fails instead of deploying a placeholder image.
 
+`webapp_container` (the webapp and its worker) follows the same rules, but is deployed by a manual workflow for now, see [CI/CD](ci-cd.md#webapp-on-scaleway).
+
+#### Serving the webapp through the gateway
+
+The gateway serves the webapp, from `servers.conf.erb`, on `webapp.<domain>` when `webapp_enabled` is `true` in the `env.hcl` of the environment. Set it only once `webapp_container` has been applied there: the gateway stack reads its outputs, and the CI applies the gateway on every deployment.
+
+`servers.conf.erb` is also the nginx configuration of Scalingo and of the local `proxy` service. What the gateway needs only renders when its variables are set (`UPSTREAM_HOST=https://…`, `NGINX_PROXY_STATIC`, `NGINX_GZIP`…), so the other renderings do not change. Check a change with `make nginx-check` and `make nginx-gateway-test`.
+
 ## Composants déployés
 
 > **Voir aussi** : [Architecture applicative](../architecture/README.md), [Bases de données](../db/db_organisation.md), [Airflow](../data-platform/airflow.md), [Sauvegardes](../security/backups.md), [PCA](../security/pca.md), [PRA](../security/pra.md).
@@ -167,20 +175,22 @@ Toutes les ressources suivent la nomenclature `lvao-{env}-{nom}` où `env ∈ {p
 
 #### Container as a Service (CaaS)
 
-Trois Serverless Containers distincts pour Airflow 3 (`apache/airflow:slim-<version>-python3.12`, version de `apache-airflow` dans `data-platform/pyproject.toml`), construits depuis `data-platform/Dockerfile` (une cible par image), plus un gateway nginx par environnement :
+Trois Serverless Containers distincts pour Airflow 3 (`apache/airflow:slim-<version>-python3.12`, version de `apache-airflow` dans `data-platform/pyproject.toml`), construits depuis `data-platform/Dockerfile` (une cible par image), plus un gateway nginx par environnement et, en preprod et en prod, la webapp et son worker :
 
-| Container                    | Image                    | Rôle                                                                                                                                                                                                                     |
-| ---------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `lvao-airflow-webserver`     | cible `webserver`        | Interface UI/API Airflow (`airflow api-server`, port 8080). Création du compte admin au premier démarrage via `_AIRFLOW_WWW_USER_*`.                                                                                     |
-| `lvao-airflow-scheduler`     | cible `scheduler`        | Orchestrateur (`LocalExecutor`). Embarque le runtime **dbt** (`dbt deps`), `gdal-bin`, le CLI Scaleway, `jq`, `unzip` pour les pipelines ETL.                                                                            |
-| `lvao-airflow-dag-processor` | cible `dag-processor`    | Parsing isolé des DAGs avec nginx en façade pour le healthcheck.                                                                                                                                                         |
-| `lvao-nginx`                 | `nginx/nginx.Dockerfile` | Reverse-proxy public. Les CNAME wildcard `*.quefairedemesobjets.ademe.fr` (prod) et `*.preprod.quefairedemesobjets.ademe.fr` (preprod) pointent vers ce container, qui route `airflow.` / `metabase.` vers les backends. |
+| Container                    | Image                    | Rôle                                                                                                                                                                                                                                                                                                           |
+| ---------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lvao-airflow-webserver`     | cible `webserver`        | Interface UI/API Airflow (`airflow api-server`, port 8080). Création du compte admin au premier démarrage via `_AIRFLOW_WWW_USER_*`.                                                                                                                                                                           |
+| `lvao-airflow-scheduler`     | cible `scheduler`        | Orchestrateur (`LocalExecutor`). Embarque le runtime **dbt** (`dbt deps`), `gdal-bin`, le CLI Scaleway, `jq`, `unzip` pour les pipelines ETL.                                                                                                                                                                  |
+| `lvao-airflow-dag-processor` | cible `dag-processor`    | Parsing isolé des DAGs avec nginx en façade pour le healthcheck.                                                                                                                                                                                                                                               |
+| `lvao-nginx`                 | `nginx/nginx.Dockerfile` | Reverse-proxy public. Les CNAME wildcard `*.quefairedemesobjets.ademe.fr` (prod) et `*.preprod.quefairedemesobjets.ademe.fr` (preprod) pointent vers ce container, qui route `airflow.` / `metabase.` vers les backends. Sert aussi la webapp sur `webapp.` quand `webapp_enabled` vaut `true` dans `env.hcl`. |
+| `lvao-{env}-webapp`          | `webapp/Dockerfile`      | Webapp Django : gunicorn seul, fichiers statiques par WhiteNoise. Namespace dédié `lvao-{env}-webapp`. Pas encore en service : la webapp reste servie par Scalingo jusqu'à la bascule DNS.                                                                                                                     |
+| `lvao-{env}-worker`          | `webapp/Dockerfile`      | Worker django-tasks (`manage.py db_worker`), même image avec `CONTAINER_ROLE=worker`. Toujours une instance : il interroge la file de tâches.                                                                                                                                                                  |
 
 Voir [`data-platform/airflow.md`](../data-platform/airflow.md) pour le détail de la configuration runtime (auth manager, JWT, métadonnées).
 
 #### Container Registry
 
-Namespace privé `ns-qfdmo` — héberge les images Docker des containers Airflow, du gateway nginx et de la webapp preview (push par la CI, pull par les Serverless Containers).
+Namespace privé `ns-qfdmo` — héberge les images Docker des containers Airflow, du gateway nginx et de la webapp (push par la CI, pull par les Serverless Containers).
 
 #### Bases de données (RDB PostgreSQL 16 HA)
 

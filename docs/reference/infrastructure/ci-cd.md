@@ -18,6 +18,8 @@ When a Pull Request is created, updated or marked as ready for review (events `o
 
 One reusable workflow runs per app: **🌐 Webapp** ([ci-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-webapp.yml)), **📊 Data platform** ([ci-data-platform.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-data-platform.yml)), **🧐 Revue** ([ci-revue.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-revue.yml)) and **🏗️ Infrastructure** ([ci-infrastructure.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-infrastructure.yml)). They run in parallel and always to the end, so a pull request shows all its failures at once, and `✅ CI` fails if one of them fails.
 
+**🏗️ Infrastructure** also covers the nginx configuration: `make nginx-check` renders `servers.conf.erb` in each mode it serves (Scalingo, local, gateway) and runs `nginx -t` on each rendering. `make nginx-gateway-test` builds the gateway image and tests it serving the webapp against a fake Scaleway edge; it is run by hand.
+
 A Pull Request does not deploy to `preprod`. The optional preview ([preview-up.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/preview-up.yml)) is triggered by the `preview` label. It is a separate workflow: it does not wait for CI, and a CI failure does not stop it.
 
 Draft pull requests run no CI or E2E: they start when the pull request is marked as ready for review, and converting a pull request to draft cancels what is running.
@@ -63,6 +65,16 @@ A new commit on `main` cancels only the checks of the previous one. Deployments 
 Airflow and the nginx gateway are deployed by applying their Terragrunt stack (`airflow_containers`, `nginx_containers`) with the new image tag, through [\_terragrunt-apply-stack.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_terragrunt-apply-stack.yml): the stack is planned, the plan is applied, then the workflow waits for the containers to be `ready`. A deployment therefore also ships any change merged in the stack (environment variables, sizing, probes), and no container is updated outside of OpenTofu. The secrets of the stack are read from Scaleway Secret Manager, see [Provisioning](provisioning.md#configuration).
 
 The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the project: read and write on the `lvao-terraform-state` bucket, `SecretManagerReadOnly` and `SecretManagerSecretAccess`, and the rights to manage the containers. The Terraform state has no lock: the workflows queue the applies of a stack, and a manual apply must not run during a deployment.
+
+### Webapp on Scaleway
+
+The webapp is still served by Scalingo. Its Scaleway containers (stack `webapp_container`: the webapp and its django-tasks worker) are deployed by hand, on `preprod` or `prod`, with the **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)), until `cd.yml` and `deploy.yml` are switched over:
+
+1. the webapp image is built and pushed;
+2. the stack is planned with the new image tag;
+3. `bin/post_deploy` (migrations) runs from the new image, with the environment the stack gives the container ([post_deploy.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/post_deploy.sh)). If it fails, nothing is applied and the running version is untouched;
+4. the plan is applied, which rolls the new image out;
+5. the gateway stack is applied with the image it already runs. It carries the webapp image as `WEBAPP_RELEASE`, so its instances are recreated and their cache starts empty.
 
 ### CD workflow flow
 
