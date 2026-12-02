@@ -61,7 +61,7 @@
         <section class="map-grid qf-relative">
             {% include 'ui/components/carte/header.html' %}
 
-            <{% if embedded_in_page %}div{% else %}main id="content" role="main"{% endif %} class="qf-relative qf-h-full">
+            <{% if embedded_in_page %}div{% else %}main id="content" role="main" tabindex="-1"{% endif %} class="qf-relative qf-h-full">
                 {% if mode_liste %}
                     {% include "ui/components/carte/mode_liste.html" %}
                 {% else %}

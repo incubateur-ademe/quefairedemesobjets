@@ -106,7 +106,7 @@ parsing, which raises VariableDoesNotExist when seo is not in context (e.g., err
         {% endif %}
 
 
-        {% bullet_lists %}<main id="content" class="{% if iframe %}[@media(min-height:600px)]:qf-pb-2w qf-pb-3w{% endif %}" role="main">
+        {% bullet_lists %}<main id="content" class="{% if iframe %}[@media(min-height:600px)]:qf-pb-2w qf-pb-3w{% endif %}" role="main" tabindex="-1">
             {% footnotes %}
             {% new_window_mention as new_window_label %}
             {% filter announce_new_window:new_window_label %}
