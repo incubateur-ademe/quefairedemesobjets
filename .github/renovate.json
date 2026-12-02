@@ -8,6 +8,18 @@
   "schedule": ["* 0-8 * * 2"],
   "minimumReleaseAge": "7 days",
   "labels": ["dependencies"],
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "security"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboardOSVVulnerabilitySummary": "all",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-8 * * 2"]
+  },
+  "constraints": {
+    "npm": ">=11.10.0"
+  },
   "enabledManagers": ["pep621", "npm", "github-actions", "terraform"],
   "ignorePaths": [
     "**/node_modules/**",
