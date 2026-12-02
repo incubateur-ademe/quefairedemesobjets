@@ -74,6 +74,13 @@ CANDIDATE_COLUMNS = [
 
 
 def task_info_get() -> str:
+    """Provide the markdown description of the suggestions task for the UI.
+
+    Returns
+    -------
+    str
+        Markdown text describing the acteurs suggestions creation task.
+    """
     return """
     #### Création des candidats OSM (statut INACTIF) en suggestions
     à valider dans le backoffice (Data Admin).
@@ -84,7 +91,16 @@ def task_info_get() -> str:
 
 
 def _read_int_osm_ban() -> pd.DataFrame:
-    """Lit les candidats ``int_osm_ban`` depuis le datawarehouse."""
+    """Read the ``int_osm_ban`` candidates from the datawarehouse.
+
+    Missing columns of ``CANDIDATE_COLUMNS`` are filled with ``None`` so the
+    returned dataframe always exposes the expected candidate columns.
+
+    Returns
+    -------
+    pd.DataFrame
+        The ``int_osm_ban`` table restricted to ``CANDIDATE_COLUMNS``.
+    """
     warehouse_con_url = os.environ["DB_WAREHOUSE"]
 
     df = pd.read_sql_table(table_name="int_osm_ban", con=warehouse_con_url).replace(
@@ -99,7 +115,21 @@ def _read_int_osm_ban() -> pd.DataFrame:
 
 
 def _build_candidate_df(df_int_osm_ban: pd.DataFrame) -> pd.DataFrame:
-    """Transforme les lignes ``int_osm_ban`` en dataframe d'acteurs candidats."""
+    """Transform the ``int_osm_ban`` rows into a candidate acteur dataframe.
+
+    Computes the ``identifiant_unique``, sets the status to ``INACTIF`` and
+    fills the empty business / text columns with their defaults.
+
+    Parameters
+    ----------
+    df_int_osm_ban : pd.DataFrame
+        Candidates read by :func:`_read_int_osm_ban`.
+
+    Returns
+    -------
+    pd.DataFrame
+        The candidate acteurs dataframe, restricted to ``CANDIDATE_COLUMNS``.
+    """
     df = df_int_osm_ban.copy()
 
     df["identifiant_unique"] = df.apply(
@@ -120,6 +150,23 @@ def _build_candidate_df(df_int_osm_ban: pd.DataFrame) -> pd.DataFrame:
 
 @task(doc_md=task_info_get())
 def osm_write_acteurs_task() -> None:
+    """Create the OSM candidate acteurs as backoffice suggestions.
+
+    Reads ``int_osm_ban``, builds the candidate acteurs (``INACTIF``) and
+    reuses the sources business pipeline (``db_read_acteur``,
+    ``keep_acteur_changed``, ``db_data_prepare``,
+    ``db_write_type_action_suggestions``) so that the OSM acteurs are created
+    through SOURCE_AJOUT suggestions validated in Data Admin.
+
+    The task is skipped when ``generate_acteurs`` is False, when ``dry_run``
+    is active, when ``int_osm_ban`` is empty, or when no suggestion has to be
+    written.
+
+    Returns
+    -------
+    None
+        The suggestions are written to the webapp database.
+    """
     ctx = get_current_context()
 
     params = ctx["params"]  # type: ignore

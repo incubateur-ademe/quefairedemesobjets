@@ -20,6 +20,28 @@ class OSMExtractLoadConfig(BaseModel):
     # Champs isolés
     @field_validator("dry_run", mode="before")
     def check_dry_run(cls, v):
+        """Validate the ``dry_run`` field of :class:`OSMExtractLoadConfig`.
+
+        A missing value (``None``) is rejected so that the parameter is always
+        explicitly provided through the Airflow UI.
+
+        Parameters
+        ----------
+        cls : type
+            The class the validator applies to (``OSMExtractLoadConfig``).
+        v : Any
+            Raw value of the ``dry_run`` field.
+
+        Returns
+        -------
+        Any
+            The validated field value.
+
+        Raises
+        ------
+        ValueError
+            If ``v`` is ``None``.
+        """
         if v is None:
             raise ValueError("dry_run à fournir")
         return v
@@ -30,11 +52,16 @@ OSM_SOURCE_CODE = "osm"
 
 
 def _osm_normalization_rules() -> NormalizationRules:
-    """Colonnes attendues d'un acteur OSM (scope v1).
+    """Build the normalization rules expected for an OSM acteur (v1 scope).
 
-    Scope v1 : identifiant, localisation, nom, horaires et passthrough
-    d'adresse / contact. Le mapping OSM → gestes / sous-catégories
-    (proposition_service_codes) est différé : ces candidats restent INACTIF.
+    v1 scope: identifiant, localisation, nom, horaires and passthrough of
+    address / contact. The OSM → gestes / sous-catégories mapping
+    (proposition_service_codes) is deferred: these candidates remain INACTIF.
+
+    Returns
+    -------
+    NormalizationRules
+        The list of columns kept when normalizing an OSM acteur.
     """
     return [
         NormalizationColumnKeep(keep="identifiant_unique"),

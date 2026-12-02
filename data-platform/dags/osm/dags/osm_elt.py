@@ -79,7 +79,14 @@ PARAMS = {
     params=PARAMS,
 )
 def osm_extract_load():
+    """Define the OSM extract & load DAG instance.
 
+    Orchestrates the download of the OSM dataset, its loading into the
+    datawarehouse, the dbt normalization (``int_osm`` / ``int_osm_ban``) and
+    the creation of the candidate acteurs as suggestions. The cleanup task
+    only depends on the loading (ALL_DONE) so that the temporary file is
+    always removed, even when a downstream task fails.
+    """
     config = osm_extract_load_config_create_task()
 
     osm_dataset_filepath = download_osm_dataset_task(config)  # type: ignore

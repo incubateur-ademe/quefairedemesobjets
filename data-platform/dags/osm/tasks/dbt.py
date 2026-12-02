@@ -8,7 +8,7 @@ est désactivée, si le dry_run est actif, ou si la commande est vide.
 import logging
 from dataclasses import dataclass
 
-from airflow.sdk import ParamsDict, task
+from airflow.sdk import ParamsDict, get_current_context, task
 from airflow.sdk.exceptions import AirflowSkipException
 from shared.config.dbt_commands import DBT_RUN, DBT_TEST
 
@@ -24,6 +24,20 @@ OSM_DBT_SELECT = "+tag:osm"
 
 
 def task_info_get(label: str, command: str) -> str:
+    """Provide the markdown description of the DBT task for the UI.
+
+    Parameters
+    ----------
+    label : str
+        Human-readable label of the DBT action ("Normalisation" or "Tests").
+    command : str
+        The DBT command that will be executed.
+
+    Returns
+    -------
+    str
+        Markdown text describing the DBT task.
+    """
     return f"""
     ============================================================
     {label} DBT des données OSM
@@ -60,6 +74,30 @@ OSM_TEST_ACTION = OsmDbtAction(
 
 
 def generate_dbt_command(action: OsmDbtAction, params: ParamsDict) -> str:
+    """Generate the dbt command to run for the given OSM action.
+
+    Skips the run when no command is configured, when the dbt run is disabled
+    through the UI, or when the ``dry_run`` parameter is active.
+
+    Parameters
+    ----------
+    action : OsmDbtAction
+        The dbt action to run (run or test): task id, command parameter key,
+        label and log emoji.
+    params : ParamsDict
+        Parameters provided in the Airflow UI.
+
+    Returns
+    -------
+    str
+        The dbt command to execute.
+
+    Raises
+    ------
+    AirflowSkipException
+        If the command parameter is empty, if ``run_dbt`` is False, or if
+        ``dry_run`` is active.
+    """
     command = params.get(action.command_param)
     if not command:
         raise AirflowSkipException(
@@ -82,12 +120,26 @@ def generate_dbt_command(action: OsmDbtAction, params: ParamsDict) -> str:
 
 
 @task.bash(doc_md=task_info_get("Normalisation", f"{DBT_RUN} {OSM_DBT_SELECT}"))
-def osm_dbt_run_task(params: ParamsDict = None) -> str:
+def osm_dbt_run_task() -> str:
+    """Airflow task running the dbt normalization of the OSM data.
+
+    Returns
+    -------
+    str
+        The dbt command executed for the normalization.
+    """
+    params = get_current_context()["params"]
     return generate_dbt_command(OSM_RUN_ACTION, params=params)
 
 
 @task.bash(doc_md=task_info_get("Tests", f"{DBT_TEST} {OSM_DBT_SELECT}"))
-def osm_dbt_test_task(
-    params: ParamsDict = None,
-) -> str:
+def osm_dbt_test_task() -> str:
+    """Airflow task running the dbt tests on the OSM data.
+
+    Returns
+    -------
+    str
+        The dbt command executed for the tests.
+    """
+    params = get_current_context()["params"]
     return generate_dbt_command(OSM_TEST_ACTION, params=params)
