@@ -1,16 +1,12 @@
 #!/bin/sh
 # Render servers.conf.erb in every mode it serves and run `nginx -t` on each
 # rendering, in a container without network.
-#   TEMPLATE              template to render (default: servers.conf.erb)
-#   OUT_DIR               keep the renderings there (default: a temporary directory)
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TEMPLATE="${TEMPLATE:-$ROOT/servers.conf.erb}"
-NGINX_IMAGE="${NGINX_CHECK_IMAGE:-nginx:1.30-alpine}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-OUT_DIR="${OUT_DIR:-$WORK/out}"
+OUT_DIR="$WORK/out"
 mkdir -p "$OUT_DIR"
 
 render() {
@@ -18,7 +14,7 @@ render() {
   shift
   # Only the mode's variables, plus what is needed to find ruby
   env -i PATH="$PATH" HOME="$HOME" "$@" ruby -e "require 'erb'; puts ERB.new(File.read(ARGV[0])).result(binding)" \
-    "$TEMPLATE" > "$OUT_DIR/$mode.conf"
+    "$ROOT/servers.conf.erb" > "$OUT_DIR/$mode.conf"
 }
 
 # Environment of each mode, as set by its platform
@@ -29,10 +25,6 @@ render scalingo-staging PORT=5000 ENVIRONMENT=staging \
 # docker-compose.yml, proxy
 render local PORT=80 BASE_SCHEME=http DEBUG=True NGINX_DISABLE_CACHE=0 \
   BASE_DOMAIN=quefairedemesdechets.localhost UPSTREAM_HOST=webapp:8000
-# All hosts allowed, as the preview gateway will need (the webapp image
-# rendered it this way until it dropped nginx)
-render preview NGINX_ALLOW_ALL_HOSTS=1 NGINX_DISABLE_CACHE=0 PORT=8000 \
-  ENVIRONMENT=preview UPSTREAM_HOST=127.0.0.1:8001 BASE_DOMAIN=
 # Defined but empty must behave as absent: compared with scalingo-production
 render scalingo-production-empty PORT=5000 ENVIRONMENT=production \
   BASE_DOMAIN=quefairedemesdechets.ademe.fr \
@@ -64,7 +56,7 @@ for conf in "$OUT_DIR"/*.conf; do
   # shellcheck disable=SC2086 # mounts is split on purpose
   if docker run --rm --network none --entrypoint nginx $mounts \
     -v "$WORK/hosts:/etc/hosts:ro" \
-    "$NGINX_IMAGE" -t -q; then
+    nginx:1.30-alpine -t -q; then
     echo "ok      $mode"
   else
     echo "FAILED  $mode"

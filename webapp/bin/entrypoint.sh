@@ -35,9 +35,9 @@ exec gunicorn core.wsgi \
   --bind "0.0.0.0:${PORT:-8000}" \
   --worker-class gthread \
   --preload \
-  --timeout "${GUNICORN_TIMEOUT:-120}" \
+  --timeout 120 \
   --workers "${GUNICORN_WORKERS:-2}" \
   --threads "${GUNICORN_THREADS:-4}" \
   --max-requests 10000 \
   --max-requests-jitter 2500 \
-  --keep-alive "${GUNICORN_KEEPALIVE:-75}"
+  --keep-alive 75

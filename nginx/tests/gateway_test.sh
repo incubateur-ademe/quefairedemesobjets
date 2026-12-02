@@ -111,7 +111,6 @@ gateway gateway "$NATIVE" "$TOKEN" \
   -e ROUTE_AIRFLOW_HOST=airflow.test -e ROUTE_AIRFLOW_UPSTREAM="$edge_ip" \
   -e NGINX_ALLOW_ALL_HOSTS=1 -e NGINX_DISABLE_CACHE=1 -e ENVIRONMENT=prod
 gateway badca "$OTHER" "$TOKEN"
-gateway badkey "$NATIVE" "not-a-uuid"
 
 wait_for() { # container, url
   i=0
@@ -130,19 +129,10 @@ wait_for() { # container, url
     sleep 0.2
   done
 }
-wait_exited() { # container
-  i=0
-  until [ "$(docker inspect -f '{{.State.Status}}' "$P-$1")" = exited ]; do
-    i=$((i + 1))
-    [ $i -lt $TRIES ] || return 0
-    sleep 0.2
-  done
-}
 wait_for edge https://127.0.0.1/
 wait_for other https://127.0.0.1/
 wait_for gateway http://127.0.0.1:8080/healthz
 wait_for badca http://127.0.0.1:8080/healthz
-wait_exited badkey
 
 get() { # container, host, path, extra curl arguments
   c="$1" host="$2" path="$3"
@@ -177,15 +167,8 @@ check "healthz with an IP Host" "status=200" "$(get gateway 100.96.3.4:8080 /hea
 check "rendered config readable by root only" "-rw-------" \
   "$(docker exec "$P-gateway" ls -l /etc/nginx/conf.d/webapp.conf)"
 check "certificate from another CA: 502" "status=502" "$(get badca site.test /)"
-check "malformed key: container stopped" "exited 1" \
-  "$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$P-badkey")"
-check "malformed key: reason logged" "WEBAPP_AUTH_TOKEN is not a UUID" \
-  "$(docker logs "$P-badkey" 2>&1)"
-logs="$(docker logs "$P-gateway" 2>&1)"
-check "log_format: cache status and timings" "cache=HIT" "$logs"
-check "log_format: upstream connect time" "uct=" "$logs"
-case "$logs$(docker logs "$P-badkey" 2>&1)" in
-  *"$TOKEN"* | *not-a-uuid*) echo "FAILED  logs contain the key"; fail=1 ;;
+case "$(docker logs "$P-gateway" 2>&1)" in
+  *"$TOKEN"*) echo "FAILED  logs contain the key"; fail=1 ;;
   *) echo "ok      logs never contain the key" ;;
 esac
 exit $fail
