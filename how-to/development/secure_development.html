@@ -432,7 +432,7 @@
 <li><p>Ajouter une dépendance Python via <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">add</span> <span class="pre">&lt;package&gt;</span></code> depuis <code class="docutils literal notranslate"><span class="pre">webapp/</span></code> ou <code class="docutils literal notranslate"><span class="pre">data-platform/</span></code> (voir <a class="reference internal" href="dependencies.html"><span class="std std-doc">Gestion de package</span></a>).</p></li>
 <li><p>Pour npm, respecter le <strong>cooldown de 7 jours</strong> (<code class="docutils literal notranslate"><span class="pre">--before=&quot;$(date</span> <span class="pre">-v</span> <span class="pre">-7d</span> <span class="pre">+%Y-%m-%d)&quot;</span></code>) pour limiter le risque de <em>supply chain attack</em>.</p></li>
 <li><p>Préférer des dépendances <strong>maintenues, open source, à faible empreinte</strong>.</p></li>
-<li><p>Les mises à jour automatiques sont gérées par <strong>Dependabot</strong> (hebdomadaire) : les PR Dependabot doivent être traitées (relues, mergées ou refusées explicitement).</p></li>
+<li><p>Les mises à jour automatiques sont gérées par <strong>Renovate</strong> (hebdomadaire) : les PR Renovate doivent être traitées (relues, mergées ou refusées explicitement).</p></li>
 <li><p>Avant d’introduire une nouvelle dépendance, vérifier qu’elle ne duplique pas une capacité déjà présente et qu’elle n’a pas de CVE ouverte sérieuse.</p></li>
 </ul>
 </section>

@@ -468,17 +468,19 @@
 <li><p>Synchronize S3 buckets (copy from prod to preprod)</p></li>
 </ul>
 </section>
-<section id="dependabot">
-<h3>Dependabot<a class="headerlink" href="#dependabot" title="Lien vers cette rubrique">¶</a></h3>
-<p>The <code class="docutils literal notranslate"><span class="pre">dependabot.yml</span></code> file configures automatic dependency updates.</p>
-<p><strong>Schedule</strong>: Every Tuesday at 06:00 UTC</p>
-<p><strong>Ecosystems monitored</strong>:</p>
+<section id="renovate">
+<h3>Renovate<a class="headerlink" href="#renovate" title="Lien vers cette rubrique">¶</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">renovate.json</span></code> file configures automatic dependency updates, opened by the
+<a class="reference external" href="https://github.com/apps/renovate">Renovate</a> GitHub App, hosted by Mend.</p>
+<p><strong>Schedule</strong>: Every Tuesday before 09:00 UTC, for releases at least 7 days old</p>
+<p><strong>Managers</strong>:</p>
 <ul class="simple">
-<li><p><strong>uv</strong>: Python dependencies (weekly)</p></li>
-<li><p><strong>npm</strong>: JavaScript dependencies (weekly, grouped by categories: parcel, jest, eslint)</p></li>
-<li><p><strong>GitHub Actions</strong>: Actions used in the workflows (weekly)</p></li>
-<li><p><strong>Terraform</strong>: Terraform modules in <code class="docutils literal notranslate"><span class="pre">/infrastructure</span></code> (weekly)</p></li>
+<li><p><strong>pep621</strong>: Python dependencies of the uv workspace</p></li>
+<li><p><strong>npm</strong>: JavaScript dependencies (grouped by categories: parcel, jest, eslint…)</p></li>
+<li><p><strong>GitHub Actions</strong>: Actions used in the workflows</p></li>
+<li><p><strong>Terraform</strong>: Terraform providers and modules in <code class="docutils literal notranslate"><span class="pre">/infrastructure</span></code></p></li>
 </ul>
+<p>Pending and ignored updates are listed in the « Dependency Dashboard » issue.</p>
 </section>
 <section id="documentation-publication">
 <h3>Documentation publication<a class="headerlink" href="#documentation-publication" title="Lien vers cette rubrique">¶</a></h3>
@@ -578,7 +580,7 @@
 </li>
 <li><a class="reference internal" href="#scheduled-workflows">Scheduled workflows</a><ul>
 <li><a class="reference internal" href="#database-synchronization">Database synchronization</a></li>
-<li><a class="reference internal" href="#dependabot">Dependabot</a></li>
+<li><a class="reference internal" href="#renovate">Renovate</a></li>
 <li><a class="reference internal" href="#documentation-publication">Documentation publication</a></li>
 </ul>
 </li>
