@@ -12,13 +12,13 @@
         title="{{ source_or_label.libelle }} - {% new_window_mention %}"
     >
         {% if source_or_label.logo_filtre %}
-            <span class="qf-h-3w [&>svg]:qf-h-full [&>svg]:qf-w-auto qf-flex">
+            <span class="qf-h-3w [&>svg]:qf-h-full [&>svg]:qf-w-auto qf-flex" aria-hidden="true">
                 {% render_file_content source_or_label.logo_filtre %}
             </span>
         {% elif source_or_label.logo_file %}
             <img
                 src="{{ source_or_label.logo_file.url }}"
-                alt="Ademe - Agence de la transition écologique"
+                alt=""
                 class="qf-cursor-pointer"
                 width=32
                 height=32
