@@ -1,5 +1,6 @@
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
+import "./footnote_back"
 
 import { registerLazyControllers } from "./lazy_controllers"
 
