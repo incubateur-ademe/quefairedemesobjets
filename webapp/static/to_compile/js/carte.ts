@@ -1,5 +1,6 @@
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
+import "./footnote_back"
 
 import AbTestController from "../controllers/shared/ab_test_controller"
 import CopyController from "../controllers/shared/copy_controller"
