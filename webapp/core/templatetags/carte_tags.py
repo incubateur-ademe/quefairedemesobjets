@@ -295,11 +295,18 @@ def render_acteur_table_row(acteur, context):
 def acteurs_table(context, acteurs):
     """We use a wrapper template tag to use the django-dsfr component.
     As it must be rendered with a dict, we cannot easily render complex rows."""
+    from qfdmd.models import AccessibilitySettings
+
+    a11y = AccessibilitySettings.load(request_or_site=context.get("request"))
     return {
         "table": {
+            "caption": a11y.list_table_caption,
             "header": ["Nom du lieu", "Actions", "Distance", ""],
             "content": [render_acteur_table_row(acteur, context) for acteur in acteurs],
-            "extra_classes": "fr-table--mode-liste fr-table--multiline qf-w-full",
+            "extra_classes": (
+                "fr-table--mode-liste fr-table--multiline "
+                "fr-table--no-caption qf-w-full"
+            ),
         }
     }
 

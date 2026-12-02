@@ -1888,6 +1888,11 @@ class AccessibilitySettings(BaseGenericSetting):
         "Lien de signalement", "Signaler un problème sur la carte"
     )
     map_popup_close = _a11y_label("Fermeture d'une infobulle", "Fermer la fenêtre")
+    list_table_caption = _a11y_label(
+        "Titre du tableau du mode liste",
+        "Liste des lieux et solutions correspondant à votre recherche",
+        "Lu par les lecteurs d'écran, non affiché.",
+    )
     pagination_current_label = _a11y_label(
         "Page courante de la pagination",
         "Page {page} / {total}",
@@ -1986,6 +1991,7 @@ class AccessibilitySettings(BaseGenericSetting):
                     ),
                     MultiFieldPanel(
                         [
+                            FieldPanel("list_table_caption"),
                             FieldPanel("pagination_current_label"),
                         ],
                         heading="Mode liste",

@@ -252,6 +252,15 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "list_table_caption",
+                    models.CharField(
+                        default="Liste des lieux et solutions correspondant à votre recherche",
+                        help_text="Lu par les lecteurs d'écran, non affiché.",
+                        max_length=255,
+                        verbose_name="Titre du tableau du mode liste",
+                    ),
+                ),
+                (
                     "pagination_current_label",
                     models.CharField(
                         default="Page {page} / {total}",
