@@ -23,7 +23,7 @@ webapp-quefairedemesobjetsetdechets = { workspace = true }
 [dependency-groups]
 lint = [
     "black>=26.5.1,<27",
-    "ruff>=0.16.0,<0.17",
+    "ruff>=0.17.6,<0.18",
     "sqlfluff-templater-dbt>=4.2.2",
     "sqlfluff[rs]>=4.2.2",
 ]
