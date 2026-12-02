@@ -520,7 +520,6 @@ class DigitalActeurForm(GetFormMixin, DsfrBaseForm):
         }
 
     digital = forms.ChoiceField(
-        # TODO : gérer pour l'accessibilité
         label="",
         choices=DigitalChoices.choices,
         initial=DigitalChoices.PHYSIQUE.value,
@@ -532,6 +531,12 @@ class DigitalActeurForm(GetFormMixin, DsfrBaseForm):
             },
         ),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from qfdmd.models import AccessibilitySettings
+
+        self["digital"].label = AccessibilitySettings.load().digital_legend
 
 
 class ActionDirectionForm(GetFormMixin, DsfrBaseForm):
@@ -555,11 +560,15 @@ class ActionDirectionForm(GetFormMixin, DsfrBaseForm):
             extended_choices=DirectionChoices,
         ),
         choices=DirectionChoices.choices,
-        # TODO: handle label in UI without displaying it
         label="",
-        # label="Direction des actions",
         required=False,
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from qfdmd.models import AccessibilitySettings
+
+        self["direction"].label = AccessibilitySettings.load().direction_legend
 
 
 class ConfiguratorForm(DsfrBaseForm):
@@ -839,3 +848,9 @@ class ViewModeForm(AutoSubmitMixin, GetFormMixin, CarteConfigFormMixin, DsfrBase
             extended_choices=ViewModeSegmentedControlChoices,
         ),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from qfdmd.models import AccessibilitySettings
+
+        self["view"].label = AccessibilitySettings.load().view_mode_legend
