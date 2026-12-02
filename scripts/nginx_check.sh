@@ -26,11 +26,9 @@ render scalingo-production PORT=5000 ENVIRONMENT=production \
   BASE_DOMAIN=quefairedemesdechets.ademe.fr
 render scalingo-staging PORT=5000 ENVIRONMENT=staging \
   BASE_DOMAIN=quefairedemesdechets.incubateur.ademe.dev
-# docker-compose.yml, lvao-proxy
-render local PORT=80 NGINX_DISABLE_CACHE=0 \
-  BASE_DOMAIN=quefairedemesdechets.ademe.local \
-  UPSTREAM_HOST=host.docker.internal:8000 \
-  SSL_CERT_PATH=/etc/nginx/ssl/cert.pem SSL_CERT_KEY_PATH=/etc/nginx/ssl/key.pem
+# docker-compose.yml, proxy
+render local PORT=80 BASE_SCHEME=http DEBUG=True NGINX_DISABLE_CACHE=0 \
+  BASE_DOMAIN=quefairedemesdechets.localhost UPSTREAM_HOST=webapp:8000
 # All hosts allowed, as the preview gateway will need (the webapp image
 # rendered it this way until it dropped nginx)
 render preview NGINX_ALLOW_ALL_HOSTS=1 NGINX_DISABLE_CACHE=0 PORT=8000 \
@@ -48,11 +46,8 @@ render gateway PORT=8080 ENVIRONMENT=production \
   NGINX_PROXY_STATIC=1 NGINX_GZIP=1 NGINX_ADMIN_MAX_BODY_SIZE=100m \
   NGINX_CACHE_PATH=/var/cache/nginx/assistant NGINX_CACHE_MAX_SIZE=256m
 
-mkdir -p "$WORK/ssl"
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
-  -keyout "$WORK/ssl/key.pem" -out "$WORK/ssl/cert.pem" 2> /dev/null
 # Without network, nginx -t can only resolve the local upstream from /etc/hosts
-printf '127.0.0.1 localhost host.docker.internal\n' > "$WORK/hosts"
+printf '127.0.0.1 localhost webapp\n' > "$WORK/hosts"
 chmod -R a+r "$WORK"
 
 status=0
@@ -68,7 +63,6 @@ for conf in "$OUT_DIR"/*.conf; do
   fi
   # shellcheck disable=SC2086 # mounts is split on purpose
   if docker run --rm --network none --entrypoint nginx $mounts \
-    -v "$WORK/ssl:/etc/nginx/ssl:ro" \
     -v "$WORK/hosts:/etc/hosts:ro" \
     "$NGINX_IMAGE" -t -q; then
     echo "ok      $mode"
