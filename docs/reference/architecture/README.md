@@ -56,7 +56,6 @@ flowchart LR
     subgraph monitoring["📈 Monitoring & analytics"]
         sentry["Sentry (beta.gouv)"]
         posthog["PostHog EU"]
-        matomo["Matomo (stats.beta.gouv.fr)"]
         cockpit["Scaleway Cockpit (Grafana)"]
         mattermost["Mattermost\nlvao-tour-de-controle"]
         dashlord["Dashlord ADEME"]
@@ -103,7 +102,6 @@ flowchart LR
     ns_qfdmo -->|"pull"| CaaS
     sync -->|"restore"| db_webapp
 
-    user -.->|"analytics"| matomo
     Databases -.->|"métriques"| cockpit
     cd -.->|"notif deploy"| mattermost
 ```
@@ -154,17 +152,17 @@ Pour le détail de chaque brique, suivre le lien correspondant.
 
 ### CI/CD & déploiement
 
-| Composant                                                                               | Référence                                                             |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Workflows GitHub Actions (review, cd, deploy, sync_databases, dependabot, publish-docs) | [`infrastructure/ci-cd.md`](../infrastructure/ci-cd.md)               |
-| Provisioning OpenTofu / Terragrunt                                                      | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md) |
+| Composant                                                                   | Référence                                                             |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Workflows GitHub Actions (review, cd, deploy, sync_databases, publish-docs) | [`infrastructure/ci-cd.md`](../infrastructure/ci-cd.md)               |
+| Provisioning OpenTofu / Terragrunt                                          | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md) |
 
 ### Observabilité
 
-| Composant                                                          | Référence                                                         |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| Sentry, PostHog, Matomo, Scaleway Cockpit, Mattermost, healthcheck | [`infrastructure/monitoring.md`](../infrastructure/monitoring.md) |
-| CodeQL, GitGuardian, Dependabot, Dashlord                          | [`security/README.md`](../security/README.md)                     |
+| Composant                                                  | Référence                                                         |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| Sentry, PostHog, Scaleway Cockpit, Mattermost, healthcheck | [`infrastructure/monitoring.md`](../infrastructure/monitoring.md) |
+| CodeQL, GitGuardian, Renovate, Dashlord                    | [`security/README.md`](../security/README.md)                     |
 
 ### Sécurité
 

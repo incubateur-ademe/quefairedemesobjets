@@ -70,6 +70,19 @@ class TestSourceDataNormalizeSinoe:
 
         assert list(result["code_service"]) == ["OPEN"]
 
+    def test_remove_closed_services_treats_string_none_as_open(self):
+        df = pd.DataFrame(
+            {
+                "code_service": ["OPEN_NONE", "OPEN_STR", "CLOSED"],
+                "annee": [2025, 2025, 2025],
+                "date_fermeture_service": [None, "None", "2026-01-01"],
+            },
+        )
+
+        result = df_normalize_sinoe(df=df)
+
+        assert list(result["code_service"]) == ["OPEN_NONE"]
+
 
 NORMALIZATION_RULES = [
     {
@@ -99,6 +112,7 @@ class TestSourceDataNormalize:
             "normalization_rules": NORMALIZATION_RULES,
             "product_mapping": {},
             "endpoint": "http://example.com/api",
+            "save_datasource_in_warehouse_db": False,
         }
         TRANSFORMATION_MAPPING["test_fct_transform_column"] = lambda x, y: "success"
         TRANSFORMATION_MAPPING["test_fct_transform_df"] = lambda x, y: pd.Series(
@@ -156,12 +170,13 @@ class TestSourceDataNormalize:
             "normalization_rules": normalization_rules,
             "product_mapping": {},
             "endpoint": "http://example.com/api",
+            "save_datasource_in_warehouse_db": False,
         }
 
         class ImportSourceValueWarningTest(ImportSourceValueWarning):
             pass
 
-        # Fonction de transformation qui lève une ImportSourceValueWarning
+        # Transform function that raises ImportSourceValueWarning
         def raise_warning(value, dag_config):
             raise ImportSourceValueWarningTest("Test warning")
 
@@ -173,19 +188,19 @@ class TestSourceDataNormalize:
                 "col_origin": ["value1", "value2"],
             }
         )
-        # Initialiser log_warning comme dans source_data_normalize
+        # Initialize log_warning as in source_data_normalize
         df["log_warning"] = [[] for _ in range(len(df))]
 
         result_df = _transform_columns(
             df, SourceConfig.model_validate(dag_config_kwargs)
         )
 
-        # Vérifier que la colonne de destination existe
+        # Assert the destination column exists
         assert "col_destination" in result_df.columns
-        # Vérifier que toutes les valeurs sont des chaînes vides car l'erreur est levée
+        # Assert all values are empty strings because the error is raised
         assert result_df["col_destination"].iloc[0] == ""
         assert result_df["col_destination"].iloc[1] == ""
-        # Vérifier que les warnings ont été ajoutés
+        # Assert warnings were appended
         assert len(result_df["log_warning"].iloc[0]) == 1
         assert len(result_df["log_warning"].iloc[1]) == 1
 
@@ -242,6 +257,7 @@ class TestSourceDataNormalize:
             "normalization_rules": normalization_rules,
             "product_mapping": {},
             "endpoint": "http://example.com/api",
+            "save_datasource_in_warehouse_db": False,
         }
         TRANSFORMATION_MAPPING["test_fct_transform_column"] = lambda x, y: "success"
         TRANSFORMATION_MAPPING["test_fct_transform_df"] = lambda x, y: pd.Series(
@@ -266,6 +282,7 @@ class TestSourceDataNormalize:
             "normalization_rules": NORMALIZATION_RULES,
             "product_mapping": {},
             "endpoint": "http://example.com/api",
+            "save_datasource_in_warehouse_db": False,
         }
 
         with pytest.raises(ValueError) as erreur:
@@ -289,7 +306,7 @@ class TestSourceDataNormalize:
         )
         assert "col_make_it_raise" in str(erreur.value)
 
-    # TODO : ajout des valeurs avec parametrize
+    # TODO: add values with parametrize
     @pytest.mark.parametrize(
         "null_value",
         [
@@ -321,6 +338,7 @@ class TestSourceDataNormalize:
                 ],
                 "endpoint": "https://example.com/api",
                 "product_mapping": {"product1": "code1"},
+                "save_datasource_in_warehouse_db": False,
             }
         )
         df, _, _, _ = source_data_normalize(
@@ -362,6 +380,7 @@ class TestDfApplyOCA:
             ],
             "product_mapping": {},
             "endpoint": "https://example.com/api",
+            "save_datasource_in_warehouse_db": False,
         }
 
     @pytest.fixture
@@ -506,7 +525,7 @@ class TestRemoveUndesiredLines:
     @pytest.mark.parametrize(
         "df, expected_df",
         [
-            # Cas avec suppression des lignes sans produits acceptés
+            # Case with rows removed when no accepted products
             (
                 pd.DataFrame(
                     {

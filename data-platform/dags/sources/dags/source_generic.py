@@ -1,10 +1,8 @@
-import json
-
 from airflow import DAG
-from airflow.sdk.definitions.param import ParamsDict
 from shared.config.airflow import DEFAULT_ARGS
 from shared.config.tags import TAGS
 from sources.config.airflow_params import get_mapping_config
+from sources.config.models import SourceConfig
 from sources.tasks.airflow_logic.operators import default_params, eo_task_chain
 
 
@@ -16,7 +14,7 @@ def default_normalization_rules() -> list[dict]:
     from qfdmo.models.acteur import ActeurPublicAccueilli, ActeurStatus
 
     return [
-        # 1. Renommage des colonnes
+        # 1. Column renaming
         {
             "origin": "horaires",
             "destination": "horaires_description",
@@ -33,7 +31,7 @@ def default_normalization_rules() -> list[dict]:
             "origin": "adresse_2",
             "destination": "adresse_complement",
         },
-        # 2. Transformation des colonnes
+        # 2. Column transformation
         {
             "origin": "code_postal",
             "transformation": "clean_code_postal",
@@ -69,7 +67,7 @@ def default_normalization_rules() -> list[dict]:
             "transformation": "strip_string",
             "destination": "ville",
         },
-        # 3. Ajout des colonnes avec une valeur par défaut
+        # 3. Add columns with default values
         {
             "column": "statut",
             "value": ActeurStatus.ACTIF.value,
@@ -98,7 +96,7 @@ def default_normalization_rules() -> list[dict]:
             "column": "source_code",
             "value": "cma_reparacteur",
         },
-        # 4. Transformation du dataframe
+        # 4. DataFrame transformation
         {
             "origin": ["website", "facebook", "instagram"],
             "transformation": "clean_url_from_multi_columns",
@@ -137,12 +135,12 @@ def default_normalization_rules() -> list[dict]:
             "transformation": "clean_proposition_services",
             "destination": ["proposition_service_codes"],
         },
-        # 5. Supression des colonnes
+        # 5. Column removal
         {"remove": "categorie_2"},
         {"remove": "categorie_3"},
         {"remove": "categorie"},
         {"remove": "website"},
-        # 6. Colonnes à garder (rien à faire, utilisé pour le controle)
+        # 6. Columns to keep (no-op, used for control)
     ]
 
 
@@ -156,20 +154,14 @@ with DAG(
     ),
     tags=[
         TAGS.SOURCE,
-        TAGS.ECO_ORGANISME,
         TAGS.GENERIC,
-        TAGS.PNEU,
     ],
     **default_params,
-    params=ParamsDict(
-        {
-            "normalization_rules": json.dumps(default_normalization_rules()),
-            "endpoint": "https://<URL>/data",
-            "metadata_endpoint": "https://<URL>/schema",
-            "validate_address_with_ban": False,
-            "product_mapping": get_mapping_config(),
-            "use_legacy_suggestions": False,
-        }
-    ),
+    params=SourceConfig(
+        normalization_rules=default_normalization_rules(),
+        endpoint="https://<URL>/data",
+        metadata_endpoint="https://<URL>/schema",
+        product_mapping=get_mapping_config(),
+    ).to_airflow_params(),
 ) as dag:
     eo_task_chain(dag)

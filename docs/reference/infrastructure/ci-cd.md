@@ -78,6 +78,23 @@ graph TD
     G --> H
 ```
 
+### Hotfix
+
+A pull request labeled `hotfix` gets its draft release as soon as it is merged: the **🔢 Release Hotfix** job of `cd.yml` does not wait for CI nor for the deployments to `preprod`, which go on in parallel. The release can then be published at once to deploy to production (see below).
+
+- The label must be on the pull request when it is merged: it is read from the merged pull request of the pushed commit.
+- The pull request still needs its required checks to be merged.
+- Production then runs code that `preprod` may not have received yet, and that CI has not checked on `main`.
+
+#### Releasing a hotfix
+
+1. Label the pull request `hotfix` before merging it.
+2. List what `main` holds since the last release: the current draft release, or the comparison of the last tag with `main`.
+3. Revert on `main` every pull request that must not reach production yet.
+4. Merge the hotfix, check the draft release, then publish it.
+
+⚠️ The release holds every pull request merged since the previous one, not only the hotfix. What is on `main` should normally be fit for production: a pull request that is not must be reverted on `main` before the release is published, and reopened afterwards.
+
 ## Publishing a release
 
 When a release is published on GitHub (event `published`), the **🌞 Release to production** workflow ([deploy.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy.yml)) is triggered to deploy to production.
@@ -112,18 +129,21 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)
 
-### Dependabot
+### Renovate
 
-The `dependabot.yml` file configures automatic dependency updates.
+The `renovate.json` file configures automatic dependency updates, opened by the
+[Renovate](https://github.com/apps/renovate) GitHub App, hosted by Mend.
 
-**Schedule**: Every Tuesday at 06:00 UTC
+**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 7 days old
 
-**Ecosystems monitored**:
+**Managers**:
 
-- **uv**: Python dependencies (weekly)
-- **npm**: JavaScript dependencies (weekly, grouped by categories: parcel, jest, eslint)
-- **GitHub Actions**: Actions used in the workflows (weekly)
-- **Terraform**: Terraform modules in `/infrastructure` (weekly)
+- **pep621**: Python dependencies of the uv workspace
+- **npm**: JavaScript dependencies (grouped by categories: parcel, jest, eslint…)
+- **GitHub Actions**: Actions used in the workflows
+- **Terraform**: Terraform providers and modules in `/infrastructure`
+
+Pending and ignored updates are listed in the "Dependency Dashboard" issue.
 
 ### Documentation publication
 
