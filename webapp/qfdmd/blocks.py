@@ -100,6 +100,32 @@ def action_choices():
     return list(Action.objects.order_by("order").values_list("code", "libelle"))
 
 
+# Same colours as the fiches already live.
+ETAT_COULEURS = {
+    "reparable": "green-menthe",
+    "bon_etat": "blue-cumulus",
+    "mauvais_etat": "purple-glycine",
+}
+
+
+class ConsigneValue(blocks.StructValue):
+    @property
+    def badges(self):
+        """The (DSFR colour, label) of each badge of the card, in order."""
+        badges = []
+        if self["etat"]:
+            badges.append(
+                (ETAT_COULEURS[self["etat"]], dict(ETAT_CHOICES)[self["etat"]])
+            )
+        if self["lieu_de_depot"]:
+            badges.append(
+                (self["lieu_de_depot"].couleur, self["lieu_de_depot"].libelle)
+            )
+        if self["bonus_reparation"]:
+            badges.append(("green-tilleul-verveine", "% Bonus Réparation"))
+        return badges
+
+
 class ConsigneBlock(blocks.StructBlock):
     """One consigne: what to do with the objet or déchet for given gestes.
 
@@ -135,6 +161,7 @@ class ConsigneBlock(blocks.StructBlock):
 
     class Meta:
         template = "ui/blocks/consigne.html"
+        value_class = ConsigneValue
         icon = "list-ul"
         label = "Consigne"
 
