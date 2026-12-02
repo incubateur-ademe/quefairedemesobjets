@@ -1888,6 +1888,11 @@ class AccessibilitySettings(BaseGenericSetting):
         "Lien de signalement", "Signaler un problème sur la carte"
     )
     map_popup_close = _a11y_label("Fermeture d'une infobulle", "Fermer la fenêtre")
+    pagination_current_label = _a11y_label(
+        "Page courante de la pagination",
+        "Page {page} / {total}",
+        "Remplace {page} par le numéro de la page et {total} par leur nombre.",
+    )
 
     # Fiche d'un lieu
     acteur_close_label = _a11y_label("Bouton de fermeture de la fiche", "Fermer")
@@ -1978,6 +1983,12 @@ class AccessibilitySettings(BaseGenericSetting):
                             FieldPanel("map_popup_close"),
                         ],
                         heading="Contrôles de la carte",
+                    ),
+                    MultiFieldPanel(
+                        [
+                            FieldPanel("pagination_current_label"),
+                        ],
+                        heading="Mode liste",
                     ),
                 ],
                 heading="Carte",

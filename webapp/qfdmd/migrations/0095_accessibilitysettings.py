@@ -252,6 +252,15 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
+                    "pagination_current_label",
+                    models.CharField(
+                        default="Page {page} / {total}",
+                        help_text="Remplace {page} par le numéro de la page et {total} par leur nombre.",
+                        max_length=255,
+                        verbose_name="Page courante de la pagination",
+                    ),
+                ),
+                (
                     "acteur_close_label",
                     models.CharField(
                         default="Fermer",
