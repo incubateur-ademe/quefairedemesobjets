@@ -8,7 +8,7 @@ include "stack" {
 
 inputs = {
   webapp_node_type   = "DB-PRO2-XXS"
-  webapp_volume_size = 20
+  webapp_volume_size = 25
 
   warehouse_node_type   = "DB-PRO2-XXS"
   warehouse_volume_size = 100
