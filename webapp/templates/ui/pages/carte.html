@@ -3,6 +3,9 @@
 
 {% block body_classes %}qf-h-screen{% endblock %}
 
+{% block content_wrapper_open %}<div class="qf-h-full qf-overflow-y-auto qf-overflow-x-hidden">{% endblock %}
+{% block content_wrapper_close %}</div>{% endblock %}
+
 {% block content %}
 {% namespaced "search_form" as form_id %}
 <turbo-frame
@@ -50,16 +53,19 @@
         data-search-solution-form-map-container-id-value="{% main_frame_id %}"
     >
         <input type="hidden" name="{{ MAP_CONTAINER_ID }}" value="{% main_frame_id %}">
+        {% if embedded_in_page %}<input type="hidden" name="in_page" value="1">{% endif %}
         {{ forms.legacy }}
         {{ forms.map.bounding_box }}
         <section class="map-grid qf-relative">
             {% include 'ui/components/carte/header.html' %}
 
-            {% if mode_liste %}
-                {% include "ui/components/carte/mode_liste.html" %}
-            {% else %}
-                {% include "ui/components/carte/mode_carte.html" %}
-            {% endif %}
+            <{% if embedded_in_page %}div{% else %}main id="content" role="main"{% endif %} class="qf-relative qf-h-full">
+                {% if mode_liste %}
+                    {% include "ui/components/carte/mode_liste.html" %}
+                {% else %}
+                    {% include "ui/components/carte/mode_carte.html" %}
+                {% endif %}
+            </{% if embedded_in_page %}div{% else %}main{% endif %}>
 
             {% include "ui/components/acteur/acteur_detail.html" %}
         </section>

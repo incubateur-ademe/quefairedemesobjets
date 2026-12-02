@@ -6,6 +6,9 @@
 qf-h-svh qf-h-screen qf-overflow-hidden qf-bg-white
 {% endblock body_classes %}
 
+{% block content_wrapper_open %}<div class="qf-h-full qf-overflow-y-auto qf-overflow-x-hidden">{% endblock %}
+{% block content_wrapper_close %}</div>{% endblock %}
+
 {% block content %}
 <turbo-frame id="mapContainer" class="qf-bg-white">
     {# Controleur général de gestion de la navigation et du formulaire #}
@@ -33,21 +36,21 @@ qf-h-svh qf-h-screen qf-overflow-hidden qf-bg-white
     >
 
         <input type="hidden" name="{{ MAP_CONTAINER_ID }}" value="{% main_frame_id %}">
-        <section class="formulaire-grid">
-            {# Part of this tag' style is defined in qfdmo.css because it would have been a bit unreadable as tailwind classes #}
-            {% include 'ui/components/formulaire/header.html' with extra_classes="qf-bg-white" %}
+        {# Part of this tag' style is defined in qfdmo.css because it would have been a bit unreadable as tailwind classes #}
+        {% include 'ui/components/formulaire/header.html' with extra_classes="qf-bg-white" %}
+        <main id="content" role="main" tabindex="-1" class="formulaire-grid">
             {% include "ui/components/formulaire/main.html" %}
             {% include "ui/components/formulaire/acteur_detail.html" %}
             {% include "ui/components/formulaire/footer.html" %}
-        </section>
 
-        {% block form_modals %}
-            {# Panel «Formulaire de recherche» #}
-            {% include 'ui/components/formulaire/search_form.html' %}
+            {% block form_modals %}
+                {# Panel «Formulaire de recherche» #}
+                {% include 'ui/components/formulaire/search_form.html' %}
 
-            {# Panel «Filtres avancés» #}
-            {% include 'ui/components/formulaire/modals/advanced_filters.html' %}
-        {% endblock form_modals %}
+                {# Panel «Filtres avancés» #}
+                {% include 'ui/components/formulaire/modals/advanced_filters.html' %}
+            {% endblock form_modals %}
+        </main>
     </form>
 </turbo-frame>
 {% endblock content %}
