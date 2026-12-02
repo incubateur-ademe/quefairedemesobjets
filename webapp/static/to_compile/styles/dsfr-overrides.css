@@ -195,8 +195,8 @@ DSFR customization for tabs
 .fr-table--mode-liste {
   @apply max-md:qf-mt-0;
 
-  thead {
-    @apply max-md:qf-hidden;
+  .fr-table__content table thead {
+    @apply max-md:qf-sr-only;
   }
   tbody {
     @apply max-md:qf-flex qf-flex-col qf-gap-1w;

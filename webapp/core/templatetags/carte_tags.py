@@ -5,6 +5,7 @@ from math import sqrt
 from django.db.models import Q
 from django.template.defaulttags import register
 from django.template.loader import render_to_string
+from django.utils.html import format_html
 
 from core.constants import (
     DEFAULT_MAP_CONTAINER_ID,
@@ -301,7 +302,14 @@ def acteurs_table(context, acteurs):
     return {
         "table": {
             "caption": a11y.list_table_caption,
-            "header": ["Nom du lieu", "Actions", "Distance", ""],
+            "header": [
+                "Nom du lieu",
+                "Actions",
+                "Distance",
+                format_html(
+                    '<span class="qf-sr-only">{}</span>', a11y.list_table_fiche_header
+                ),
+            ],
             "content": [render_acteur_table_row(acteur, context) for acteur in acteurs],
             "extra_classes": (
                 "fr-table--mode-liste fr-table--multiline "

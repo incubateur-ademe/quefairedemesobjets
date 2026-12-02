@@ -1893,6 +1893,11 @@ class AccessibilitySettings(BaseGenericSetting):
         "Liste des lieux et solutions correspondant à votre recherche",
         "Lu par les lecteurs d'écran, non affiché.",
     )
+    list_table_fiche_header = _a11y_label(
+        "En-tête de la colonne des fiches du mode liste",
+        "Fiche",
+        "Lu par les lecteurs d'écran, non affiché.",
+    )
     pagination_current_label = _a11y_label(
         "Page courante de la pagination",
         "Page {page} / {total}",
@@ -1992,6 +1997,7 @@ class AccessibilitySettings(BaseGenericSetting):
                     MultiFieldPanel(
                         [
                             FieldPanel("list_table_caption"),
+                            FieldPanel("list_table_fiche_header"),
                             FieldPanel("pagination_current_label"),
                         ],
                         heading="Mode liste",
