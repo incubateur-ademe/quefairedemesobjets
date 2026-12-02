@@ -39,7 +39,9 @@
                 {% include "ui/components/acteur/_actions.html" %}
                 {% include "ui/components/acteur/_action_share_panel.html" %}
             </header>
-            {% include "ui/components/acteur/_tabs.html" %}
+            {% with section_tag=turbo|yesno:"h4,h2" callout_tag=turbo|yesno:"h5,h3" %}
+                {% include "ui/components/acteur/_tabs.html" %}
+            {% endwith %}
         </article>
     </turbo-frame>
 </div>
