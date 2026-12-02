@@ -299,7 +299,7 @@ class Migration(migrations.Migration):
                     "share_label",
                     models.CharField(
                         default="partager",
-                        help_text="Les liens deviennent « <libellé> <fiche> sur Facebook - <mention> ».",
+                        help_text="Lu par les lecteurs d'écran sur le bouton qui ouvre les liens de partage.",
                         max_length=255,
                         verbose_name="Bouton et liens de partage",
                     ),
