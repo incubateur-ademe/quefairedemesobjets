@@ -19,8 +19,8 @@ PARAM_RUN_DBT = "run_dbt"
 PARAM_DBT_RUN_COMMAND = "dbt_run_command"
 PARAM_DBT_TEST_COMMAND = "dbt_test_command"
 
-# Selector DBT : base_osm, BAN et modèles intermédiaires OSM.
-OSM_DBT_SELECT = "+tag:osm"
+# Selector DBT : le modèle de départ est int_osm
+OSM_DBT_SELECT = "intermediate.osm+"
 
 
 def task_info_get(label: str, command: str) -> str:

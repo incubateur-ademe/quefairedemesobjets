@@ -50,6 +50,7 @@ CANDIDATE_TEXT_COLUMNS = [
     "email",
     "url",
     "horaires_osm",
+    "siret",
 ]
 
 # Ordre des colonnes du dataframe candidat (source + colonnes métier).
@@ -57,6 +58,7 @@ CANDIDATE_COLUMNS = [
     "identifiant_unique",
     "identifiant_externe",
     "source_code",
+    "acteur_type_code",
     "nom",
     "statut",
     "adresse",
@@ -68,6 +70,7 @@ CANDIDATE_COLUMNS = [
     "telephone",
     "email",
     "url",
+    "siret",
 ] + list(CANDIDATE_EXTRA_COLUMNS)
 
 
