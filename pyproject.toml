@@ -46,7 +46,7 @@ dev = [
 ]
 webapp-dev = [
     "django-browser-reload>=1.21.0,<2",
-    "django-debug-toolbar>=7.0.0,<8",
+    "django-debug-toolbar>=8,<9",
     "django-silk>=5.5.0",
     "ptpython>=3.0.32,<4",
 ]
