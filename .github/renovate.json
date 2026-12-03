@@ -12,7 +12,9 @@
     "labels": ["dependencies", "security"]
   },
   "osvVulnerabilityAlerts": true,
-  "dependencyDashboardOSVVulnerabilitySummary": "all",
+  "dependencyDashboard": {
+    "osvVulnerabilitySummary": "all"
+  },
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["* 0-8 * * 2"]
