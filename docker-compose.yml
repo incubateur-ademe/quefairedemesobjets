@@ -279,7 +279,6 @@ services:
     deploy:
       resources:
         limits:
-          # TODO: read AIRFLOW_SCHEDULER_MEMORY_LIMIT from .env doesn't works
           memory: ${AIRFLOW_SCHEDULER_MEMORY_LIMIT:-12G}
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
