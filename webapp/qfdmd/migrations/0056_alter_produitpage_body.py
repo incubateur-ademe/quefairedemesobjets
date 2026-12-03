@@ -364,7 +364,7 @@ class Migration(migrations.Migration):
                         },
                     ),
                     31: (
-                        "sites_conformes.content_manager.blocks.IconPickerBlock",
+                        "sites_conformes.core.blocks.IconPickerBlock",
                         (),
                         {"label": "Icon", "required": False},
                     ),
@@ -876,7 +876,7 @@ class Migration(migrations.Migration):
                         {"label": "Top detail: text", "required": False},
                     ),
                     86: (
-                        "sites_conformes.content_manager.blocks.IconPickerBlock",
+                        "sites_conformes.core.blocks.IconPickerBlock",
                         (),
                         {"label": "Top detail: icon", "required": False},
                     ),
@@ -901,7 +901,7 @@ class Migration(migrations.Migration):
                         },
                     ),
                     91: (
-                        "sites_conformes.content_manager.blocks.IconPickerBlock",
+                        "sites_conformes.core.blocks.IconPickerBlock",
                         (),
                         {"label": "Bottom detail: icon", "required": False},
                     ),
@@ -1116,7 +1116,7 @@ class Migration(migrations.Migration):
                     ),
                     115: (
                         "wagtail.snippets.blocks.SnippetChooserBlock",
-                        ("sites_conformes_content_manager.Tag",),
+                        ("sites_conformes_core.Tag",),
                         {"label": "Filter by tag", "required": False},
                     ),
                     116: (

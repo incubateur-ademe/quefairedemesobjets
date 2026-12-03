@@ -9,6 +9,9 @@ set -euo pipefail
 if [ "${RUN_MIGRATIONS_ON_START:-true}" = "true" ]; then
   echo "Applying database migrations..."
   python manage.py migrate --noinput
+  # No-op once the menus are converted.
+  # TODO: remove once every environment has been through it.
+  python manage.py convert_wagtailmenus
   python manage.py populate_libelle_court
   python manage.py seed_lieux_de_depot
   # TODO: remove once the consignes grid is live in production.
