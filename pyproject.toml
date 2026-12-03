@@ -15,6 +15,7 @@ members = ["webapp", "data-platform"]
 
 [tool.uv]
 exclude-newer = "7 days"
+exclude-newer-package = { django = false }
 package = false
 
 [tool.uv.sources]
