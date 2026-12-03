@@ -5,14 +5,13 @@
 -- de 500 mètres. Les candidats déjà entièrement adressés (adresse, code_postal
 -- et ville renseignés) ne font pas l'objet d'une recherche : leurs valeurs
 -- addr:*/contact:* OSM sont conservées telles quelles.
-WITH osm AS (
-    SELECT * FROM {{ ref('int_osm') }}
-),
 
-osm_adresse_complete AS (
+{% set distance_max = 500 %} -- Distance max for geocoding
+WITH osm AS (
     SELECT
         source_code,
         identifiant_externe,
+        acteur_type,
         nom,
         latitude,
         longitude,
@@ -22,25 +21,20 @@ osm_adresse_complete AS (
         url,
         adresse,
         code_postal,
-        ville
+        ville,
+        siret,
+        geom
+    FROM {{ ref('int_osm') }}
+),
+
+osm_adresse_complete AS (
+    SELECT *
     FROM osm
     WHERE adresse IS NOT NULL AND code_postal IS NOT NULL AND ville IS NOT NULL
 ),
 
 osm_manquant AS (
-    SELECT
-        source_code,
-        identifiant_externe,
-        nom,
-        latitude,
-        longitude,
-        horaires_osm,
-        telephone,
-        email,
-        url,
-        adresse,
-        code_postal,
-        ville
+    SELECT *
     FROM osm
     WHERE adresse IS NULL OR code_postal IS NULL OR ville IS NULL
 ),
@@ -49,6 +43,7 @@ osm_geocode AS (
     SELECT
         osm_manquant.source_code,
         osm_manquant.identifiant_externe,
+        osm_manquant.acteur_type,
         osm_manquant.nom,
         osm_manquant.latitude,
         osm_manquant.longitude,
@@ -58,19 +53,23 @@ osm_geocode AS (
         osm_manquant.url,
         COALESCE(
             osm_manquant.adresse,
-            CASE WHEN ban.distance_m <= 500 THEN ban.adresse END
+            CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.adresse END
         )
             AS adresse,
         COALESCE(
             osm_manquant.code_postal,
-            CASE WHEN ban.distance_m <= 500 THEN ban.code_postal END
+            CASE
+                WHEN ban.distance_m <= {{ distance_max }} THEN ban.code_postal
+            END
         )
             AS code_postal,
         COALESCE(
             osm_manquant.ville,
-            CASE WHEN ban.distance_m <= 500 THEN ban.ville END
+            CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.ville END
         )
-            AS ville
+            AS ville,
+        siret,
+        geom
     FROM osm_manquant
     LEFT JOIN
         LATERAL (
@@ -79,24 +78,14 @@ osm_geocode AS (
                 ban.code_postal,
                 ban.ville,
                 ST_DISTANCE(
-                    ban.geom::geography,
-                    ST_SETSRID(
-                        ST_MAKEPOINT(
-                            osm_manquant.longitude, osm_manquant.latitude
-                        ),
-                        4326
-                    )::geography
+                    ban.geom,
+                    osm_manquant.geom
                 )
                     AS distance_m
             FROM {{ ref('int_ban_geo') }} AS ban
             ORDER BY
                 ban.geom
-                <-> ST_SETSRID(
-                    ST_MAKEPOINT(
-                        osm_manquant.longitude, osm_manquant.latitude
-                    ),
-                    4326
-                )
+                <-> osm_manquant.geom
             LIMIT 1
         ) AS ban
         ON TRUE
