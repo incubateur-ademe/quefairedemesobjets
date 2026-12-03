@@ -1103,7 +1103,7 @@ class AccessibilitePreview(LookbookPreview):
             },
         }
         return render_to_string(
-            "sites_conformes_content_manager/blocks/breadcrumbs.html",
+            "sites_conformes_core/blocks/breadcrumbs.html",
             context,
         )
 
@@ -1114,7 +1114,7 @@ class AccessibilitePreview(LookbookPreview):
         Le fil d'ariane manquait sur les pages produit Wagtail (`ProduitPage`,
         `FamilyPage`). Il est désormais inclus en haut du `heading.html`.
 
-        Le composant utilisé est `sites_conformes_content_manager/blocks/breadcrumbs.html`,
+        Le composant utilisé est `sites_conformes_core/blocks/breadcrumbs.html`,
         avec l'override projet qui ajoute `href="#"` et `aria-current="page"` sur
         le dernier élément (RGAA 7.1, 7.3).
 

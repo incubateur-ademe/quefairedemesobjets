@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n wagtail_dsfr_menus_tags %}
 
  <div class="fr-header__menu fr-modal"
          id="fr-menu-mobile"
@@ -14,15 +14,7 @@
              class="fr-nav"
              id="fr-navigation"
              aria-label="{{ main_menu_label }}">
-          <ul class="fr-nav__list">
-            {% for item in menu_items %}
-            <li class="fr-nav__item">
-              <a class="fr-nav__link" href="{{ item.href }}" {% if request.path|urlencode == item.href %}aria-current="true"{% endif %}>
-                {{ item.text }}
-              </a>
-            </li>
-            {% endfor %}
-          </ul>
+          {% main_menu %}
         </nav>
       </div>
     </div>

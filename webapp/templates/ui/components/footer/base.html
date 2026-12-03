@@ -1,5 +1,5 @@
 {% extends "dsfr/footer.html" %}
-{% load menu_tags wagtail_cache %}
+{% load menu_tags wagtail_cache wagtail_dsfr_menus_tags %}
 
 {% block footer_top %}
 <div class="fr-footer__top">
@@ -18,10 +18,10 @@
 {% block footer_links %}
 {% if request %}
 {% wagtailcache None FRAGMENT_CACHE_KEYS.footer_links %}
-{% flat_menu handle="footer_assistant" template="ui/components/footer/footer-menu.html" %}
+{% footer_bottom_menu %}
 {% endwagtailcache %}
 {% endif %}
-{% if settings.sites_conformes_content_manager.CustomScriptsSettings.use_tarteaucitron %}
+{% if settings.sites_conformes_core.CustomScriptsSettings.use_tarteaucitron %}
 <li class="fr-footer__bottom-item">
   <button type="button" id="tarteaucitronManager" class="fr-footer__bottom-link">Gestion des cookies</button>
 </li>

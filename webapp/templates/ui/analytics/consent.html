@@ -1,5 +1,5 @@
 {% load static %}
-{% if not iframe and settings.sites_conformes_content_manager.CustomScriptsSettings.use_tarteaucitron %}
+{% if not iframe and settings.sites_conformes_core.CustomScriptsSettings.use_tarteaucitron %}
 <link rel="stylesheet" href="{% static 'css/tac.css' %}">
 <script>var tarteaucitronForceExpire = 183;</script>
 <script src="{% static 'lib/tarteaucitronjs/tarteaucitron.js' %}"></script>
