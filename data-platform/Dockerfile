@@ -103,9 +103,14 @@ FROM base AS pipeline
 USER root
 
 # unzip for Airflow DAG
-RUN apt-get update \
+# osm2pgsql: bookworm stable ships 1.8.0, too old for the OSM DAG. Bookworm
+# backports carries 2.x; we add the suite and pin only osm2pgsql to it, keeping
+# every other package on stable.
+RUN echo "deb http://deb.debian.org/debian bookworm-backports main" \
+        > /etc/apt/sources.list.d/bookworm-backports.list \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
-    curl gdal-bin jq unzip \
+    curl gdal-bin jq unzip osm2pgsql/bookworm-backports \
     && rm -rf /var/lib/apt/lists/*
 
 USER ${AIRFLOW_UID:-50000}:0

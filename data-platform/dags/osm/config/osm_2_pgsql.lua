@@ -69,22 +69,22 @@ local relevant_tag_values = {
     -- 1. Drop-off / recycling / donation (broad: déchèteries, recyclings
     --    points, give boxes; accepted materials are detailed by the
     --    recycling:*=yes subkeys on the object itself)
-    ["amenity=recycling"] = true,       -- déchèterie (recycling_type=centre)
-                                        -- or recycling point
-                                        -- (recycling_type=container)
-    ["amenity=givebox"] = true,         -- boîte à dons
+    ["amenity=recycling"] = true, -- déchèterie (recycling_type=centre)
+    -- or recycling point
+    -- (recycling_type=container)
+    ["amenity=givebox"] = true, -- boîte à dons
 
     -- 2. Shops: repair / second-hand / reuse
-    ["shop=bicycle"] = true,            -- bike sales and/or repair
-    ["shop=second_hand"] = true,        -- dépôt-vente, second-hand, ressourcerie
-    ["shop=charity"] = true,            -- charity / reuse shop
-    ["shop=antiques"] = true,           -- antiques / flea market
-    ["shop=electronics"] = true,        -- electronics / electrical appliances
+    ["shop=bicycle"] = true,     -- bike sales and/or repair
+    ["shop=second_hand"] = true, -- dépôt-vente, second-hand, ressourcerie
+    ["shop=charity"] = true,     -- charity / reuse shop
+    ["shop=antiques"] = true,    -- antiques / flea market
+    ["shop=electronics"] = true, -- electronics / electrical appliances
     ["shop=mobile_phone"] = true,
     ["shop=computer"] = true,
-    ["shop=appliance"] = true,          -- large appliances (repair)
-    ["shop=furniture"] = true,          -- furniture
-    ["shop=books"] = true,              -- books (second-hand)
+    ["shop=appliance"] = true, -- large appliances (repair)
+    ["shop=furniture"] = true, -- furniture
+    ["shop=books"] = true,     -- books (second-hand)
     ["shop=clothes"] = true,
     ["shop=clothing"] = true,
     ["shop=footwear"] = true,
@@ -92,8 +92,8 @@ local relevant_tag_values = {
     ["shop=musical_instrument"] = true, -- musical instruments
     ["shop=jewelry"] = true,
     ["shop=jewellery"] = true,
-    ["shop=optician"] = true,           -- optician (repair)
-    ["shop=tools"] = true,              -- tools
+    ["shop=optician"] = true, -- optician (repair)
+    ["shop=tools"] = true,    -- tools
 
     -- 3. Craftspeople / specialists (repair)
     ["craft=shoe_repair"] = true,
@@ -110,7 +110,7 @@ local relevant_tag_values = {
     ["craft=jewelry"] = true,
 
     -- 4. Rental / sharing
-    ["amenity=bicycle_rental"] = true,  -- bike rental
+    ["bicycle_rental=shop"] = true, -- bike rental
 }
 
 -- Deliberately excluded (not in QFDMO scope of object repair/reuse/
