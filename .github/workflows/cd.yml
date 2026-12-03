@@ -9,30 +9,66 @@ permissions:
   contents: write
   pull-requests: write
 
-# A new commit replaces the run in progress: only the last one gets deployed.
-# A re-run waits instead: it could be an older commit cancelling a newer one.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.run_attempt == '1' }}
-
+# No run-level concurrency: cancelling a run would cancel a deployment in
+# progress with it, and the Terraform state has no lock. A new commit cancels
+# only the checks of the previous one (a re-run waits instead: it could be an
+# older commit cancelling a newer one). Each _deploy-*.yml queues its own
+# deployments per environment.
 # Deployments do not wait for CI: a failed check must not stop preprod. The release
-# waits for all of it.
+# waits for all of it, except for a hotfix.
 jobs:
+  # A hotfix is a merged pull request labeled `hotfix` (or a run dispatched
+  # from a branch named after one): its draft release is written at once.
+  # When the pull request cannot be read, the run is not a hotfix.
+  hotfix:
+    name: 🚑 Hotfix?
+    runs-on: ubuntu-slim
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      hotfix: ${{ steps.label.outputs.hotfix }}
+    steps:
+      - name: Read the labels of the merged pull request
+        id: label
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          LABELS=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[].labels[].name') || LABELS=""
+          if grep -qx hotfix <<<"$LABELS" || [[ "$REF_NAME" == *hotfix* ]]; then
+            echo "hotfix=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Hotfix::the draft release is written without waiting for CI nor preprod"
+          fi
+
   ci_webapp:
     name: 🌐 Webapp
     uses: ./.github/workflows/ci-webapp.yml
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-ci_webapp
+      cancel-in-progress: ${{ github.run_attempt == '1' }}
 
   ci_data_platform:
     name: 📊 Data platform
     uses: ./.github/workflows/ci-data-platform.yml
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-ci_data_platform
+      cancel-in-progress: ${{ github.run_attempt == '1' }}
 
   ci_revue:
     name: 🧐 Revue
     uses: ./.github/workflows/ci-revue.yml
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-ci_revue
+      cancel-in-progress: ${{ github.run_attempt == '1' }}
 
   ci_infrastructure:
     name: 🏗️ Infrastructure
     uses: ./.github/workflows/ci-infrastructure.yml
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-ci_infrastructure
+      cancel-in-progress: ${{ github.run_attempt == '1' }}
 
   webapp:
     name: 🟠 Deploy webapp
@@ -60,6 +96,9 @@ jobs:
   e2e:
     name: 🪤 E2E
     uses: ./.github/workflows/e2e.yml
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-e2e
+      cancel-in-progress: ${{ github.run_attempt == '1' }}
     secrets: inherit #pragma: allowlist secret
 
   update_release_draft:
@@ -68,6 +107,7 @@ jobs:
     # <<: *release_drafter
     needs:
       [
+        hotfix,
         ci_webapp,
         ci_data_platform,
         ci_revue,
@@ -81,18 +121,21 @@ jobs:
     runs-on: ubuntu-slim
     name: 🔢 Release
     steps:
-      - uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7.10.0
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         id: release-drafter
         with:
           config-name: release-config.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    if: ${{ !contains( github.ref_name, 'hotfix') }}
+    if: ${{ needs.hotfix.outputs.hotfix != 'true' }}
     outputs:
       tag_name: ${{ steps.release-drafter.outputs.tag_name }}
 
-  # Hotfix-only release draft update
+  # Hotfix-only release draft update: neither CI nor the deployments to
+  # preprod are awaited, they go on in parallel. The job above is then skipped,
+  # so that it cannot open a new draft once the hotfix release is published.
   update_release_draft_for_hotfix:
+    needs: [hotfix]
     # Uncomment when anchor are supported in GitHub Actions
     # See : https://github.com/actions/runner/issues/1182
     # <<: *release_drafter
@@ -101,9 +144,9 @@ jobs:
     runs-on: ubuntu-slim
     name: 🔢 Release Hotfix
     steps:
-      - uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7.10.0
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           config-name: release-config.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    if: ${{ contains( github.ref_name, 'hotfix') }}
+    if: ${{ needs.hotfix.outputs.hotfix == 'true' }}

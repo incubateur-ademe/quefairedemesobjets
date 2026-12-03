@@ -16,7 +16,7 @@ The following bots are configured in CI to inspect the code:
 
 - CodeQL: code quality checks
 - GitGuardian: secret and password detection
-- Dependabot: dependency updates (once a week)
+- Renovate: dependency updates (once a week)
 - ruff: enforcement of Python code standards
 - prettier, black: code formatting
 
@@ -24,7 +24,7 @@ The following bots are configured in CI to inspect the code:
 
 The application is monitored by the [beta.gouv.fr Sentry instance](https://sentry.incubateur.net/organizations/betagouv/projects/que-faire-de-mes-objets/?project=115)
 
-For the full observability stack (Sentry, PostHog, Matomo, Scaleway Cockpit, Mattermost, healthcheck), see [Monitoring](../infrastructure/monitoring.md).
+For the full observability stack (Sentry, PostHog, Scaleway Cockpit, Mattermost, healthcheck), see [Monitoring](../infrastructure/monitoring.md).
 
 ## Topics
 

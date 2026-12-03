@@ -71,3 +71,47 @@ preview-label: check-gh
 preview-bootstrap: preview-github-env preview-namespace preview-label
 	@echo
 	@echo "Preview environments bootstrapped. Add the 'preview' label to a PR to try it."
+
+# Secrets of a stack, in Scaleway Secret Manager: one secret per stack, named
+# after it at path /terraform/<ENV>, holding a JSON object with the keys of
+# the stack's secrets.example.json. root.hcl reads it on every terragrunt run.
+# Usage: make secrets-show ENV=preprod STACK=database
+#        make secrets-push ENV=preprod STACK=database [FILE=path/to/secrets.json]
+STACK_DIR = environments/$(ENV)/$(STACK)
+FILE     ?= $(STACK_DIR)/secrets.json
+
+.PHONY: check-stack
+check-stack:
+	@[ -f "$(STACK_DIR)/secrets.example.json" ] || { echo "usage: make <target> ENV=<env> STACK=<stack>, for a stack with a secrets.example.json"; exit 1; }
+
+.PHONY: secrets-show
+secrets-show: check-stack
+	@cd $(STACK_DIR) && ../../../../scripts/infrastructure/stack_secrets.sh $(ENV) $(STACK) | jq .
+
+# Pushes FILE as a new version and disables the previous one. Refuses a file
+# whose keys differ from secrets.example.json. The listing is scoped to the
+# project: an API key limited to it cannot list the organisation's secrets.
+.PHONY: secrets-push
+secrets-push: check-stack
+	@[ "$$(jq -c 'keys' "$(STACK_DIR)/secrets.example.json")" = "$$(jq -c 'keys' "$(FILE)")" ] \
+	  || { echo "$(FILE): keys differ from $(STACK_DIR)/secrets.example.json"; exit 1; }
+	@project=$${SCW_DEFAULT_PROJECT_ID:-$$(scw config get default-project-id)}; \
+	  id=$$(scw secret secret list project-id=$$project path=/terraform/$(ENV) name=$(STACK) -o json | jq -r --arg n "$(STACK)" '[.[] | select(.name == $$n)][0].id // empty'); \
+	  [ -n "$$id" ] || id=$$(scw secret secret create path=/terraform/$(ENV) name=$(STACK) -o json | jq -er '.id'); \
+	  scw secret version create "$$id" data=@$(FILE) disable-previous=true -o json | jq -r '"/terraform/$(ENV)/$(STACK): revision \(.revision)"'
+
+# Plan or apply a stack the CI deploys (airflow_containers, nginx_containers)
+# without changing its image: IMAGE_TAG is the tag of the container running
+# now, read from Scaleway. The state can lag behind it. The Airflow containers
+# share one tag: the webserver's is read.
+# Usage: make live-plan ENV=prod STACK=airflow_containers
+#        make live-apply ENV=prod STACK=nginx_containers
+.PHONY: live-plan live-apply
+live-plan live-apply:
+	@case "$(STACK)" in airflow_containers|nginx_containers) ;; *) echo "usage: make $@ ENV=<env> STACK=airflow_containers|nginx_containers"; exit 1;; esac
+	@[ -d "$(STACK_DIR)" ] || { echo "$(STACK_DIR): no such stack"; exit 1; }
+	@cd $(STACK_DIR) && \
+	  id=$$(terragrunt output -raw container_id | sed 's|.*/||') && \
+	  tag=$$(scw container container get "$$id" region=$${SCW_DEFAULT_REGION:-fr-par} -o json | jq -er '.registry_image // .image' | sed 's/.*://') && \
+	  echo "IMAGE_TAG=$$tag (running now)" && \
+	  IMAGE_TAG=$$tag terragrunt $(@:live-%=%)

@@ -58,7 +58,11 @@ When a Pull Request is merged into the `main` branch, the **🌚 Main to preprod
 
 Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and both deployments succeeded.
 
-A new commit on `main` cancels the run in progress, so only the last commit gets deployed. A re-run waits for the run in progress instead of cancelling it, as it could be an older commit.
+A new commit on `main` cancels only the checks of the previous one. Deployments are never cancelled: they queue per target, and a newer pending one replaces an older pending one, so the last commit gets deployed.
+
+Airflow and the nginx gateway are deployed by applying their Terragrunt stack (`airflow_containers`, `nginx_containers`) with the new image tag, through [\_terragrunt-apply-stack.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_terragrunt-apply-stack.yml): the stack is planned, the plan is applied, then the workflow waits for the containers to be `ready`. A deployment therefore also ships any change merged in the stack (environment variables, sizing, probes), and no container is updated outside of OpenTofu. The secrets of the stack are read from Scaleway Secret Manager, see [Provisioning](provisioning.md#configuration).
+
+The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the project: read and write on the `lvao-terraform-state` bucket, `SecretManagerReadOnly` and `SecretManagerSecretAccess`, and the rights to manage the containers. The Terraform state has no lock: the workflows queue the applies of a stack, and a manual apply must not run during a deployment.
 
 ### CD workflow flow
 
@@ -67,12 +71,29 @@ graph TD
     A[Push on main] --> C[CI of each app]
     A --> W{Confirm deployment to preprod?}
     W -->|Yes| F[Webapp deployment]
-    W -->|Yes| G[Build Airflow images and deploy on Scaleway]
+    W -->|Yes| G[Build Airflow images and apply the airflow_containers stack]
     A --> E[E2E tests]
     C --> H[Update of the draft release]
     F --> H
     G --> H
 ```
+
+### Hotfix
+
+A pull request labeled `hotfix` gets its draft release as soon as it is merged: the **🔢 Release Hotfix** job of `cd.yml` does not wait for CI nor for the deployments to `preprod`, which go on in parallel. The release can then be published at once to deploy to production (see below).
+
+- The label must be on the pull request when it is merged: it is read from the merged pull request of the pushed commit.
+- The pull request still needs its required checks to be merged.
+- Production then runs code that `preprod` may not have received yet, and that CI has not checked on `main`.
+
+#### Releasing a hotfix
+
+1. Label the pull request `hotfix` before merging it.
+2. List what `main` holds since the last release: the current draft release, or the comparison of the last tag with `main`.
+3. Revert on `main` every pull request that must not reach production yet.
+4. Merge the hotfix, check the draft release, then publish it.
+
+⚠️ The release holds every pull request merged since the previous one, not only the hotfix. What is on `main` should normally be fit for production: a pull request that is not must be reverted on `main` before the release is published, and reopened afterwards.
 
 ## Publishing a release
 
@@ -88,7 +109,7 @@ graph TD
     F{Images of this commit<br/>in the registry?}
     F -->|Yes| R[Tag them with the version number]
     F -->|No| B[Build and tag with the version number]
-    R --> H[Deployment of Airflow on Scaleway in production]
+    R --> H[Apply of the airflow_containers stack in production]
     B --> H
 ```
 
@@ -108,18 +129,21 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)
 
-### Dependabot
+### Renovate
 
-The `dependabot.yml` file configures automatic dependency updates.
+The `renovate.json` file configures automatic dependency updates, opened by the
+[Renovate](https://github.com/apps/renovate) GitHub App, hosted by Mend.
 
-**Schedule**: Every Tuesday at 06:00 UTC
+**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 7 days old
 
-**Ecosystems monitored**:
+**Managers**:
 
-- **uv**: Python dependencies (weekly)
-- **npm**: JavaScript dependencies (weekly, grouped by categories: parcel, jest, eslint)
-- **GitHub Actions**: Actions used in the workflows (weekly)
-- **Terraform**: Terraform modules in `/infrastructure` (weekly)
+- **pep621**: Python dependencies of the uv workspace
+- **npm**: JavaScript dependencies (grouped by categories: parcel, jest, eslint…)
+- **GitHub Actions**: Actions used in the workflows
+- **Terraform**: Terraform providers and modules in `/infrastructure`
+
+Pending and ignored updates are listed in the "Dependency Dashboard" issue.
 
 ### Documentation publication
 
