@@ -5,9 +5,7 @@
 -- Construit directement à partir de base_ban_adresses (sans passer par
 -- int_ban_adresses) : l'adresse est calculée nativement via concat_ws (pas
 -- d'appel plpgsql par ligne) et la géométrie est un Point geometry(4326) —
--- l'index GiST se construit nettement plus vite que sur geography. La
--- distance en mètres (cap 500 m) est calculée à la volée dans la requête KNN
--- via un cast geography.
+-- l'index GiST se construit nettement plus vite que sur geography.
 SELECT
     nom_commune
         AS ville,
@@ -15,9 +13,9 @@ SELECT
         BTRIM(
             CONCAT_WS(
                 ' ',
-                numero,
+                BTRIM(numero),
                 NULLIF(rep, ''),
-                nom_voie
+                BTRIM(nom_voie)
             )
         ),
         ''

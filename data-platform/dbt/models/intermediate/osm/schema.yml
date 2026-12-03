@@ -1,83 +1,124 @@
 version: 2
-
 models:
   - name: int_osm
     description: >
       Éléments OpenStreetMap (nodes/ways) de la whitelist osm_2_pgsql.lua,
       transformés en candidats acteurs.
     columns:
+      - name: source_code
+        description: Code source de l'acteur ('osm')
+        data_type: text
       - name: identifiant_externe
-        description: "Identifiant OSM (node_<osm_id> ou way_<osm_id>)"
+        description: Identifiant OSM (node_<osm_id> ou way_<osm_id>)
         data_tests:
           - unique
           - not_null
+        data_type: bigint
+      - name: acteur_type
+        data_type: integer
       - name: nom
-        description: "Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'"
+        description: Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'
         data_tests:
           - not_null
+        data_type: text
+      - name: nom_commercial
+        data_type: text
       - name: latitude
-        description: "Latitude WGS84 du point représentatif"
+        description: Latitude WGS84 du point représentatif
+        data_type: double precision
       - name: longitude
-        description: "Longitude WGS84 du point représentatif"
+        description: Longitude WGS84 du point représentatif
+        data_type: double precision
       - name: horaires_osm
-        description: "Valeur du tag opening_hours"
+        description: Valeur du tag opening_hours
+        data_type: text
       - name: adresse
-        description: "Adresse issue des tags addr:housenumber / addr:street"
+        description: Adresse issue des tags addr:housenumber / addr:street
+        data_type: text
       - name: code_postal
-        description: "Code postal issu du tag addr:postcode"
+        description: Code postal issu du tag addr:postcode
+        data_type: text
       - name: ville
-        description: "Ville issue du tag addr:city"
+        description: Ville issue du tag addr:city
+        data_type: text
       - name: telephone
-        description: "Téléphone issue des tags contact:phone / phone"
+        description: Téléphone issue des tags contact:phone / phone
+        data_type: text
       - name: email
-        description: "Email issu des tags contact:email / email"
+        description: Email issu des tags contact:email / email
+        data_type: text
       - name: url
-        description: "URL issue des tags contact:website / contact:webpage / website / url"
-      - name: source_code
-        description: "Code source de l'acteur ('osm')"
+        description: URL issue des tags contact:website / contact:webpage / website / url
+        data_type: text
+      - name: siret
+        data_type: text
+      - name: geom
+        data_type: USER-DEFINED
     config:
       materialized: table
       tags:
         - intermediate
         - osm
       indexes:
-        - columns: ["identifiant_externe"]
+        - columns: [identifiant_externe]
           unique: true
+        - columns: [geom]
+          type: gist
   - name: int_osm_ban
     description: >
       Candidats int_osm dont l'adresse manquante est complétée par
       reverse-geocoding : l'adresse BAN la plus proche (KNN, rayon max 500 m).
       Les candidats déjà entièrement adressés sont conservés tels quels.
     columns:
+      - name: source_code
+        description: >-
+          Code source de l'acteur ('osm')
+        data_type: text
       - name: identifiant_externe
-        description: "Identifiant OSM (node_<osm_id> ou way_<osm_id>)"
+        description: Identifiant OSM (node_<osm_id> ou way_<osm_id>)
         data_tests:
           - unique
           - not_null
+        data_type: bigint
+      - name: acteur_type
+        data_type: integer
       - name: nom
-        description: "Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'"
+        description: Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'
         data_tests:
           - not_null
+        data_type: text
       - name: latitude
-        description: "Latitude WGS84 du point représentatif"
+        description: Latitude WGS84 du point représentatif
+        data_type: double precision
       - name: longitude
-        description: "Longitude WGS84 du point représentatif"
+        description: Longitude WGS84 du point représentatif
+        data_type: double precision
       - name: horaires_osm
-        description: "Valeur du tag opening_hours"
-      - name: adresse
-        description: "Adresse (tags OSM addr:*, complétée si absente par la BAN)"
-      - name: code_postal
-        description: "Code postal (tag addr:postcode, complété si absent par la BAN)"
-      - name: ville
-        description: "Ville (tag addr:city, complétée si absente par la BAN)"
+        description: Valeur du tag opening_hours
+        data_type: text
       - name: telephone
-        description: "Téléphone issue des tags contact:phone / phone"
+        description: Téléphone issue des tags contact:phone / phone
+        data_type: text
       - name: email
-        description: "Email issu des tags contact:email / email"
+        description: Email issu des tags contact:email / email
+        data_type: text
       - name: url
-        description: "URL issue des tags contact:website / contact:webpage / website / url"
-      - name: source_code
-        description: "Code source de l'acteur ('osm')"
+        description: URL issue des tags contact:website / contact:webpage / website / url
+        data_type: text
+      - name: adresse
+        description: Adresse (tags OSM addr:*, complétée si absente par la BAN)
+        data_type: text
+      - name: code_postal
+        description: Code postal (tag addr:postcode, complété si absent par la BAN)
+        data_type: text
+      - name: ville
+        description: Ville (tag addr:city, complétée si absente par la BAN)
+        data_type: text
+      - name: siret
+        data_type: text
+      - name: geom
+        description: Point geometry(Point,4326) de l'adresse
+        data_type: USER-DEFINED
     config:
       materialized: table
       tags:
@@ -85,5 +126,7 @@ models:
         - osm
         - ban
       indexes:
-        - columns: ["identifiant_externe"]
+        - columns: [identifiant_externe]
           unique: true
+        - columns: [geom]
+          type: gist
