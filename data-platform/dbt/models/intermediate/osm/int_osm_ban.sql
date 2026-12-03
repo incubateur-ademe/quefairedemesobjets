@@ -11,7 +11,7 @@ WITH osm AS (
     SELECT
         source_code,
         identifiant_externe,
-        acteur_type,
+        acteur_type_code,
         nom,
         latitude,
         longitude,
@@ -43,7 +43,7 @@ osm_geocode AS (
     SELECT
         osm_manquant.source_code,
         osm_manquant.identifiant_externe,
-        osm_manquant.acteur_type,
+        osm_manquant.acteur_type_code,
         osm_manquant.nom,
         osm_manquant.latitude,
         osm_manquant.longitude,
@@ -68,8 +68,8 @@ osm_geocode AS (
             CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.ville END
         )
             AS ville,
-        siret,
-        geom
+        osm_manquant.siret,
+        osm_manquant.geom
     FROM osm_manquant
     LEFT JOIN
         LATERAL (
