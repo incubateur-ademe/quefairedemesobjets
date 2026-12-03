@@ -5,7 +5,7 @@
 -- each element into an INACTIF acteur candidate, limited to the v1 scope:
 -- identifiant_externe, nom, localisation, horaires_osm, plus le passthrough
 -- des tags d'adresse (addr:*) et de contact (contact:*, phone, email, ...).
--- Le mapping tags → QFDMO (acteur_type / actions / sous-categories) est
+-- Le mapping tags → QFDMO (acteur_type_code / actions / sous-categories) est
 -- différé à une version ultérieure : ces candidats ne portent pas de
 -- proposition_service_codes.
 -- Les adresses manquantes sont ensuite complétées par un reverse-geocoding
@@ -30,28 +30,33 @@ SELECT
         AS identifiant_externe,
     CASE
         -- commerçants
-        WHEN tags ? 'shop' THEN 4
-        WHEN tags ->> 'amenity' = 'bicycle_rental' THEN 4 -- cas particulier des boutiques qui louent des vélos
+        WHEN tags ? 'shop' THEN 'commerce'
+        -- cas particulier des boutiques qui louent des vélos
+        WHEN tags ->> 'bicycle_rental' = 'shop' THEN 'commerce'
         -- artisans
-        WHEN tags ? 'craft' THEN 3
+        WHEN tags ? 'craft' THEN 'artisan'
         -- déchèteries
         WHEN
             tags ->> 'amenity' = 'recycling'
             AND tags ->> 'recycling_type' = 'centre'
-            THEN 7
+            THEN 'decheterie'
         -- PAV (assumés publics)
         WHEN
             tags ->> 'amenity' = 'recycling'
-            AND tags ->> 'recycling_type' = 'container'
-            THEN 10
+            THEN 'pav_public'
+        WHEN
+            tags ->> 'amenity' = 'givebox'
+            THEN 'pav_public'
     END
-        AS acteur_type,
+        AS acteur_type_code,
     CASE
         WHEN
             tags ->> 'amenity' = 'recycling'
             AND
-                (tags ->> 'recycling_type' = 'container'
-                or tags->> 'recycling_type' is null)
+            (
+                tags ->> 'recycling_type' = 'container'
+                OR tags ->> 'recycling_type' IS null
+            )
             THEN 'PAV OSM ' || osm_id
         ELSE COALESCE(
             NULLIF(tags ->> 'name', ''),
@@ -67,7 +72,13 @@ SELECT
         AS longitude,
     NULLIF(tags ->> 'opening_hours', '')
         AS horaires_osm,
-    NULLIF({{ safe_concat(["tags->>'addr:housenumber'","tags->>'addr:street'"], ' ') }},'')
+    NULLIF(
+        {{ safe_concat(
+            ["tags->>'addr:housenumber'", "tags->>'addr:street'"],
+            ' '
+        ) }},
+        ''
+    )
         AS adresse,
     NULLIF(tags ->> 'addr:postcode', '')
         AS code_postal,

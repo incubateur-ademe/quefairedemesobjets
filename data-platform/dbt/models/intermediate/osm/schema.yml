@@ -14,8 +14,9 @@ models:
           - unique
           - not_null
         data_type: bigint
-      - name: acteur_type
-        data_type: integer
+      - name: acteur_type_code
+        description: Code du type d'acteur QFDMO (commerce, artisan, decheterie, pav_public)
+        data_type: text
       - name: nom
         description: Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'
         data_tests:
@@ -80,8 +81,9 @@ models:
           - unique
           - not_null
         data_type: bigint
-      - name: acteur_type
-        data_type: integer
+      - name: acteur_type_code
+        description: Code du type d'acteur QFDMO (commerce, artisan, decheterie, pav_public)
+        data_type: text
       - name: nom
         description: Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'
         data_tests:

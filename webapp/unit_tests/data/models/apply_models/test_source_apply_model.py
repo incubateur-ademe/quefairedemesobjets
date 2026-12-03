@@ -79,6 +79,32 @@ class TestSuggestionGroupeTypeSourceApplyOne:
                 {"nom": ""},
             )
 
+    def test_creates_new_acteur_with_acteur_type_code(self):
+        """OSM regression: a suggestion carrying `acteur_type_code` (string code)
+        must resolve the FK and pass full_clean, instead of raising
+        {'acteur_type': ['Ce champ ne peut pas contenir la valeur nulle.']}."""
+        acteur_type = ActeurTypeFactory(code="commerce")
+        source = SourceFactory(code="osm")
+
+        acteur = SuggestionGroupeTypeSource._apply_one(
+            Acteur,
+            "test_osm_id",
+            {
+                "nom": "La Bicyclette",
+                "identifiant_unique": "test_osm_id",
+                "acteur_type_code": "commerce",
+                "source_code": "osm",
+                "latitude": "45.7640",
+                "longitude": "4.8357",
+            },
+        )
+
+        assert isinstance(acteur, Acteur)
+        assert acteur.acteur_type == acteur_type
+        assert acteur.source == source
+        assert acteur.location is not None
+        assert Acteur.objects.filter(identifiant_unique="test_osm_id").exists()
+
     def test_creates_acteur_with_latitude_longitude(self):
         """Test that _apply_one converts latitude and longitude to location Point"""
         acteur_type = ActeurTypeFactory()
