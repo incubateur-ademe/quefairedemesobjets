@@ -29,6 +29,8 @@ COPY webapp/package.json webapp/package.json
 COPY webapp/revue-front/package.json webapp/revue-front/package.json
 RUN npm ci -w webapp -w webapp/revue-front
 COPY webapp/ ./webapp/
+# Origin the embed scripts open their iframes on; unset, they open production.
+ARG BASE_URL
 RUN npm -w webapp run build
 RUN npm -w webapp/revue-front run build
 
