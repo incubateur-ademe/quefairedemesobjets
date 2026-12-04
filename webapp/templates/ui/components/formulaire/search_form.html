@@ -1,14 +1,15 @@
+{% load a11y_settings_tags %}
 {% load static %}
 {# Panel «Formulaire de recherche» #}
 <div
     class="
     qf-max-h-screen qf-overflow-auto
-    qf-absolute top-0 right-0 left-0
+    qf-absolute qf-top-0 top-0 right-0 left-0
     qf-bg-white
     qf-flex-grow"
     data-search-solution-form-target="searchFormPanel"
 >
-    <h1 class="qf-sr-only">Que faire de mes objets et déchets</h1>
+    <h1 class="qf-sr-only">{% a11y_label "formulaire_title" %}</h1>
     <div class="qf-flex">
         <div data-testid="form-content">
             {# TODO: REFACTO OVERFLOW : supprimer les overflow et le padding left #}

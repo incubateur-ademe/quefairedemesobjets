@@ -211,6 +211,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "assistant.middleware.IframeOnlyMiddleware",
+    "core.middleware.HideEmojisMiddleware",
 ]
 
 CACHES = {
@@ -371,7 +372,6 @@ TEMPLATES = [
                 # Sites faciles
                 "wagtail.contrib.settings.context_processors.settings",
                 "wagtailmenus.context_processors.wagtailmenus",
-                "sites_conformes.content_manager.context_processors.skiplinks",
                 "sites_conformes.content_manager.context_processors.mega_menus",
             ],
         },

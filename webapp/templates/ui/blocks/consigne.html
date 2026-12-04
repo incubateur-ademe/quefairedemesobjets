@@ -1,8 +1,4 @@
 {% load wagtailcore_tags %}
-{% comment %}
-The état badge colours match the fiches already live: Réparable menthe, Bon état
-cumulus, Mauvais état glycine, Bonus Réparation tilleul verveine.
-{% endcomment %}
 <div class="fr-card{% if value.lien %} fr-enlarge-link{% endif %}">
   <div class="fr-card__body">
     <div class="fr-card__content">
@@ -15,25 +11,17 @@ cumulus, Mauvais état glycine, Bonus Réparation tilleul verveine.
       carte DSFR (flexbox ordonnée, le titre est à order: 2).
       {% endcomment %}
       <div class="fr-card__desc [&>p]:[font-size:inherit] [&>*]:qf-mb-3v [&>:last-child]:qf-mb-0">{{ value.contenu }}</div>
-      {% if value.etat or value.lieu_de_depot or value.bonus_reparation %}
-        <div class="fr-card__start">
-          <ul class="fr-badges-group">
-            {% if value.etat == "reparable" %}
-              <li><p class="fr-badge fr-badge--green-menthe fr-badge--no-icon">Réparable</p></li>
-            {% elif value.etat == "bon_etat" %}
-              <li><p class="fr-badge fr-badge--blue-cumulus fr-badge--no-icon">Bon état</p></li>
-            {% elif value.etat == "mauvais_etat" %}
-              <li><p class="fr-badge fr-badge--purple-glycine fr-badge--no-icon">Mauvais état</p></li>
-            {% endif %}
-            {% if value.lieu_de_depot %}
-              <li><p class="fr-badge fr-badge--{{ value.lieu_de_depot.couleur }} fr-badge--no-icon">{{ value.lieu_de_depot.libelle }}</p></li>
-            {% endif %}
-            {% if value.bonus_reparation %}
-              <li><p class="fr-badge fr-badge--green-tilleul-verveine fr-badge--no-icon">% Bonus Réparation</p></li>
-            {% endif %}
-          </ul>
-        </div>
-      {% endif %}
+      {% with badges=value.badges %}
+        {% if badges %}
+          <div class="fr-card__start">
+            {% if badges|length > 1 %}<ul class="fr-badges-group">{% else %}<div class="fr-badges-group">{% endif %}
+              {% for couleur, libelle in badges %}
+                {% if badges|length > 1 %}<li>{% endif %}<p class="fr-badge fr-badge--{{ couleur }} fr-badge--no-icon">{{ libelle }}</p>{% if badges|length > 1 %}</li>{% endif %}
+              {% endfor %}
+            {% if badges|length > 1 %}</ul>{% else %}</div>{% endif %}
+          </div>
+        {% endif %}
+      {% endwith %}
     </div>
   </div>
 </div>

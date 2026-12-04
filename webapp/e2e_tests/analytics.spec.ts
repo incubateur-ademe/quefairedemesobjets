@@ -274,13 +274,17 @@ test.describe("📊 Analytics & Tracking", () => {
           timeout: TIMEOUT.LONG,
         })
 
-        // All same-origin links should carry utm_source=qfdmod
+        // All same-origin links should carry utm_source=qfdmod, except anchors of the current page
         const hrefs = await resolvedFrame.evaluate(() =>
           Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"))
             .map((a) => a.href)
             .filter((href) => {
               try {
-                return new URL(href).hostname === window.location.hostname
+                const url = new URL(href)
+                return (
+                  url.hostname === window.location.hostname &&
+                  !(url.hash && url.pathname === window.location.pathname)
+                )
               } catch {
                 return false
               }

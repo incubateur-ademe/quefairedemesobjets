@@ -1,4 +1,5 @@
 {% extends iframe|yesno:"ui/components/header/base.iframe.html,ui/components/header/base.html" %}
+{% load a11y_settings_tags %}
 
 {% load i18n menu_tags static %}
 
@@ -27,8 +28,8 @@
 
 {% block operator_logo %}
 <div class="fr-header__operator max-md:qf-pl-0 max-sm:qf-pr-0">
-  <a href="/" title="Accueil — {{ SITE_CONFIG.site_title }}">
-    <span class="qf-sr-only">Accueil — {{ SITE_CONFIG.site_title }}</span>
+  <a href="/" title="{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}">
+    <span class="qf-sr-only">{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}</span>
     {% include "ui/components/header/combined_logos.html" %}
   </a>
 </div>
