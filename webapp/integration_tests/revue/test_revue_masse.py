@@ -287,6 +287,27 @@ class TestGroupes:
         assert status == 200
         assert body["affected"] > 1
 
+    def test_large_decision_runs_as_a_task(self, client, cohorte, monkeypatch):
+        monkeypatch.setattr(masse, "SUGGESTION_TASK_ASYNC_THRESHOLD", 1)
+        a_valider = list(
+            cohorte.suggestion_groupes.filter(statut="AVALIDER").values_list(
+                "id", flat=True
+            )
+        )
+
+        status, body = post(
+            client,
+            f"/cohortes/{cohorte.id}/actions",
+            {"vue": "groupes", "action": "reject", "selection": filtre_selection()},
+        )
+
+        # Run immediately by the test backend, with the user of the request
+        assert status == 200
+        assert body == {"affected": len(a_valider), "skipped": 0}
+        groupe = SuggestionGroupe.objects.get(id=a_valider[0])
+        assert groupe.statut == "REJETEE"
+        assert groupe.decision_par.username == "admin"
+
 
 @pytest.mark.django_db
 class TestTaches:
@@ -319,8 +340,9 @@ class TestTaches:
         assert tache["id"] == job["job_id"]
         assert tache["statut"] == "pending"
         assert tache["action"] == "report_correction"
-        assert tache["groupes"] > 1
-        assert tache["par"] == "admin"
+        assert tache["elements"] > 1
+        assert tache["unite"] == "groupes"
+        assert tache["by"] == "admin"
         assert tache["affected"] is None
 
     def test_finished_task(self, client, cohorte, queued):
@@ -341,6 +363,36 @@ class TestTaches:
         [tache] = client.get(f"{API}/cohortes/{cohorte.id}/taches").json()
 
         assert tache["action"] == "restore_correction"
+
+    def test_large_decision_runs_as_a_task(self, client, cohorte, queued):
+        a_valider = cohorte.suggestion_groupes.filter(statut="AVALIDER").count()
+
+        status, job = self.report(client, cohorte, "validate")
+
+        assert status == 202
+        assert job["total"] == a_valider
+        # Nothing decided until the worker runs the task
+        assert cohorte.suggestion_groupes.filter(statut="AVALIDER").count() == (
+            a_valider
+        )
+        [tache] = client.get(f"{API}/cohortes/{cohorte.id}/taches").json()
+        assert tache["action"] == "validate"
+        assert tache["elements"] == a_valider
+        assert tache["unite"] == "groupes"
+        assert tache["by"] == "admin"
+
+    def test_decision_of_lignes_task(self, client, cohorte, queued):
+        status, _ = post(
+            client,
+            f"/cohortes/{cohorte.id}/actions",
+            {"vue": "lignes", "action": "validate", "selection": filtre_selection()},
+        )
+
+        assert status == 202
+        [tache] = client.get(f"{API}/cohortes/{cohorte.id}/taches").json()
+        assert tache["action"] == "validate"
+        assert tache["elements"] > 1
+        assert tache["unite"] == "lignes"
 
     def test_tasks_of_other_cohortes_are_not_listed(self, client, cohorte, queued):
         self.report(client, cohorte)
