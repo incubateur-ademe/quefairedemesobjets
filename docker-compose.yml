@@ -28,7 +28,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-webserver:8080/execution/
     # Project classes (Pydantic configs…) pushed to XCom; Airflow 3 handles
     # DataFrames, BaseModel and numpy types natively
-    AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP: 'airflow\..* acteurs\..* clone\..* cluster\..* crawl\..* enrich\..* shared\..* sources\..* stats\..* suggestions\..* tools\..* utils\..*'
+    AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP: 'airflow\..* acteurs\..* clone\..* cluster\..* crawl\..* enrich\..* osm\..* ml_deduplication\..* shared\..* sources\..* stats\..* suggestions\..* tools\..* utils\..*'
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-local-development-only} # pragma: allowlist secret
     # Widens the dialogs (trigger DAG…) to 95% of the screen

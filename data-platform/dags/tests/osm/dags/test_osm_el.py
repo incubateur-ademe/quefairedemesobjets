@@ -10,7 +10,7 @@ os.environ.setdefault(
     "postgres://user:password@localhost:5432/warehouse",  # pragma: allowlist secret
 )
 
-from osm.dags.osm_el import (  # noqa: E402 - l'env doit être posée avant l'import
+from osm.dags.osm_elt import (  # noqa: E402 - l'env doit être posée avant l'import
     DAG_ID,
     osm_extract_load_dag,
 )
@@ -19,6 +19,9 @@ EXPECTED_TASK_IDS = {
     "osm_extract_load_config_create_task",
     "download_osm_dataset_task",
     "load_dataset_to_db_task",
+    "osm_dbt_run_task",
+    "osm_dbt_test_task",
+    "osm_write_acteurs_task",
     "osm_dataset_cleanup_task",
 }
 
@@ -50,6 +53,18 @@ class TestOsmExtractLoadDag:
         download_task = osm_extract_load_dag.get_task("download_osm_dataset_task")
         assert "load_dataset_to_db_task" in download_task.downstream_task_ids
         assert "osm_dataset_cleanup_task" in download_task.downstream_task_ids
+
+    def test_dbt_run_after_load(self):
+        load_task = osm_extract_load_dag.get_task("load_dataset_to_db_task")
+        assert "osm_dbt_run_task" in load_task.downstream_task_ids
+
+    def test_dbt_test_after_dbt_run(self):
+        dbt_run_task = osm_extract_load_dag.get_task("osm_dbt_run_task")
+        assert "osm_dbt_test_task" in dbt_run_task.downstream_task_ids
+
+    def test_write_acteurs_after_dbt_test(self):
+        dbt_test_task = osm_extract_load_dag.get_task("osm_dbt_test_task")
+        assert "osm_write_acteurs_task" in dbt_test_task.downstream_task_ids
 
     def test_cleanup_runs_after_load(self):
         load_task = osm_extract_load_dag.get_task("load_dataset_to_db_task")

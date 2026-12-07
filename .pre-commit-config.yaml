@@ -43,6 +43,15 @@ repos:
         types: [python]
         files: ^webapp/
         args: [--target-version, "5.1"]
+      # SqlFluff hook (data-platform only — dbt models)
+      # Config lives in data-platform/pyproject.toml; --config is required since
+      # sqlfluff cannot discover a `templater = dbt` from a subdirectory config.
+      - id: sqlfluff
+        name: sqlfluff (fix dbt)
+        entry: uv run sqlfluff fix --config data-platform/pyproject.toml
+        language: python
+        types: [sql]
+        files: ^data-platform/dbt/models/
       # Prettier hook
       - id: prettier
         name: prettier

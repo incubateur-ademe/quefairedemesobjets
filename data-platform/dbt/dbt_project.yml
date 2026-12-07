@@ -51,3 +51,4 @@ models:
         # for stats tables, we want to keep the historical data even if PG crashs
         +unlogged: false
         on_schema_change: "append_new_columns"
+    +dbt-osmosis: "schema.yml"
