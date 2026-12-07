@@ -123,11 +123,11 @@ npm-upgrade:
 # Happy testing
 .PHONY: unit-test
 unit-test:
-	$(PYTEST) ./unit_tests
+	$(PYTEST) ./unit_tests --create-db
 
 .PHONY: integration-test
 integration-test:
-	$(PYTEST) ./integration_tests
+	$(PYTEST) ./integration_tests --create-db
 
 .PHONY: prepare-e2e-test
 prepare-e2e-test:
