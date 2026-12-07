@@ -35,6 +35,7 @@ inventory.md
 providers.md
 authentication.md
 network.md
+waf.md
 secrets.md
 backups.md
 pca.md
