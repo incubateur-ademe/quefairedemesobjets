@@ -108,6 +108,6 @@ Other clones only import raw data; dbt normalization happens elsewhere:
 | `clone_ca_epci`                      | Contours administratifs  | Sunday, 01:00       | No                                   |
 | `clone_ca_region`                    | Contours administratifs  | Sunday, 01:00       | No                                   |
 | `clone_koumoul_epci`                 | Koumoul                  | Sunday, 01:00       | Yes (`tag:geo`)                      |
-| `clone_laposte_codes_postaux`        | La Poste (datanova)      | Sunday, 02:00       | Yes (`tag:geo`)                      |
+| `clone_laposte_codes_postaux`        | La Poste (data.laposte.fr) | Sunday, 02:00     | Yes (`tag:geo`)                      |
 
 > Source and usage details: [Sources and reference data](sources.md#cloned-enrichment-reference-data).
