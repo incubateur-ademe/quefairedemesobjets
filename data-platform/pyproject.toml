@@ -82,6 +82,8 @@ webapp-quefairedemesobjetsetdechets = { workspace = true }
 [tool.sqlfluff.core]
 templater = "dbt"
 dialect = "postgres"
+# dbt base models often use SELECT * from sources/refs; column count is known at runtime only.
+exclude_rules = "ambiguous.column_count"
 
 [tool.sqlfluff.templater.jinja]
 apply_dbt_builtins = true
