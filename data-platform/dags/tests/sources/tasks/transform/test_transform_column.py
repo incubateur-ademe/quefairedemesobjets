@@ -469,6 +469,14 @@ class TestCleanHorairesOsm:
                 "Mo-Fr 12h30-15h30,16h30-18h30 ; We 12h30-15h30",
                 "Mo-Fr 12:30-15:30,16:30-18:30 ; We 12:30-15:30",
             ),
+            (
+                "Mo-Fr 12h30-15h30 ,16h30-18h30",
+                "Mo-Fr 12:30-15:30,16:30-18:30",
+            ),
+            (
+                "Mo-Fr 10:00-12:30 ,14:00-19:30; Sa 09:30-19:30",
+                "Mo-Fr 10:00-12:30,14:00-19:30; Sa 09:30-19:30",
+            ),
         ],
     )
     def test_clean_horaires_osm(self, horaires_osm, expected_horaires_osm):
