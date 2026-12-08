@@ -108,7 +108,7 @@ COPY pyproject.toml uv.lock ./
 COPY webapp/pyproject.toml webapp/pyproject.toml
 COPY data-platform/pyproject.toml data-platform/pyproject.toml
 # Group-writable: the container runs as the host user, in group 0
-RUN UV_NO_CACHE=1 uv sync --frozen --group dev --group webapp-dev \
+RUN UV_NO_CACHE=1 uv sync --frozen --all-packages --group dev --group webapp-dev \
     && chmod -R g=u /opt/venv
 
 COPY webapp/bin/dev-entrypoint.sh /usr/local/bin/dev-entrypoint.sh

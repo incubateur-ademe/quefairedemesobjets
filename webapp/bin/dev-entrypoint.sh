@@ -6,6 +6,6 @@
 # since (git pull, uv add) without waiting for a rebuild.
 set -eu
 
-uv sync --project /app --frozen --group dev --group webapp-dev --quiet
+uv sync --project /app --frozen --all-packages --group dev --group webapp-dev --quiet
 
 exec "$@"
