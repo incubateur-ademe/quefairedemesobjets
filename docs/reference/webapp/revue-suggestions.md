@@ -169,6 +169,8 @@ The TypeScript types of the API are generated from the OpenAPI schema and
 committed:
 
 ```bash
+make webapp-revue-api-types
+# or on the host, with uv + npm:
 npm -w webapp/revue-front run api:types
 ```
 
