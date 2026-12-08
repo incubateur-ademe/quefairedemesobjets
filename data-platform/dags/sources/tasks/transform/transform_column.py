@@ -277,6 +277,9 @@ def clean_horaires_osm(horaires_osm: str | None, _) -> str:
     # sometimes, hours are writen HHhMM instead of HH:MM
     # replace h using regex
     horaires_osm = re.sub(r"(\d{2})h(\d{2})", r"\1:\2", horaires_osm)
+    # whitespace before a comma is not valid OSM opening_hours syntax
+    # (e.g. "10:00-12:30 ,14:00-19:30" is rejected by the parser)
+    horaires_osm = re.sub(r"\s+,", ",", horaires_osm)
     try:
         OpeningHours(horaires_osm)
     except ParserError:

@@ -91,3 +91,33 @@ class TestBuildCandidateDf:
 
         assert df_out.iloc[0]["horaires_osm"] == ""
         assert df_out.iloc[0]["telephone"] == ""
+
+    def test_cleans_whitespace_before_comma(self, fake_compute_identifiant):
+        """A space before a comma is invalid OSM syntax: it is removed so the
+        written suggestion passes the webapp validator."""
+        df_out = _build_candidate_df(
+            _candidate_row_df(horaires_osm="Mo-Fr 10:00-12:30 ,14:00-19:30")
+        )
+
+        assert df_out.iloc[0]["horaires_osm"] == "Mo-Fr 10:00-12:30,14:00-19:30"
+
+    def test_converts_hhmm_horaires_osm(self, fake_compute_identifiant):
+        df_out = _build_candidate_df(
+            _candidate_row_df(horaires_osm="Mo-Fr 10h00-12h30 ,14h00-19h30")
+        )
+
+        assert df_out.iloc[0]["horaires_osm"] == "Mo-Fr 10:00-12:30,14:00-19:30"
+
+    def test_keeps_valid_horaires_osm(self, fake_compute_identifiant):
+        df_out = _build_candidate_df(
+            _candidate_row_df(horaires_osm="Mo-Fr 09:00-12:00,14:00-18:00")
+        )
+
+        assert df_out.iloc[0]["horaires_osm"] == "Mo-Fr 09:00-12:00,14:00-18:00"
+
+    def test_drops_unparseable_horaires_osm(self, fake_compute_identifiant):
+        """Values the opening_hours parser cannot read are dropped so the
+        rest of the acteur suggestion stays applicable."""
+        df_out = _build_candidate_df(_candidate_row_df(horaires_osm="fake"))
+
+        assert df_out.iloc[0]["horaires_osm"] == ""

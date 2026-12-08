@@ -22,6 +22,8 @@ from sources.tasks.business_logic.db_write_type_action_suggestions import (
     db_write_type_action_suggestions,
 )
 from sources.tasks.business_logic.keep_acteur_changed import keep_acteur_changed
+from sources.tasks.transform.exceptions import OpeningHoursWarning
+from sources.tasks.transform.transform_column import clean_horaires_osm
 from sources.tasks.transform.transform_df import compute_identifiant_unique
 from sqlalchemy import create_engine, make_url
 from utils import logging_utils as log
@@ -115,6 +117,25 @@ def _read_int_osm_ban() -> pd.DataFrame:
     return df[CANDIDATE_COLUMNS]
 
 
+def _clean_osm_horaires(row: pd.Series) -> str:
+    """Clean an OSM ``opening_hours`` value for the webapp validator.
+
+    Reuses the sources ``clean_horaires_osm`` (HHhMM → HH:MM, whitespace
+    before commas removed, final ``OpeningHours`` validation). Values that
+    still cannot be interpreted are dropped (empty string) with a warning so a
+    single bad tag cannot block the whole suggestion pipeline.
+    """
+    try:
+        return clean_horaires_osm(row["horaires_osm"], None)
+    except OpeningHoursWarning:
+        logger.warning(
+            "Horaires OSM non interprétables, valeur ignorée (osm %s): %r",
+            row["identifiant_externe"],
+            row["horaires_osm"],
+        )
+        return ""
+
+
 def _build_candidate_df(df_int_osm_ban: pd.DataFrame) -> pd.DataFrame:
     """Transform the ``int_osm_ban`` rows into a candidate acteur dataframe.
 
@@ -144,6 +165,11 @@ def _build_candidate_df(df_int_osm_ban: pd.DataFrame) -> pd.DataFrame:
         df[column] = [list(default) for _ in range(len(df))]
     for column in CANDIDATE_TEXT_COLUMNS:
         df[column] = df[column].fillna("")
+
+    # OSM tags are written by hand and often carry syntax the opening_hours
+    # parser rejects (e.g. spaces before commas). Clean + validate now so the
+    # written suggestions are guaranteed to pass the webapp validation.
+    df["horaires_osm"] = df.apply(_clean_osm_horaires, axis=1)
 
     log.preview("df_acteur candidat", df)
     return df[CANDIDATE_COLUMNS]
