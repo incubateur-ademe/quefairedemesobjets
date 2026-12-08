@@ -182,7 +182,6 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_lookbook",
     "djangoql",
-    "django_tasks",
     "django_tasks_db",
     # Only for the export_openapi_schema management command
     "ninja",
@@ -220,7 +219,7 @@ CACHES = {
     },
 }
 
-# Background tasks (django-tasks). In DEBUG, run inline so no worker is needed
+# Background tasks (django.tasks). In DEBUG, run inline so no worker is needed
 # locally; in prod, enqueue to the DB and let `manage.py db_worker` process them.
 TASKS = {
     "default": {

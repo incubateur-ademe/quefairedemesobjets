@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
-from django_tasks import TaskResultStatus, task
+from django.tasks import TaskResultStatus, task
 
 from data.models.suggestion import (
     SuggestionCohorte,

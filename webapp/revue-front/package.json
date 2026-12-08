@@ -24,7 +24,8 @@
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check src",
     "api:schema": "cd .. && uv run python manage.py export_openapi_schema --api core.api.api --indent 2 --output revue-front/src/api/openapi.json",
-    "api:types": "npm run api:schema && npx --yes openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts && prettier --write src/api/openapi.json src/api/schema.d.ts"
+    "api:types:generate": "npx --yes openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts && prettier --write src/api/openapi.json src/api/schema.d.ts",
+    "api:types": "npm run api:schema && npm run api:types:generate"
   },
   "dependencies": {
     "@awesome.me/webawesome": "^3.14.0",

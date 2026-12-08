@@ -612,8 +612,6 @@ export interface components {
   schemas: {
     /** SourceSchema */
     SourceSchema: {
-      /** Logo */
-      logo: string | null
       /** Id */
       id?: number | null
       /**
@@ -625,6 +623,8 @@ export interface components {
       libelle: string
       /** Url */
       url?: string | null
+      /** Logo */
+      logo: string | null
     }
     /** SousCategorieObjetSchema */
     SousCategorieObjetSchema: {
@@ -640,8 +640,6 @@ export interface components {
     }
     /** ActionSchema */
     ActionSchema: {
-      /** Couleur */
-      couleur: string
       /** Id */
       id?: number | null
       /**
@@ -659,6 +657,8 @@ export interface components {
        * @description Icône du badge à choisir dans le <a href='https://www.systeme-de-design.gouv.fr/elements-d-interface/fondamentaux-techniques/icones' rel='noopener' target='_blank'>DSFR</a>
        */
       icon?: string | null
+      /** Couleur */
+      couleur: string
     }
     /** GroupeActionSchema */
     GroupeActionSchema: {
@@ -708,6 +708,18 @@ export interface components {
     }
     /** ActeurSchema */
     ActeurSchema: {
+      /**
+       * Nom Commercial
+       * @default
+       */
+      nom_commercial: string | null
+      /** Identifiant Unique */
+      identifiant_unique?: string | null
+      /**
+       * Siret
+       * @default
+       */
+      siret: string | null
       /** Latitude */
       latitude: number
       /** Longitude */
@@ -741,18 +753,6 @@ export interface components {
        * @description La paternité de l'acteur
        */
       sources: string[]
-      /**
-       * Nom Commercial
-       * @default
-       */
-      nom_commercial: string | null
-      /** Identifiant Unique */
-      identifiant_unique?: string | null
-      /**
-       * Siret
-       * @default
-       */
-      siret: string | null
     }
     /** ActeurServiceSchema */
     ActeurServiceSchema: {

@@ -1985,17 +1985,6 @@
     "schemas": {
       "SourceSchema": {
         "properties": {
-          "logo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Logo"
-          },
           "id": {
             "anyOf": [
               {
@@ -2029,9 +2018,20 @@
               }
             ],
             "title": "Url"
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo"
           }
         },
-        "required": ["logo", "code", "libelle"],
+        "required": ["code", "libelle", "logo"],
         "title": "SourceSchema",
         "type": "object"
       },
@@ -2066,10 +2066,6 @@
       },
       "ActionSchema": {
         "properties": {
-          "couleur": {
-            "title": "Couleur",
-            "type": "string"
-          },
           "id": {
             "anyOf": [
               {
@@ -2105,9 +2101,13 @@
             ],
             "description": "Icône du badge à choisir dans le <a href='https://www.systeme-de-design.gouv.fr/elements-d-interface/fondamentaux-techniques/icones' rel='noopener' target='_blank'>DSFR</a>",
             "title": "Icon"
+          },
+          "couleur": {
+            "title": "Couleur",
+            "type": "string"
           }
         },
-        "required": ["couleur", "code"],
+        "required": ["code", "couleur"],
         "title": "ActionSchema",
         "type": "object"
       },
@@ -2244,6 +2244,44 @@
       },
       "ActeurSchema": {
         "properties": {
+          "nom_commercial": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Nom Commercial"
+          },
+          "identifiant_unique": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifiant Unique"
+          },
+          "siret": {
+            "anyOf": [
+              {
+                "maxLength": 14,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Siret"
+          },
           "latitude": {
             "title": "Latitude",
             "type": "number"
@@ -2300,44 +2338,6 @@
             },
             "title": "Sources",
             "type": "array"
-          },
-          "nom_commercial": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": "",
-            "title": "Nom Commercial"
-          },
-          "identifiant_unique": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Identifiant Unique"
-          },
-          "siret": {
-            "anyOf": [
-              {
-                "maxLength": 14,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": "",
-            "title": "Siret"
           }
         },
         "required": [
