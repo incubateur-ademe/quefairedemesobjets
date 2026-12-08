@@ -118,6 +118,9 @@ models:
         data_type: text
       - name: siret
         data_type: text
+      - name: id_sinoe
+        description: Valeur du tag ref:FR:SINOE, identifiant SINOE de la déchèterie
+        data_type: text
       - name: geom
         description: Point geometry(Point,4326) de l'adresse
         data_type: USER-DEFINED
@@ -132,3 +135,91 @@ models:
           unique: true
         - columns: [geom]
           type: gist
+  - name: int_osm_sinoe
+    description: >
+      Paires (déchèterie SINOE × déchèterie OSM) prêtes à être proposées
+      comme suggestions CLUSTERING : chaque ligne relie un acteur OSM déjà
+      présent en base (via son tag ref:FR:SINOE) à la déchèterie SINOE
+      correspondante, son futur parent (KeepAsParent/UpdateParentId).
+    columns:
+      - name: cluster_id
+        description: Identifiant stable de la paire, utilisé comme cluster_id de suggestion
+        data_tests:
+          - not_null
+          - unique
+        data_type: text
+      - name: osm_identifiant_externe
+        description: Identifiant OSM (node_<osm_id> ou way_<osm_id>)
+        data_tests:
+          - not_null
+        data_type: bigint
+      - name: osm_identifiant_unique
+        description: Identifiant unique de l'acteur OSM en base
+        data_tests:
+          - not_null
+        data_type: text
+      - name: osm_nom
+        description: Nom de la déchèterie OSM
+        data_type: text
+      - name: osm_nom_commercial
+        description: Nom commercial de la déchèterie OSM (tag brand)
+        data_type: text
+      - name: osm_adresse
+        description: Adresse de la déchèterie OSM
+        data_type: text
+      - name: osm_code_postal
+        description: Code postal de la déchèterie OSM
+        data_type: text
+      - name: osm_ville
+        description: Ville de la déchèterie OSM
+        data_type: text
+      - name: osm_latitude
+        description: Latitude WGS84 de la déchèterie OSM
+        data_type: double precision
+      - name: osm_longitude
+        description: Longitude WGS84 de la déchèterie OSM
+        data_type: double precision
+      - name: sinoe_identifiant_unique
+        description: Identifiant unique de la déchèterie SINOE en base (le futur parent)
+        data_tests:
+          - not_null
+        data_type: text
+      - name: sinoe_identifiant_externe
+        description: Identifiant externe (code_service) de la déchèterie SINOE
+        data_tests:
+          - not_null
+        data_type: text
+      - name: sinoe_nom
+        description: Nom de la déchèterie SINOE
+        data_type: text
+      - name: sinoe_adresse
+        description: Adresse de la déchèterie SINOE
+        data_type: text
+      - name: sinoe_code_postal
+        description: Code postal de la déchèterie SINOE
+        data_type: text
+      - name: sinoe_ville
+        description: Ville de la déchèterie SINOE
+        data_type: text
+      - name: sinoe_siret
+        description: SIRET de la déchèterie SINOE
+        data_type: text
+      - name: osm_parent_id
+        description: Parent actuel de l'acteur OSM en base (NULL si non rattaché)
+        data_type: text
+      - name: is_already_linked
+        description: >-
+          True si l'acteur OSM est déjà enfant de la déchèterie SINOE : la
+          paire est alors ignorée par le DAG de suggestions (idempotence)
+        data_tests:
+          - not_null
+        data_type: boolean
+    config:
+      materialized: table
+      tags:
+        - intermediate
+        - osm
+        - sinoe
+      indexes:
+        - columns: [cluster_id]
+          unique: true
