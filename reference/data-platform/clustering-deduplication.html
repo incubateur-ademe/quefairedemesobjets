@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Recherche" href="../../search.html"><link rel="next" title="Enrich — Acteurs SIRET &amp; SIREN (enrich_siret_siren)" href="enrich-siret-siren.html"><link rel="prev" title="dbt Documentation" href="dbt.html">
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Recherche" href="../../search.html"><link rel="next" title="ML Deduplication" href="ml-deduplication.html"><link rel="prev" title="dbt Documentation" href="dbt.html">
 
     <!-- Generated with Sphinx 8.2.3 and Furo 2025.12.19 -->
         <title>Clustering &amp; Deduplication - Documentation Que faire de mes objets et déchets</title>
@@ -273,6 +273,7 @@
 <li class="toctree-l3"><a class="reference internal" href="clone-referentials.html">Clone — Enrichment reference data</a></li>
 <li class="toctree-l3"><a class="reference internal" href="dbt.html">dbt Documentation</a></li>
 <li class="toctree-l3 current current-page"><a class="current reference internal" href="#">Clustering &amp; Deduplication</a></li>
+<li class="toctree-l3"><a class="reference internal" href="ml-deduplication.html">ML Deduplication</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enrich-siret-siren.html">Enrich — Acteurs SIRET &amp; SIREN (<code class="docutils literal notranslate"><span class="pre">enrich_siret_siren</span></code>)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enrich-acteurs-closed.html">Enrich — Acteurs fermés (<code class="docutils literal notranslate"><span class="pre">enrich_acteurs_closed</span></code>)</a></li>
 <li class="toctree-l3"><a class="reference internal" href="enrich-siret-siren-lien-succession.html">Enrich — Acteurs SIRET &amp; SIREN (lien succession) (<code class="docutils literal notranslate"><span class="pre">enrich_siret_siren_lien_succession</span></code>)</a></li>
@@ -357,6 +358,12 @@
         <article role="main" id="furo-main-content">
           <section id="clustering-deduplication">
 <h1>Clustering &amp; Deduplication<a class="headerlink" href="#clustering-deduplication" title="Lien vers cette rubrique">¶</a></h1>
+<blockquote>
+<div><p>ℹ️ <strong>Deprecated approach</strong>: this page documents the <strong>legacy</strong> Airflow
+clustering path (selection, normalization, TF-IDF + fuzzy similarity). A newer
+supervised ML pipeline (XGBoost) now handles acteur deduplication: see
+<a class="reference internal" href="ml-deduplication.html"><span class="std std-doc">ML Deduplication</span></a>.</p>
+</div></blockquote>
 <ul class="simple">
 <li><p>🗺️ <strong>Context</strong>: we ingest data on circular economy actors from <a class="reference external" href="https://data.ademe.fr/">multiple sources</a></p></li>
 <li><p>🔴 <strong>Problem</strong>: some actors are duplicated, polluting the user application</p></li>
@@ -585,12 +592,12 @@
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="enrich-siret-siren.html">
+          <a class="next-page" href="ml-deduplication.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Enrich — Acteurs SIRET &amp; SIREN (<code class="docutils literal notranslate"><span class="pre">enrich_siret_siren</span></code>)</div>
+                <div class="title">ML Deduplication</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
