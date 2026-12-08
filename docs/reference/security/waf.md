@@ -2,7 +2,7 @@
 
 Protection du site par le WAF mutualisé de l'incubateur ADEME : fonctionnement, règles propres au site et précautions pour les développeurs.
 
-> **Voir aussi** : [Sécurité réseau](network.md), [Architecture applicative](../architecture/README.md), [README de waf-base](https://github.com/incubateur-ademe/waf-base/blob/main/README.md).
+> **Voir aussi** : [Mise en service de la préprod](../../how-to/waf/preprod.md) et [de la prod](../../how-to/waf/prod.md), [Sécurité réseau](network.md), [Architecture applicative](../architecture/README.md), [README de waf-base](https://github.com/incubateur-ademe/waf-base/blob/main/README.md).
 
 ## Parcours d'une requête
 
@@ -15,7 +15,7 @@ flowchart LR
 
 - Les domaines publics du site pointent vers les VM WAF. Traefik y termine le TLS et oriente chaque domaine vers le conteneur WAF du site.
 - Pour chaque requête, le conteneur WAF applique une limite par IP, inspecte la requête avec [Coraza](https://github.com/corazawaf/coraza) et l'[OWASP Core Rule Set (CRS)](https://github.com/coreruleset/coreruleset), puis la transmet à l'origine en HTTPS. Le corps des réponses n'est pas inspecté.
-- Le WAF transmet à l'origine l'en-tête `Host` du visiteur. Les domaines doivent donc rester déclarés chez l'hébergeur, et les redirections du site (domaines non canoniques, anciennes routes) fonctionnent comme avant.
+- Le WAF transmet à l'origine l'en-tête `Host` du visiteur. Les domaines doivent donc rester déclarés chez l'hébergeur, et les redirections du site (domaines non canoniques, anciennes routes) fonctionnent comme avant. Ce réglage est imposé par le site : le nginx de l'app n'accepte que `BASE_DOMAIN` et redirige tout autre domaine, l'adresse propre de l'hébergeur comprise.
 - L'origine reçoit l'IP du visiteur dans `X-Forwarded-For`, et `X-Forwarded-Proto: https`.
 - Le WAF retire les en-têtes de réponse `Server` et `X-Powered-By`, ajoute `Strict-Transport-Security` et `X-Content-Type-Options: nosniff` quand le site ne les envoie pas, et compresse les réponses.
 - Le WAF ne fait ni cache ni routage par chemin : une seule origine par environnement.
@@ -48,7 +48,7 @@ L'image du WAF est construite à partir du dossier `waf/` de la branche indiqué
 | Fichier              | Rôle                                                                          |
 | -------------------- | ----------------------------------------------------------------------------- |
 | `Dockerfile`         | Deux lignes, identiques dans chaque dépôt qui utilise le WAF. Ne pas modifier |
-| `waf.yaml`           | Contacts et limites par IP                                                    |
+| `waf.yaml`           | Limites par IP                                                                |
 | `coraza/config.conf` | Niveau de paranoïa, seuil d'anomalie, méthodes HTTP admises                   |
 | `coraza/before.conf` | Exclusions conditionnées par un chemin ou un en-tête, chargées avant la CRS   |
 | `coraza/after.conf`  | Retrait de cibles des règles de la CRS, chargé après la CRS                   |

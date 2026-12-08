@@ -1,6 +1,5 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/incubateur-ademe/waf-base/main/policy/waf.schema.json
 version: 1
-contacts: [longuevieauxobjets@ademe.fr]
 rate_limits:
   # Une seule limite par IP, au plafond de l'inventaire (100 requêtes/s en moyenne) :
   # le site culmine à environ 2000 requêtes/min tous visiteurs confondus. La fenêtre
