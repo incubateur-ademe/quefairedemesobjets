@@ -9,21 +9,7 @@
 {% set distance_max = 500 %} -- Distance max for geocoding
 WITH osm AS (
     SELECT
-        source_code,
-        identifiant_externe,
-        acteur_type_code,
-        nom,
-        latitude,
-        longitude,
-        horaires_osm,
-        telephone,
-        email,
-        url,
-        adresse,
-        code_postal,
-        ville,
-        siret,
-        geom
+        {{ dbt_utils.star(ref('int_osm')) }}
     FROM {{ ref('int_osm') }}
 ),
 
@@ -45,12 +31,10 @@ osm_geocode AS (
         osm_manquant.identifiant_externe,
         osm_manquant.acteur_type_code,
         osm_manquant.nom,
+        osm_manquant.nom_commercial,
         osm_manquant.latitude,
         osm_manquant.longitude,
         osm_manquant.horaires_osm,
-        osm_manquant.telephone,
-        osm_manquant.email,
-        osm_manquant.url,
         COALESCE(
             osm_manquant.adresse,
             CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.adresse END
@@ -68,7 +52,11 @@ osm_geocode AS (
             CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.ville END
         )
             AS ville,
+        osm_manquant.telephone,
+        osm_manquant.email,
+        osm_manquant.url,
         osm_manquant.siret,
+        osm_manquant.id_sinoe,
         osm_manquant.geom
     FROM osm_manquant
     LEFT JOIN
