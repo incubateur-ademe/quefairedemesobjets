@@ -7,7 +7,7 @@
     "scalingo-postbuild": "npm run build && npm run build:revue"
   },
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "workspaces": [
     "webapp",
