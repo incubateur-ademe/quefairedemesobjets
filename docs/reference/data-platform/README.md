@@ -19,6 +19,8 @@ Some use `dbt`, other use `pandas`
 airflow.md
 sources.md
 clone-referentials.md
+posthog-insights.md
+posthog-insights-metabase.md
 dbt.md
 clustering-deduplication.md
 enrich-siret-siren.md

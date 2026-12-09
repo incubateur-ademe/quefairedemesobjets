@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: marts_posthog_insight_serie_quotidienne
+    description: "Daily value of each series of each trends insight tagged okr (latest fetch per day)"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              [short_id, variante, serie_index, breakdown_valeur, jour]
+    columns:
+      - name: short_id
+        description: "Identifier of the PostHog insight"
+        data_tests: [not_null]
+      - name: insight_nom
+        description: "Name of the insight in PostHog"
+      - name: variante
+        description: "raw = raw series; displayed = result of the formulas (fetch_displayed)"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [raw, displayed]
+      - name: serie_index
+        description: "Position of the series (or formula) in the insight, from 1"
+      - name: serie_nom
+        description: "Name of the series in PostHog (custom_name)"
+      - name: serie_colonne
+        description: "Column name of the series in the per-insight table"
+      - name: breakdown_valeur
+        description: "Breakdown value, NULL without breakdown"
+      - name: jour
+        description: "Day (Europe/Paris timezone)"
+        data_tests: [not_null]
+      - name: valeur
+        description: "Value of the series for the day"
+      - name: est_complet
+        description: "False for the day of the fetch: the value can still go up"
+      - name: recupere_le
+        description: "Date of the fetch from PostHog"
+
+  - name: marts_posthog_snapshot_ligne
+    description: "Rows of the latest snapshot of each HogQL insight and each PostHog table (ligne = JSON array)"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_type, source_key, ligne_index]

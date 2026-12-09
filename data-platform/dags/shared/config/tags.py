@@ -80,6 +80,7 @@ class TAGS:
     PHARMACIES: str = "pharmacies"  # fédération
     PMCB: str = "PMCB"  # Fillière PMCB
     PNEU: str = "PNEU"  # Fillière PNEU
+    POSTHOG: str = "posthog"
     PREPARE: str = "prepare"
     PYREO: str = "pyreo"  # eco-organisme
     REFASHION: str = "refashion"  # eco-organisme

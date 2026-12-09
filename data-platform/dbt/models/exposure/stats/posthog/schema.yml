@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: exposure_stats_posthog_insight_serie_quotidienne
+    description: "All the series of all the OKR insights per day (long format). See marts_posthog_insight_serie_quotidienne"
+
+  - name: exposure_stats_posthog_visiteurs_orientes
+    description: "PostHog insight gpPFRvTu: one row per day, one column per series (raw values, without formulas)"
+    columns:
+      - name: jour
+        data_tests: [unique, not_null]
+
+  - name: exposure_stats_posthog_visiteurs_orientes_par_outil
+    description: "PostHog insight rIYEA75B: one row per day, one column per series (raw values, without formulas)"
+    columns:
+      - name: jour
+        data_tests: [unique, not_null]
+
+  - name: exposure_stats_posthog_cout_par_visiteur_oriente
+    description: "PostHog insight ZfhAlHtj: one row per day, one column per series (raw values, without formulas)"
+    columns:
+      - name: jour
+        data_tests: [unique, not_null]
+
+  - name: exposure_stats_posthog_clics_google_par_mois
+    description: "PostHog insight PFIwHHTj: one row per day, one column per series (raw values, without formulas)"
+    columns:
+      - name: jour
+        data_tests: [unique, not_null]
+
+  - name: exposure_stats_posthog_clics_google_total
+    description: "PostHog insight 25YIhWdE: one row per day, one column per series (raw values, without formulas)"
+    columns:
+      - name: jour
+        data_tests: [unique, not_null]
+
+  - name: exposure_stats_posthog_indice_retours_lieu_ferme
+    description: "PostHog insight A4ETBnPN: one row per day, one column per series (raw values, without formulas)"
+    columns:
+      - name: jour
+        data_tests: [unique, not_null]
+
+  - name: exposure_stats_posthog_taux_comprehension
+    description: "PostHog insight 7TaNEGXG (HogQL): result of the latest run of the query, columns typed"
+
+  - name: exposure_stats_posthog_evolution_taux_comprehension
+    description: "PostHog insight NTUxXDwu (HogQL): result of the latest run of the query, columns typed"
+
+  - name: exposure_stats_posthog_score_fruggr
+    description: "PostHog insight k6Pf0MZZ (HogQL): result of the latest run of the query, columns typed"
+
+  - name: exposure_stats_posthog_score_rgaa
+    description: "PostHog insight YGdYnYBO (HogQL): result of the latest run of the query, columns typed"
+
+  - name: exposure_stats_posthog_score_cyber
+    description: "PostHog insight LLHkxmGH (HogQL): result of the latest run of the query, columns typed"
+
+  - name: exposure_stats_posthog_okr_scores
+    description: "PostHog table OKR_Scores (CSV import of the RGAA, Fruggr, Cyber scores), latest snapshot"

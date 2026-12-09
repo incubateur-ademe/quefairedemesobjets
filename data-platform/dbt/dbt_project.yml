@@ -39,7 +39,19 @@ models:
   +unlogged: true
   +materialized: table
   qfdmo:
+    # PostHog OKR insights: built after each run of the posthog_okr_insights_sync DAG
+    base:
+      stats:
+        posthog:
+          +tags: ["stats", "posthog"]
+    marts:
+      stats:
+        posthog:
+          +tags: ["stats", "posthog"]
     intermediate:
+      stats:
+        posthog:
+          +tags: ["stats", "posthog"]
       ae:
         +unlogged: false
       ban:
@@ -48,6 +60,8 @@ models:
         +unlogged: false
     exposure:
       stats:
+        posthog:
+          +tags: ["stats", "posthog"]
         # for stats tables, we want to keep the historical data even if PG crashs
         +unlogged: false
         on_schema_change: "append_new_columns"
