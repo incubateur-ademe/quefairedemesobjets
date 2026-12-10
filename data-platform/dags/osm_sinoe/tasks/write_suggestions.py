@@ -51,18 +51,10 @@ SOURCE_CODE_SINOE = "ademesinoedecheteries"
 ORDRE_PARENT = 1
 ORDRE_ENFANT = 2
 
-RAISON_PARENT_NOUVEAU = (
-    "Parent réunissant les déchèteries SINOE et OSM (même ref:FR:SINOE)"
-)
-RAISON_ENFANT_RATTACHE_NOUVEAU = (
-    "Déchèterie rattachée au nouveau parent (même ref:FR:SINOE)"
-)
-RAISON_ENFANT_RATTACHE_EXISTANT = (
-    "Déchèterie OSM rattachée au parent SINOE existant (même ref:FR:SINOE)"
-)
-RAISON_PARENT_MAJ = (
-    "Attributs OSM propagés au parent SINOE existant (même ref:FR:SINOE)"
-)
+RAISON_PARENT_NOUVEAU = "Parent réunissant les déchèteries SINOE et OSM"
+RAISON_ENFANT_RATTACHE_NOUVEAU = "Déchèterie rattachée au nouveau parent"
+RAISON_ENFANT_RATTACHE_EXISTANT = "Déchèterie OSM rattachée au parent SINOE existant"
+RAISON_PARENT_MAJ = "Attributs OSM propagés au parent SINOE existant"
 RAISON_ENFANT_DEJA_LIE = "🟰 Déjà enfant du parent (rattachement de la déchèterie OSM)"
 
 # Champs dont la valeur OSM est propagée au parent par défaut (s'il y en a
@@ -156,9 +148,9 @@ def task_info_get() -> str:
     """
     return """
     #### Création des suggestions d'appairage SINOE × OSM
-    à valider dans le backoffice (Data Admin).
+    à valider dans le backoffice.
 
-    Chaque déchèterie OSM déjà présente en base (tag `ref:FR:SINOE`) est
+    Chaque déchèterie OSM déjà présente en base est
     proposée en suggestion CLUSTERING avec la déchèterie SINOE correspondante
     :
     - si le parent du SINOE existe : ses attributs OSM choisis (param
@@ -300,6 +292,12 @@ def _parents_children_counts_get(parent_ids: set[str]) -> dict[str, int]:
 def _acteurs_values_get(identifiant_uniques: set[str]) -> dict[str, dict]:
     """Valeurs (champs SINOE/OSM) de chaque acteur, depuis la base webapp.
 
+    Les acteurs OSM sont majoritairement présents en base en tant que
+    ``Acteur`` (table des acteurs importés) sans ``RevisionActeur`` associée :
+    les valeurs sont lues sur la ``RevisionActeur`` lorsqu'elle existe, sinon
+    sur l'``Acteur`` (même priorité que la résolution de l'application, la
+    révision étant la source de vérité une fois créée).
+
     Le modèle dbt ne fournissant plus que les identifiants des paires, les
     valeurs des acteurs (SINOE et OSM) sont relues dans la base webapp
     (source de vérité) au moment de l'écriture.
@@ -316,18 +314,31 @@ def _acteurs_values_get(identifiant_uniques: set[str]) -> dict[str, dict]:
         ``SINOE_VALUE_FIELDS`` / ``OSM_VALUE_FIELDS`` (dict vide si l'acteur
         n'est pas trouvé).
     """
-    from qfdmo.models import RevisionActeur
+    from qfdmo.models import Acteur, RevisionActeur
 
     if not identifiant_uniques:
         return {}
     fields = set(SINOE_VALUE_FIELDS) | set(OSM_VALUE_FIELDS)
-    acteurs = RevisionActeur.objects.filter(
-        identifiant_unique__in=identifiant_uniques
-    ).iterator()
-    return {
-        acteur.identifiant_unique: {field: getattr(acteur, field) for field in fields}
-        for acteur in acteurs
-    }
+
+    def _values_of(rows):
+        return {
+            acteur.identifiant_unique: {
+                field: getattr(acteur, field) for field in fields
+            }
+            for acteur in rows
+        }
+
+    values = _values_of(
+        RevisionActeur.objects.filter(
+            identifiant_unique__in=identifiant_uniques
+        ).iterator()
+    )
+    missing = identifiant_uniques - set(values)
+    if missing:
+        values.update(
+            _values_of(Acteur.objects.filter(identifiant_unique__in=missing).iterator())
+        )
+    return values
 
 
 def _with_db(df: pd.DataFrame) -> pd.DataFrame:
