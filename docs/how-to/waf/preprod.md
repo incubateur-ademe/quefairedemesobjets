@@ -44,7 +44,7 @@ Le seul changement : les deux domaines pointent vers waf-1 au lieu de Scalingo. 
 
 Deux étages, sur la VM `waf-1` (78.232.54.148), partagée avec les autres apps de l'incubateur :
 
-1. **Traefik**, la porte d'entrée de la VM : il présente le certificat Let's Encrypt de chaque domaine, obtenu une fois l'app passée en `live`, et aiguille vers l'app WAF de QFDMO d'après le domaine.
+1. **Traefik**, la porte d'entrée de la VM : il présente le certificat Let's Encrypt de chaque domaine, obtenu une fois les domaines de l'app passés en `https://` par `provision --apply`, et aiguille vers l'app WAF de QFDMO d'après le domaine.
 2. **L'app WAF de QFDMO** (`waf-qfdmod-preprod-1`, Caddy + Coraza + règles OWASP CRS) : elle inspecte chaque requête, bloque les attaques (403) et limite le débit par IP (429), puis transmet le reste à Scalingo.
 
 Réglages de QFDMO (raisons détaillées dans la [référence du WAF](../../reference/security/waf.md)) :
@@ -76,7 +76,7 @@ L'origine reste joignable en direct, sans passer par le WAF : son verrouillage n
 | Endroit                                                                                                 | Réglage                          | Valeur                                                                           |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------- |
 | DNS `incubateur.ademe.dev` (OVH)                                                                        | `quefairedemesdechets` et `lvao` | jour J : CNAME vers Scalingo remplacé par un A vers 78.232.54.148, sans AAAA     |
-| [`inventaire.yaml`](https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml) de waf-base | entrée `qfdmod-preprod`          | voir ci-dessous ; `live: true` le jour J                                         |
+| [`inventaire.yaml`](https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml) de waf-base | entrée `qfdmod-preprod`          | voir ci-dessous                                                                  |
 | Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UPSTREAM_QFDMOD_PREPROD`        | `https://quefairedemesobjets-preprod.osc-fr1.scalingo.io` (sans `/` final)       |
 | Coolify, projet `waf`, `production`                                                                     | app `waf-qfdmod-preprod-1`       | créée par `wafgen provision`, aucun réglage à la main                            |
 | App Scalingo `quefairedemesobjets-preprod`                                                              | domaines                         | les deux domaines restent déclarés                                               |
@@ -93,9 +93,10 @@ qfdmod-preprod:
   hosts: [quefairedemesdechets.incubateur.ademe.dev, lvao.incubateur.ademe.dev]
   host_header: visitor
   crs_plugins: []
+  live: true
 ```
 
-Sans ligne `stage`, l'app tourne sur waf-1. Sans `live`, ses domaines sont déclarés en `http://` seulement : pas de certificat, pas de trafic. `live: true` se pose le jour J, juste après la bascule DNS, en mergeant [waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36) : avant, Let's Encrypt ne peut pas valider les domaines.
+Sans ligne `stage`, l'app tourne sur waf-1. `live: true` est dans l'inventaire depuis le 10/12/2026 ([waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36)), mais n'a d'effet qu'au lancement de `wafgen provision --apply` : c'est lui qui passe les domaines de l'app de `http://` à `https://`, et Traefik demande alors les certificats. `--apply` se lance donc le jour J, après la bascule DNS : avant, Let's Encrypt ne peut pas valider les domaines.
 
 ## 4. Surveillance par waf-ops
 
@@ -127,31 +128,15 @@ Tant que le DNS pointe vers waf-1, Scalingo risque de ne plus pouvoir renouveler
 - [x] Variable d'équipe `UPSTREAM_QFDMOD_PREPROD` créée dans Coolify.
 - [x] `wafgen provision` : app `waf-qfdmod-preprod-1` créée.
 - [x] Premier déploiement : app `Running`, domaines en `http://`. Elle ne reçoit aucun trafic tant que le DNS pointe vers Scalingo.
-- [x] PR qui passe `qfdmod-preprod` en `live: true` ouverte ([waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36), 07/12/2026), rebasée sur `main` le 08/12/2026, à merger après la bascule DNS.
-- [x] Image `waf-base:local`, qui contient `wafgen`, construite sur le poste qui lance `provision` (08/12/2026).
-
-### Avant le jour J
-
-1. [ ] Pousser sur `feat/waf-incubateur` le retrait de `contacts` dans `waf/waf.yaml`. Coolify reconstruit et redéploie l'app.
+- [x] `live: true` dans l'inventaire ([waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36), mergée le 10/12/2026). Sans effet tant que `provision --apply` n'est pas lancé.
+- [x] Retrait de `contacts` dans `waf/waf.yaml`, poussé sur `feat/waf-incubateur` (08/12/2026).
+- [x] App en waf-base v2.2.0 (10/12/2026).
 
 ### Jour J, avec un dev de l'équipe
 
-Entre la bascule DNS (point 1) et la fin du déploiement (point 3), la préprod sert en HTTPS un certificat invalide : Traefik n'a pas encore de certificat pour les domaines. Enchaîner les points 1 à 3 sans attendre.
+Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod sert en HTTPS un certificat invalide : Traefik n'a pas encore de certificat pour les domaines. Enchaîner les points 2 et 3 sans attendre.
 
-1. **Bascule DNS** (OVH, zone `incubateur.ademe.dev`) : pour `quefairedemesdechets` et `lvao`, supprimer le CNAME et créer un A vers `78.232.54.148`, sans AAAA. Vérifier :
-
-   ```sh
-   nslookup quefairedemesdechets.incubateur.ademe.dev 8.8.8.8   # 78.232.54.148
-   nslookup lvao.incubateur.ademe.dev 8.8.8.8                   # 78.232.54.148
-   ```
-
-2. **Inventaire** : merger [waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36). `provision` lit l'inventaire sur `raw.githubusercontent.com`, mis en cache quelques minutes : attendre que la commande suivante affiche `live: true` avant de passer au point 3.
-
-   ```sh
-   curl -s https://raw.githubusercontent.com/incubateur-ademe/waf-base/main/inventaire.yaml | grep -A8 'qfdmod-preprod:'
-   ```
-
-3. **Provision et déploiement**, avec l'image `waf-base:local` déjà construite (à reconstruire seulement si le code de waf-base a changé depuis) :
+1. **Plan de `provision`**, avant de toucher au DNS. Il ne modifie rien.
 
    - créer un jeton d'API Coolify (équipe SecOps, Keys & Tokens, API Tokens : `read`, `write`, `read:sensitive`) ; le jeton de `waf-ops` ne suffit pas, il ne fait que lire ;
    - lancer le plan, depuis Git Bash sous Windows :
@@ -171,9 +156,32 @@ Entre la bascule DNS (point 1) et la fin du déploiement (point 3), la préprod 
        waf-base:local provision --app qfdmod-preprod
      ```
 
-     Le plan doit annoncer la seule app `waf-qfdmod-preprod-1`, avec les deux domaines passés en `https://` ;
+     Le plan doit annoncer la seule app `waf-qfdmod-preprod-1`, avec les deux domaines passés en `https://`.
 
-   - relancer la même commande avec `--apply` à la fin. Attendu : `écritures faites ; idempotence vérifiée : le second calcul ne prévoit aucun changement` ;
+2. **Bascule DNS** (OVH, zone `incubateur.ademe.dev`). Supprimer d'abord les deux CNAME (OVH refuse un A sur un nom qui porte un CNAME) :
+
+   ```text
+   lvao                  IN CNAME  quefairedemesobjets-preprod.osc-fr1.scalingo.io.
+   quefairedemesdechets  IN CNAME  quefairedemesobjets-preprod.osc-fr1.scalingo.io.
+   ```
+
+   puis créer, sans AAAA :
+
+   ```text
+   lvao                  60 IN A  78.232.54.148
+   quefairedemesdechets  60 IN A  78.232.54.148
+   ```
+
+   Ne pas toucher à `*.quefairedemesobjets` ni à `_acme-challenge.quefairedemesobjets` (gateway Scaleway). Vérifier :
+
+   ```sh
+   nslookup quefairedemesdechets.incubateur.ademe.dev 8.8.8.8   # 78.232.54.148
+   nslookup lvao.incubateur.ademe.dev 8.8.8.8                   # 78.232.54.148
+   ```
+
+3. **Apply et déploiement** :
+
+   - relancer la commande du point 1 avec `--apply` à la fin. Attendu : `écritures faites ; idempotence vérifiée : le second calcul ne prévoit aucun changement` ;
    - dans Coolify, ouvrir `waf-qfdmod-preprod-1`, cliquer sur **Deploy** et attendre `Running` ;
    - supprimer le jeton d'API.
 

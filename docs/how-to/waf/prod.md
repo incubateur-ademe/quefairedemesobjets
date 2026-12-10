@@ -1,24 +1,13 @@
 # Prod derrière le WAF de l'incubateur
 
-Ce document décrit le passage de la **prod** de Que faire de mes objets et déchets (QFDMO) derrière le WAF mutualisé de l'incubateur ADEME : les domaines concernés, ce qui diffère de la préprod, le montage Cloudflare et les étapes.
+Ce document décrit comment la prod de Que faire de mes objets et déchets (QFDMO) passe par le WAF mutualisé de l'incubateur ADEME ([waf-base](https://github.com/incubateur-ademe/waf-base)) : le montage, les réglages et les étapes. Aucune étape n'est faite.
 
-- Il suit la mise en service de la préprod, décrite dans [`preprod.md`](preprod.md), dont il reprend le WAF et ses réglages. Seules les différences sont détaillées ici.
-- La prod passe par Cloudflare (`edge: cloudflare`). Reste à trancher la façon de poser la Transform Rule (section 3), et à reprendre ce que le jour J de la préprod aura appris.
+> **Voir aussi** : [préprod derrière le WAF](preprod.md), dont la prod reprend le WAF et ses réglages ; [référence du WAF](../../reference/security/waf.md).
+
+- Cloudflare reste devant les domaines (`edge: cloudflare`). Chaque réglage Cloudflare vise les trois seuls domaines de QFDMO : les autres services des zones ne sont pas touchés.
 - Aucun secret n'est écrit ici, ni ailleurs dans le dépôt.
 
-## 1. Les domaines de la prod
-
-Relevé du 08/12/2026 :
-
-| Domaine                                                            | Rôle                                                                   | Aujourd'hui                                                     | Derrière le WAF ?               |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------- |
-| `quefairedemesdechets.ademe.fr`                                    | domaine principal (`BASE_URL`), celui des iframes chez les partenaires | CNAME vers `osc-fr1.scalingo.io`, TTL 300 s                     | oui                             |
-| `lvao.ademe.fr`                                                    | redirigé en 301 par l'app vers le domaine principal                    | CNAME vers `quefairedemesobjets.osc-fr1.scalingo.io`, TTL 300 s | oui                             |
-| `quefairedemesobjets.ademe.fr`                                     | redirigé en 301 par l'app vers le domaine principal                    | A vers les IP du routeur Scalingo, TTL 300 s                    | oui                             |
-| `www.quefairedemesdechets.ademe.fr`                                | redirigé en 301 par Cloudflare vers le domaine principal               | proxifié par Cloudflare                                         | non : n'atteint pas Scalingo    |
-| `quefairedemesdechets.fr`, `quefairedemesobjets.fr` et leurs `www` | redirigés en 301 vers les domaines `.ademe.fr`                         | serveur `ADEME-CLOUD`, zones DNS du ministère                   | non : n'atteignent pas Scalingo |
-
-Les trois domaines concernés sont dans la zone `ademe.fr`, hébergée chez Cloudflare (même zone que `tacct.ademe.fr`). Ils y sont aujourd'hui en DNS seul : Cloudflare ne les proxifie pas.
+## 1. Le chemin d'une requête
 
 Aujourd'hui :
 
@@ -34,139 +23,174 @@ Visiteur → quefairedemesdechets.ademe.fr → Cloudflare → waf-1 (78.232.54.1
            (proxifié)                       (X-Ademe-Edge) (Traefik, puis WAF)     (app Scalingo de prod)
 ```
 
-## 2. Ce qui diffère de la préprod
+Les domaines (relevé du 10/12/2026) :
 
-Même WAF et mêmes réglages, même VM waf-1, même `host_header: visitor` (imposé par le nginx de l'app, voir [`preprod.md`](preprod.md)), mode blocage. Les différences :
+| Domaine                                                            | Rôle                                                                   | Aujourd'hui                                           | Change ?                    |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------- |
+| `quefairedemesdechets.ademe.fr`                                    | domaine principal (`BASE_URL`), celui des iframes chez les partenaires | CNAME vers `osc-fr1.scalingo.io`                      | oui : A proxifié vers waf-1 |
+| `lvao.ademe.fr`                                                    | redirigé en 301 par l'app vers le domaine principal                    | CNAME vers `quefairedemesobjets.osc-fr1.scalingo.io` | oui : A proxifié vers waf-1 |
+| `quefairedemesobjets.ademe.fr`                                     | redirigé en 301 par l'app vers le domaine principal                    | CNAME vers `osc-fr1.scalingo.io` (aplati)             | oui : A proxifié vers waf-1 |
+| `www.quefairedemesdechets.ademe.fr`                                | redirigé en 301 par Cloudflare vers le domaine principal               | proxifié par Cloudflare                               | non                         |
+| `quefairedemesdechets.fr`, `quefairedemesobjets.fr` et leurs `www` | redirigés vers les domaines `.ademe.fr`                                | serveur `ADEME-CLOUD`, zones DNS du ministère         | non                         |
 
-| Point                      | Préprod                                                   | Prod                                                                |
-| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------- |
-| Entrée d'inventaire        | `qfdmod-preprod`                                          | `qfdmod`                                                            |
-| App Coolify                | `waf-qfdmod-preprod-1`                                    | `waf-qfdmod-1`                                                      |
-| Variables d'équipe Coolify | `UPSTREAM_QFDMOD_PREPROD`                                 | `UPSTREAM_QFDMOD`, `EDGE_SECRET_QFDMOD`                             |
-| Origine                    | `https://quefairedemesobjets-preprod.osc-fr1.scalingo.io` | `https://quefairedemesobjets.osc-fr1.scalingo.io`                   |
-| Domaines                   | 2, zone `incubateur.ademe.dev` (OVH)                      | 3, zone `ademe.fr` (Cloudflare)                                     |
-| Devant le WAF              | rien                                                      | Cloudflare (`edge: cloudflare`)                                     |
-| IP du visiteur pour le WAF | celle que voit Traefik                                    | `CF-Connecting-IP`, prise en compte seulement avec le secret d'edge |
-| TTL actuel                 | 60 s                                                      | 300 s : à baisser la veille                                         |
-| Branche du dossier `waf/`  | `feat/waf-incubateur`                                     | `main`, après le merge                                              |
-| Healthcheck de déploiement | domaine de la préprod                                     | domaines `.fr`, redirigés vers les domaines `.ademe.fr`             |
-| Airflow (`WEBAPP_URL`)     | `https://quefairedemesdechets.incubateur.ademe.dev`       | `https://quefairedemesdechets.ademe.fr`                             |
+Les trois premiers sont en DNS seul (non proxifiés), avec un TTL de 300 s, dans deux zones Cloudflare :
 
-## 3. Le montage Cloudflare
+- zone `ademe.fr` : `quefairedemesdechets` et `lvao` ;
+- zone `quefairedemesobjets.ademe.fr`, propre à QFDMO (mêmes serveurs DNS que `tacct.ademe.fr`) : son apex. Cette zone porte aussi `www`, `airflow`, `airflow.preprod` et `metabase`, auxquels on ne touche pas.
 
-Comme pour `tacct.ademe.fr` :
+## 2. Les trois maillons
+
+### Cloudflare (zones `ademe.fr` et `quefairedemesobjets.ademe.fr`)
 
 - **Enregistrements** : les trois domaines en A **proxifié** vers 78.232.54.148, sans AAAA.
-- **Zone en SSL Full (strict)** : Cloudflare vérifie le certificat Let's Encrypt que Traefik présente sur waf-1.
-- **« Pseudo IPv4 » coupé**, pour que `CF-Connecting-IP` garde l'IPv6 du visiteur.
-- **Transform Rule** `waf-edge-qfdmod` (phase `http_request_late_transform`) : elle pose l'en-tête `X-Ademe-Edge` avec la valeur de `EDGE_SECRET_QFDMOD`, sur les seuls hosts de QFDMO, jamais sur toute la zone : les autres origines de la zone recevraient le secret. Expression attendue par waf-base :
+- **Transform Rule `waf-edge-qfdmod`**, une par zone, posée par `wafgen provision --apply` (`edge_zones: [ademe.fr, quefairedemesobjets.ademe.fr]`), comme celle de tacct. Elle ajoute l'en-tête `X-Ademe-Edge`, avec la valeur de `EDGE_SECRET_QFDMOD`, sur les seuls domaines QFDMO de sa zone :
+  - zone `ademe.fr` : `(http.host in {"lvao.ademe.fr" "quefairedemesdechets.ademe.fr"})` ;
+  - zone `quefairedemesobjets.ademe.fr` : `(http.host in {"quefairedemesobjets.ademe.fr"})`.
 
-  ```text
-  (http.host in {"lvao.ademe.fr" "quefairedemesdechets.ademe.fr" "quefairedemesobjets.ademe.fr"})
-  ```
+  `provision` ajoute ou modifie sa seule règle, sans réécrire les autres règles de la zone.
+- **Avec ce secret**, le WAF prend l'IP du visiteur dans `CF-Connecting-IP`. Sans lui, tous les visiteurs auraient l'IP de Cloudflare et partageraient la limite par IP.
+- **Configuration Rule `qfdmo-waf`**, dans chaque zone, sur les mêmes domaines : SSL **Full (strict)**, pour que Cloudflare vérifie le certificat de Traefik. Posée par une règle plutôt que sur la zone, pour ne pas toucher aux autres services.
+- **Réglages de chaque zone**, qui s'appliqueront aux domaines QFDMO une fois proxifiés. À relever, sans les changer :
+  - Pseudo IPv4 : pas sur « Overwrite headers », sinon `CF-Connecting-IP` perd l'IPv6 du visiteur ;
+  - Rocket Loader et Email Address Obfuscation : ils modifient les pages. S'ils sont actifs, les couper pour les domaines QFDMO dans la Configuration Rule `qfdmo-waf` ;
+  - Bot Fight Mode : s'il est actif, il défiera aussi les appels qui ne viennent pas d'un navigateur (API, Airflow) ;
+  - Cache Rules et Page Rules : aucune ne doit viser ces domaines.
+- **Le secret n'atteint jamais Scalingo** : Cloudflare n'applique la règle qu'aux domaines proxifiés, qui ne le sont que vers waf-1.
 
-- **Secret d'edge** : la variable d'équipe `EDGE_SECRET_QFDMOD`, créée par `provision --apply` si elle manque. Avec ce secret, le WAF prend l'IP du visiteur dans `CF-Connecting-IP` pour la limite par IP, Coraza, les journaux et `X-Forwarded-For`. Sans lui, il prendrait l'IP de Cloudflare : les visiteurs partageraient la limite par IP.
-- **Le secret ne doit jamais partir vers Scalingo** : la règle ne s'active qu'une fois les enregistrements tournés vers waf-1.
+### WAF (VM waf-1, gérée dans Coolify)
 
-SSL Full (strict) et « Pseudo IPv4 » sont des réglages de zone, déjà requis par `tacct.ademe.fr` : à vérifier, pas à poser.
+Comme la préprod : Traefik, puis l'app WAF de QFDMO (`waf-qfdmod-1`), construite depuis le même dossier `waf/`, avec les mêmes réglages et en mode blocage. Seule différence : l'IP du visiteur vient de `CF-Connecting-IP`, reconnue grâce au secret.
 
-### Reste à trancher : qui pose la Transform Rule
+Mémoire par défaut (512 Mio) : la prod culmine à environ 35 req/s, et waf-1 tient de l'ordre de 450 à 700 req/s toutes apps confondues ([tests de charge](https://github.com/incubateur-ademe/waf-base/blob/main/docs/charge/tests-de-charge.md)).
 
-- **À la main**, comme pour tacct : les entrées `tacct` et `tacct-preprod` de l'inventaire n'ont pas d'`edge_zones`, leur règle est donc hors de waf-ops.
-- **Par `wafgen provision`**, avec `edge_zones: [ademe.fr]` dans l'entrée et un jeton d'API Cloudflare (`CLOUDFLARE_API_TOKEN`) sur la zone. `provision` pose la règle au passage en `live: true`, et waf-ops la contrôle ensuite. Mais `provision` et waf-ops signalent alors « à retirer » toute règle de la zone qui touche `X-Ademe-Edge` sans être attendue par l'inventaire. La règle manuelle de tacct le serait : il faudrait passer aussi tacct sous `edge_zones`.
+### App Scalingo (`quefairedemesobjets`, région `osc-fr1`)
 
-### Repris du jour J de la préprod
+Rien ne change sur l'app, pour les mêmes raisons que la préprod (section 2 de [`preprod.md`](preprod.md)) : `host_header: visitor`, les trois domaines restent déclarés sur l'app, et le WAF se connecte à Scalingo avec le certificat `*.osc-fr1.scalingo.io`.
 
-- **Taille des envois et appelants directs**. En prod s'y ajoutent les réutilisateurs de l'API (`/api/v1/`) et les sites partenaires qui intègrent la carte.
-- **Verrouillage de l'origine** : non décidé. Sur waf-1, il demande que waf-ops surveille le stage `prod` (section 4 de [`preprod.md`](preprod.md)).
+## 3. Les réglages, par endroit
 
-## 4. Dimensionnement
+| Endroit                                                                                                 | Réglage                    | Valeur                                                                                       |
+| ------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| Cloudflare, zone `ademe.fr`, DNS                                                                        | `quefairedemesdechets`, `lvao` | jour J : A proxifié vers 78.232.54.148, sans AAAA                                        |
+| Cloudflare, zone `quefairedemesobjets.ademe.fr`, DNS                                                    | apex `quefairedemesobjets.ademe.fr` | jour J : A proxifié vers 78.232.54.148, sans AAAA                                   |
+| Cloudflare, chacune des deux zones, Rules, Configuration Rules                                          | `qfdmo-waf`                | domaines QFDMO de la zone : SSL Full (strict)                                                |
+| Cloudflare, chacune des deux zones, Rules, Transform Rules                                              | `waf-edge-qfdmod`          | posée par `provision --apply`, aucun réglage à la main                                       |
+| Cloudflare, My Profile, API Tokens                                                                      | jeton de `provision`       | les deux zones seules : Zone Read et Transform Rules Edit ; supprimé après chaque usage       |
+| [`inventaire.yaml`](https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml) de waf-base | entrée `qfdmod`            | voir ci-dessous                                                                              |
+| Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UPSTREAM_QFDMOD`          | `https://quefairedemesobjets.osc-fr1.scalingo.io` (sans `/` final)                           |
+| Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `EDGE_SECRET_QFDMOD`       | secret, créé par `provision --apply`                                                         |
+| Coolify, projet `waf`, `production`                                                                     | app `waf-qfdmod-1`         | créée par `provision`, aucun réglage à la main                                               |
+| App Scalingo `quefairedemesobjets`                                                                      | domaines                   | les trois domaines restent déclarés                                                          |
 
-- **Trafic** : environ 2000 req/min au plus fort (≈ 35 req/s), tous visiteurs confondus. Le cache du nginx de l'app est derrière le WAF : le WAF voit toutes les requêtes que Cloudflare ne sert pas depuis son cache, tuiles IGN comprises.
-- **Capacité de waf-1** : de l'ordre de 450 à 700 req/s, toutes apps confondues ([tests de charge](https://github.com/incubateur-ademe/waf-base/blob/main/docs/charge/tests-de-charge.md) du 08/12/2026). La marge est large ; la mémoire par défaut (512 Mio) est à surveiller après la bascule.
-- **Limite par IP** : 1000 requêtes sur 10 s. Un réutilisateur de l'API qui appelle depuis une seule IP peut l'atteindre : surveiller les 429.
-- **Point unique de défaillance** : waf-1 est la seule VM du stage prod. L'[ADR 0001](https://github.com/incubateur-ademe/waf-base/blob/main/docs/adr/0001-repartiteur-de-charge-niveau-1.md) de waf-base prévoit un répartiteur de charge devant plusieurs VM : les enregistrements pointeraient alors vers l'IP du répartiteur.
+Entrée de l'inventaire waf-base :
 
-## 5. Points d'attention
+```yaml
+qfdmod:
+  repo: incubateur-ademe/quefairedemesobjets
+  platform: scalingo
+  branch: feat/waf-incubateur
+  hosts: [quefairedemesdechets.ademe.fr, lvao.ademe.fr, quefairedemesobjets.ademe.fr]
+  host_header: visitor
+  edge: cloudflare
+  edge_zones: [ademe.fr, quefairedemesobjets.ademe.fr]
+  crs_plugins: []
+  live: true
+```
 
-- **Coupure à la bascule.** Entre le passage des enregistrements vers waf-1 et le déploiement en `https://`, Traefik n'a pas encore de certificat pour les domaines : Cloudflare répond 526 (certificat d'origine invalide) pendant quelques minutes. Tout préparer avant (PR, jetons), puis enchaîner sans attendre, à une heure creuse.
-- **Cache de Cloudflare.** Il ignore `Vary`, sauf `Accept-Encoding`. Il ne met pas les pages HTML en cache par défaut. Mais une règle de cache de la zone qui le ferait mélangerait les pages servies en iframe et en navigation directe (`Vary: Sec-Fetch-Dest`) : à vérifier.
-- **Partenaires.** La carte et le formulaire sont intégrés en iframe sur des sites tiers (`iframe.js`, `carte.js`) : un faux positif du WAF casse ces intégrations. Surveiller les 403 dans les heures qui suivent la bascule.
-- **API et Airflow.** Les réutilisateurs de l'API et l'Airflow de prod passent par Cloudflare, puis par le WAF et sa limite par IP. Un appel avec l'en-tête `Expect` est bloqué (`curl` l'ajoute aux gros envois).
-- **Surveillance par waf-ops.** Comme la préprod, la prod sur waf-1 n'est surveillée qu'une fois `prod` dans `WAF_OPS_STAGES`, avec les prérequis de la section 4 de [`preprod.md`](preprod.md).
+L'entrée arrive en deux PR, comme pour la préprod : d'abord sans `live`, pour créer l'app ; puis `live: true`, mergé avant le jour J. `live: true` n'a d'effet qu'au lancement de `provision --apply` : il passe alors les domaines de l'app en `https://` et pose la Transform Rule. `--apply` se lance donc le jour J, après la bascule DNS : avant, Let's Encrypt ne peut pas valider les domaines.
 
-## 6. Retour arrière
+## 4. Surveillance par waf-ops
 
-1. Désactiver la Transform Rule `waf-edge-qfdmod`, avant tout : sinon le secret partirait vers Scalingo.
-2. Remettre les trois enregistrements relevés en section 1, en DNS seul vers Scalingo. Les enregistrements proxifiés ont un TTL fixé par Cloudflare (5 min) : la prod repart en direct sur Scalingo le temps que les caches DNS expirent.
+Comme la préprod (section 4 de [`preprod.md`](preprod.md)) : waf-ops ne surveille pas waf-1 tant que `prod` n'est pas dans `WAF_OPS_STAGES`.
 
-Rien à défaire côté Scalingo. Si la prod reste plusieurs semaines derrière le WAF, vérifier l'échéance des certificats Scalingo des trois domaines (Domains) avant un retour arrière : tant que le trafic passe par waf-1, Scalingo risque de ne plus pouvoir les renouveler.
+## 5. Retour arrière
 
-## 7. Étapes
+Dans la zone `ademe.fr` : remettre les trois enregistrements de la section 1, **en DNS seul**. Cloudflare n'applique plus la Transform Rule à ces domaines, et le secret ne part donc pas vers Scalingo. Les réponses des enregistrements proxifiés ont un TTL de 300 s : la prod repart en direct sur Scalingo en quelques minutes. Rien à défaire côté Scalingo.
 
-### Prérequis
+Si le retour arrière dure, retirer `live: true` de l'entrée d'inventaire et relancer `provision --apply`.
 
-- [ ] Préprod derrière le WAF et validée (jour J de la préprod, voir [`preprod.md`](preprod.md)).
-- [ ] Branche `feat/waf-incubateur` mergée dans `main`.
-- [ ] Pose de la Transform Rule tranchée (section 3).
-- [ ] Accès à la zone `ademe.fr` chez Cloudflare : enregistrements et Transform Rules, ou jeton d'API pour `provision`.
+Tant que le trafic passe par waf-1, Scalingo risque de ne plus pouvoir renouveler ses propres certificats pour les trois domaines. Après plusieurs semaines derrière le WAF, vérifier leur échéance dans Scalingo (Domains) avant un retour arrière.
+
+## 6. Étapes
 
 ### Avant le jour J
 
-1. [ ] **Coolify** (équipe SecOps, Shared Variables, Team wide) : créer `UPSTREAM_QFDMOD` = `https://quefairedemesobjets.osc-fr1.scalingo.io`, sans `/` final.
-2. [ ] **Inventaire waf-base**, par une PR sur `incubateur-ademe/waf-base` :
+1. [ ] **Coolify** (équipe SecOps, Shared Variables, Team wide) : créer `UPSTREAM_QFDMOD`, sans `/` final.
+2. [ ] **Inventaire** : PR sur waf-base qui ajoute l'entrée `qfdmod` de la section 3, **sans** `live`. La merger.
+3. [ ] **Provision** :
 
-   - ajouter l'entrée `qfdmod`, sans `live` :
+   - créer un jeton d'API Coolify (équipe SecOps, Keys & Tokens, API Tokens : `read`, `write`, `read:sensitive`) et un jeton d'API Cloudflare (zones `ademe.fr` et `quefairedemesobjets.ademe.fr` seules : Zone Read et Transform Rules Edit). `provision` demande le jeton Cloudflare dès que l'entrée a des `edge_zones`, même sans `live` ;
+   - lancer le plan, depuis Git Bash sous Windows :
 
-     ```yaml
-     qfdmod:
-       repo: incubateur-ademe/quefairedemesobjets
-       platform: scalingo
-       hosts:
-         [
-           quefairedemesdechets.ademe.fr,
-           lvao.ademe.fr,
-           quefairedemesobjets.ademe.fr,
-         ]
-       host_header: visitor
-       edge: cloudflare
-       # edge_zones: [ademe.fr]      # si provision pose la Transform Rule (section 3)
-       crs_plugins: []
+     ```sh
+     read -rs COOLIFY_TOKEN && export COOLIFY_TOKEN                 # coller le jeton Coolify, puis Entrée
+     read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN   # coller le jeton Cloudflare, puis Entrée
+     MSYS_NO_PATHCONV=1 docker run --rm --entrypoint /usr/bin/wafgen \
+       -e COOLIFY_TOKEN \
+       -e CLOUDFLARE_API_TOKEN \
+       -e COOLIFY_URL=https://ops.incubateur.ademe.fr \
+       -e WAF_OPS_PROJECT_UUID=hijtnn4y0ysvkpzg7mqythw1 \
+       -e WAF_OPS_ENVIRONMENT=production \
+       -e WAF_OPS_GITHUB_APP_UUID=n10a11ablvrs416jcqffjn1i \
+       -e WAF_OPS_SERVER_UUID=aqrtj9ikl1gdqsvbcxaga7t1 \
+       -e WAF_OPS_DESTINATION_UUID=tvnixtzmoevvmbiwmnlvbwhn \
+       -e WAF_OPS_VM=1 \
+       -e 'WAF_OPS_BASE_REF={{server.WAF_BASE}}' \
+       waf-base:local provision --app qfdmod
      ```
 
-   - retirer la ligne `branch: feat/waf-incubateur` de `qfdmod-preprod`, la branche étant mergée.
+     Le plan doit annoncer la seule app `waf-qfdmod-1`, avec les trois domaines en `http://`, la création de `EDGE_SECRET_QFDMOD`, et aucune règle Cloudflare posée (app pas encore en service) ;
 
-3. [ ] **`wafgen provision`**, même commande que pour la préprod (jeton d'API Coolify créé pour l'occasion), avec `--app qfdmod`, puis `--app qfdmod-preprod` pour la branche. Avec `edge_zones`, ajouter `-e CLOUDFLARE_API_TOKEN`. Le plan de `qfdmod` doit annoncer :
-   - la seule app `waf-qfdmod-1` ;
-   - les trois domaines en `http://` ;
-   - `WAF_EDGE` et `WAF_EDGE_SECRET={{team.EDGE_SECRET_QFDMOD}}`.
+   - relancer la même commande avec `--apply` à la fin.
 
-   `--apply` crée `EDGE_SECRET_QFDMOD`.
+4. [ ] **Premier déploiement** : dans Coolify, ouvrir `waf-qfdmod-1`, cliquer sur **Deploy** et attendre `Running`. Puis supprimer les deux jetons. L'app ne reçoit aucun trafic tant que le DNS pointe vers Scalingo.
+5. [ ] **Inventaire** : PR sur waf-base qui ajoute `live: true` à `qfdmod`. La merger, puis attendre que la commande suivante affiche `live: true` :
 
-4. [ ] **Premier déploiement** de `waf-qfdmod-1` dans Coolify (projet `waf`, `production`) : attendre `Running`.
-5. [ ] **Supprimer le jeton d'API** Coolify.
-6. [ ] **Ouvrir la PR** qui ajoute `live: true` à `qfdmod`, à merger après la bascule.
-7. [ ] **Règle posée à la main** : créer la Transform Rule `waf-edge-qfdmod` (section 3), **désactivée**, avec la valeur de `EDGE_SECRET_QFDMOD`.
-8. [ ] **Zone `ademe.fr`** : vérifier SSL Full (strict), « Pseudo IPv4 » coupé, et l'absence de règle de cache qui mettrait les pages HTML en cache.
-9. [ ] **La veille** : noter les enregistrements des trois domaines et baisser leur TTL à 60 s.
-10. [ ] **Liste des tests** du jour J : celle de la préprod, sur le domaine de prod, avec des comptes de test, plus une intégration chez un partenaire.
+   ```sh
+   curl -s https://raw.githubusercontent.com/incubateur-ademe/waf-base/main/inventaire.yaml | grep -A10 'qfdmod:'
+   ```
+
+6. [ ] **Cloudflare**, dans chacune des deux zones : créer la Configuration Rule `qfdmo-waf` et relever les réglages de la zone (section 2). La règle reste sans effet tant que les domaines sont en DNS seul.
 
 ### Jour J, avec un dev de l'équipe
 
-1. **Bascule DNS** (Cloudflare, zone `ademe.fr`) : remplacer les trois enregistrements par un A **proxifié** vers 78.232.54.148, sans AAAA. Cloudflare répond 526 jusqu'au point 4.
-2. **Inventaire** : merger la PR `live: true`, puis attendre que `raw.githubusercontent.com` serve l'inventaire à jour (voir la préprod).
-3. **Provision et déploiement** : jeton d'API Coolify (et Cloudflare avec `edge_zones`), `provision --app qfdmod` (plan, puis `--apply`), avec les domaines passés en `https://` et, avec `edge_zones`, la règle `waf-edge-qfdmod` posée. Puis **Deploy** de `waf-qfdmod-1`, attendre `Running`, et supprimer les jetons.
-4. **Règle posée à la main** : activer la Transform Rule `waf-edge-qfdmod`.
-5. **Vérifier** :
-   - chaque domaine répond en HTTPS, sans 526 ; `lvao.ademe.fr` et `quefairedemesobjets.ademe.fr` redirigent vers `https://quefairedemesdechets.ademe.fr/` ;
-   - `https://quefairedemesdechets.ademe.fr/__waf/ip` affiche l'IP de la personne qui teste, et non une IP de Cloudflare : preuve que le secret est reconnu ;
-   - une attaque simple est bloquée (403), comme pour la préprod.
-6. **Tests fonctionnels**, avec des comptes de test.
-7. **Surveiller** pendant l'heure qui suit : 403 et 429 dans les journaux de `waf-qfdmod-1` (Coolify, Logs), mémoire du conteneur (Coolify, Metrics), erreurs dans Sentry, requêtes de l'app (Scalingo, Metrics).
-8. En cas de problème : retour arrière (section 6).
+Entre la bascule DNS (point 2) et la fin du déploiement (point 3), Cloudflare répond 526 sur les trois domaines : Traefik n'a pas encore de certificat. Enchaîner les points 2 et 3 sans attendre, à une heure creuse.
 
-### Après
+1. **Plan de `provision`**, avant de toucher au DNS. Il ne modifie rien. Recréer les deux jetons et lancer la commande du point 3 d'« Avant le jour J », sans `--apply`. Le plan doit annoncer la seule app `waf-qfdmod-1`, avec les trois domaines passés en `https://`, et la règle `waf-edge-qfdmod` à poser dans chacune des deux zones.
+2. **Bascule DNS** (Cloudflare). Pour chaque domaine, supprimer d'abord son CNAME (section 1), puis créer un A **proxifié** vers `78.232.54.148`, sans AAAA :
+   - zone `ademe.fr` : `quefairedemesdechets` et `lvao`. Ne pas toucher à `www.quefairedemesdechets` ;
+   - zone `quefairedemesobjets.ademe.fr` : l'apex. Ne pas toucher à `www`, `airflow`, `airflow.preprod` ni `metabase`.
+3. **Apply et déploiement** :
+
+   - relancer la commande du point 1 avec `--apply` à la fin. Attendu : `écritures faites ; idempotence vérifiée : le second calcul ne prévoit aucun changement` ;
+   - dans Coolify, ouvrir `waf-qfdmod-1`, cliquer sur **Deploy** et attendre `Running` ;
+   - supprimer les deux jetons.
+
+4. **Vérifications** :
+
+   ```sh
+   curl -sI https://quefairedemesdechets.ademe.fr | head -1                    # 200, pas de 526
+   curl -sI https://lvao.ademe.fr | grep -i '^location'                       # https://quefairedemesdechets.ademe.fr/
+   curl -sI https://quefairedemesobjets.ademe.fr | grep -i '^location'        # https://quefairedemesdechets.ademe.fr/
+   curl -s https://quefairedemesdechets.ademe.fr/__waf/ip                      # IP de la personne qui teste, pas une IP de Cloudflare
+   curl -s -o /dev/null -w '%{http_code}\n' \
+     'https://quefairedemesdechets.ademe.fr/?q=%3Cscript%3Ealert(1)%3C/script%3E'   # 403
+   ```
+
+5. **Tests fonctionnels** (liste ci-dessous).
+6. **Surveiller** pendant l'heure qui suit : 403 et 429 dans les journaux de `waf-qfdmod-1` (Coolify, Logs), mémoire du conteneur (Coolify, Metrics), erreurs dans Sentry, requêtes de l'app (Scalingo, Metrics).
+7. En cas de problème : retour arrière (section 5).
+
+### Tests fonctionnels du jour J
+
+Ceux de la préprod (liste dans [`preprod.md`](preprod.md)), sur `https://quefairedemesdechets.ademe.fr`, avec des comptes de test, plus :
+
+1. Une page de partenaire qui intègre la carte ou le formulaire en iframe.
+2. L'Airflow de prod : les DAG se chargent sans erreur.
+3. Un appel à l'API depuis un serveur, hors navigateur : `curl -H "Accept: text/csv" https://quefairedemesdechets.ademe.fr/api/v1/consignes`.
+
+### Plus tard
 
 - [ ] Exclusions dans `waf/coraza/` selon les blocages constatés.
-- [ ] Verrouillage de l'origine Scalingo (non décidé).
-- [ ] Prérequis de la surveillance par waf-ops avant l'ajout de `prod` à `WAF_OPS_STAGES` (section 4 de [`preprod.md`](preprod.md)).
+- [ ] Merger `feat/waf-incubateur` dans `main`, puis retirer `branch:` des entrées `qfdmod` et `qfdmod-preprod` et relancer `provision --apply` pour les deux.
+- [ ] Verrouillage de l'origine Scalingo (non décidé ; demande que waf-ops surveille waf-1).
