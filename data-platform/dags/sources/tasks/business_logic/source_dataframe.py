@@ -29,7 +29,7 @@ def is_null_sentinel(value) -> bool:
         True if `value` is missing (or only contains missing values).
     """
     if isinstance(value, list):
-        return all((e is None) or pd.isna(e) for e in value)
+        return all(is_null_sentinel(e) for e in value)
 
     if (value is None) or pd.isna(value):
         return True
