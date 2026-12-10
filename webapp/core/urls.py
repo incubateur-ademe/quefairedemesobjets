@@ -24,7 +24,7 @@ from django.contrib.sitemaps.views import sitemap
 from django.urls import include, path
 from django.views.generic import RedirectView, TemplateView
 from qfdmd.models import Synonyme
-from sites_conformes.content_manager.urls import urlpatterns as sites_conformes_urls
+from sites_conformes.core.urls import urlpatterns as sites_conformes_urls
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail.contrib.sitemaps.sitemap_generator import Sitemap
 from wagtail.contrib.sitemaps.views import index
