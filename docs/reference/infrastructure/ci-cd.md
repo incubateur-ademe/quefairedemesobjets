@@ -30,7 +30,8 @@ To avoid this, open a stack as drafts, then mark its pull requests as ready: `gh
 
 When the top pull request is closed without merging, the new top keeps its skipped checks until its next push.
 
-On a Pull Request, only the apps matching the changed files run, the others being skipped by `review.yml`: [ci-areas.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/ci-areas.yml) maps files to areas for `dorny/paths-filter`, and an unrecognised file runs everything. In a stack, files are compared with the stack base, so the top pull request covers the whole stack. A webapp change also runs the data platform jobs, as the DAGs import the webapp, but not the other way round. `ml_deduplication` runs no CI job. Everything runs on `main`.
+On a Pull Request, only the apps matching the changed files run, the others being skipped by `review.yml`: [ci-areas.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/ci-areas.yml) maps files to areas for `dorny/paths-filter`, and an unrecognised file runs everything. In a stack, files are compared with the stack base, so the top pull request covers the whole stack. A webapp change also runs the data platform jobs, as the DAGs import the webapp, but not the other way round.
+`ml_deduplication` has no CI job in `review.yml`: its image is built separately, on pushes touching `ml_deduplication/**` and on releases, by the `🐳 ML inference image` workflow (see [ML Deduplication](../data-platform/ml-deduplication.md)). Everything runs on `main`.
 
 The required check is `✅ CI`: it fails if a CI job failed or was cancelled, and passes if they were skipped. Requiring the jobs themselves would let a pull request merge with a failed linter, as a skipped job counts as passed.
 

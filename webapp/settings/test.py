@@ -31,7 +31,7 @@ CACHES = {
 # that never commits, so on-commit enqueueing would never fire.
 TASKS = {
     "default": {
-        "BACKEND": "django_tasks.backends.immediate.ImmediateBackend",
+        "BACKEND": "django.tasks.backends.immediate.ImmediateBackend",
         "ENQUEUE_ON_COMMIT": False,
     }
 }
