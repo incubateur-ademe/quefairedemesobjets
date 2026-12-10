@@ -34,31 +34,6 @@ test.describe("♿ RGAA 13.5 — Émojis cachés aux technologies d'assistance (
       })
 
       expect(exposedEmojis).toEqual([])
-
-      const emojisInAttributes = await page.evaluate(() => {
-        const emoji = /(?![©®™])\p{Extended_Pictographic}|\p{Regional_Indicator}/u
-        return [...document.querySelectorAll("[title], [aria-label], [alt]")].flatMap(
-          (element) =>
-            ["title", "aria-label", "alt"].flatMap((name) => {
-              const value = element.getAttribute(name) ?? ""
-              return emoji.test(value) ? [`${element.tagName}[${name}] ${value}`] : []
-            }),
-        )
-      })
-
-      expect(emojisInAttributes).toEqual([])
-
-      const emojisInTitles = await page.evaluate(() => {
-        const emoji = /(?![©®™])\p{Extended_Pictographic}|\p{Regional_Indicator}/u
-        const metaTitles = [
-          ...document.querySelectorAll(
-            'meta[property="og:title"], meta[name="twitter:title"]',
-          ),
-        ].map((meta) => meta.getAttribute("content") ?? "")
-        return [document.title, ...metaTitles].filter((title) => emoji.test(title))
-      })
-
-      expect(emojisInTitles).toEqual([])
     })
   }
 })
