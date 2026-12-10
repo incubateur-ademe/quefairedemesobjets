@@ -28,16 +28,17 @@ re-seeded from the other source whenever the label is added or removed
 
 ## Decisions
 
-| Topic               | Decision                                 | Rationale                                                                                                                                                                                                                      |
-| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Env keying          | **PR number** (`pr-<n>`)                 | Stable URL across pushes, one env per PR, destroyed on close.                                                                                                                                                                  |
-| Trigger             | **Label-gated** (`preview` label)        | Each up run builds a Docker image and seeds a DB: real cost, several minutes. Labeling opts a PR in.                                                                                                                           |
-| Hostname            | **Scaleway generated domain**            | No DNS to manage. The hostname derives from the PR number and is the only `ALLOWED_HOSTS` entry; the probes are answered before the host check.                                                                                |
-| Container namespace | **Dedicated `qfdmod-preview` namespace** | Isolation from preprod; the cleanup cron can list it exhaustively.                                                                                                                                                             |
-| DB seeding          | **`pg_dump` sample DB → `pg_restore`**   | Realistic data on the carte from the preprod sample database.                                                                                                                                                                  |
-| Isoprod seeding     | **Latest Scaleway backup of prod**       | With `preview:isoprod`, the seed downloads the most recent ready backup of the `webapp` database of `lvao-prod-webapp` (one is taken every 24 h) instead of creating one: no extra load on production, data at most a day old. |
-| Teardown            | **Scaleway CLI by naming convention**    | No terraform state needed to destroy, so a failed or partial apply can always be cleaned up. `preview_destroy.sh` is shared by destroy-on-close and the nightly GC.                                                            |
-| GC rule             | **PR state, not resource age**           | A preview is wanted iff its PR is open and labeled `preview`. Closed PRs get a 24h grace so a reopened PR keeps its environment.                                                                                               |
+| Topic               | Decision                                             | Rationale                                                                                                                                                                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Env keying          | **PR number** (`pr-<n>`)                             | Stable URL across pushes, one env per PR, destroyed on close.                                                                                                                                                                                                                                                                                           |
+| Trigger             | **Label-gated** (`preview` label), 5 at most         | Each up run builds a Docker image and seeds a DB: real cost, several minutes. Labeling opts a PR in. A 6th preview is refused (`capacity` job of `preview-up.yml`); existing ones are always updated.                                                                                                                                                   |
+| Hostname            | **Scaleway generated domain**                        | No DNS to manage. The hostname derives from the PR number and is the only `ALLOWED_HOSTS` entry; the probes are answered before the host check.                                                                                                                                                                                                         |
+| Custom hostname     | **`pr-<n>.<preview_domain>` on the preprod gateway** | `pr-<n>.incubateur.ademe.dev`, on once `webapp_enabled` is set in `preprod/env.hcl`. One server block of the preprod gateway serves every PR (no gateway redeploy per PR); each PR only attaches its domain to the gateway container, for its certificate (50 per container at most: beyond, the preview stays on its Scaleway address with a warning). |
+| Container namespace | **Dedicated `qfdmod-preview` namespace**             | Isolation from preprod; the cleanup cron can list it exhaustively.                                                                                                                                                                                                                                                                                      |
+| DB seeding          | **`pg_dump` sample DB → `pg_restore`**               | Realistic data on the carte from the preprod sample database.                                                                                                                                                                                                                                                                                           |
+| Isoprod seeding     | **Latest Scaleway backup of prod**                   | With `preview:isoprod`, the seed downloads the most recent ready backup of the `webapp` database of `lvao-prod-webapp` (one is taken every 24 h) instead of creating one: no extra load on production, data at most a day old.                                                                                                                          |
+| Teardown            | **Scaleway CLI by naming convention**                | No terraform state needed to destroy, so a failed or partial apply can always be cleaned up. `preview_destroy.sh` is shared by destroy-on-close and the nightly GC.                                                                                                                                                                                     |
+| GC rule             | **PR state, not resource age**                       | A preview is wanted iff its PR is open and labeled `preview`. Closed PRs get a 24h grace so a reopened PR keeps its environment.                                                                                                                                                                                                                        |
 
 ## Architecture
 
@@ -64,13 +65,17 @@ Per-PR resources (state: lvao-terraform-state/preview/pr-<n>/…):
 │                   1-day object expiry; container reuses the
 │                   project-wide SCW key (no bucket-scoped IAM key,
 │                   see Limitations)
-└── container       serverless container in the shared
-                    qfdmod-preview namespace, described by
-                    _envcommon/webapp_container.hcl like preprod
-                    and prod, min_scale=0,
-                    tagged preview / preview-pr-<n>
-                    (isoprod: min_scale=1, 2 vCPU, extra tag
-                    preview-isoprod)
+├── container       serverless container in the shared
+│                   qfdmod-preview namespace, described by
+│                   _envcommon/webapp_container.hcl like preprod
+│                   and prod, min_scale=0,
+│                   tagged preview / preview-pr-<n>
+│                   (isoprod: min_scale=1, 2 vCPU, extra tag
+│                   preview-isoprod)
+└── gateway_domain  pr-<n>.<preview_domain> attached to the preprod
+                    gateway container, applied apart: a failure
+                    leaves a warning, not a failed deploy (nothing
+                    while preview_domain is empty)
 
 Shared (one-time):
 └── qfdmod-preview container namespace
@@ -86,7 +91,7 @@ the materialised directory path through `root.hcl` — the per-PR stacks
 carry no backend overrides.
 
 Teardown does not use terragrunt: `scripts/infrastructure/preview_destroy.sh`
-finds the container, database, user, bucket and state objects of a PR by
+finds the gateway domain, container, database, user, bucket and state objects of a PR by
 name and deletes them with the `scw`/`aws` CLIs. It is idempotent and takes
 `--dry-run`. Three paths call it:
 
@@ -167,7 +172,10 @@ On a test PR:
   worker.
 - Production is still served by Scalingo; the same image runs the Scaleway
   containers of preprod and prod, see [CI/CD](ci-cd.md#webapp-on-scaleway).
-- Served on the Scaleway-generated domain; no custom URLs.
+- Custom URLs (`pr-<n>.<preview_domain>`) need the wildcard CNAME
+  `*.<preview_domain>` pointing at the preprod gateway. Scaleway issues one
+  certificate per custom domain (HTTP-01, no wildcard certificate), 50 per
+  container at most.
 - No bucket-scoped IAM key for the media bucket: the CI Terraform credentials
   (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY`) lack IAM write permission, so the
   container reuses those project-wide credentials for S3 access instead of a

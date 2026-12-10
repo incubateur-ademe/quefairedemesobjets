@@ -29,4 +29,10 @@ locals {
     "lvao.incubateur.ademe.dev",
     "quefairedemesobjets.incubateur.ademe.dev",
   ]
+
+  # The gateway also serves the previews at https://pr-<n>.<preview_domain>,
+  # with webapp_enabled only. Set it once the wildcard CNAME
+  # *.<preview_domain> points at the gateway (output domain_name of
+  # nginx_containers). Empty: previews only on their Scaleway address.
+  preview_domain = local.webapp_enabled ? "incubateur.ademe.dev" : ""
 }

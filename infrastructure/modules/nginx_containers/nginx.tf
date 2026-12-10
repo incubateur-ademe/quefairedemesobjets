@@ -23,6 +23,11 @@ locals {
     WEBAPP_ENVIRONMENT  = var.webapp.environment
     WEBAPP_SERVER_NAMES = join(" ", var.webapp.server_names)
   }
+
+  previews_environment_variables = var.previews == null ? {} : {
+    WEBAPP_PREVIEW_DOMAIN   = var.previews.domain
+    WEBAPP_PREVIEW_UPSTREAM = var.previews.upstream
+  }
 }
 
 resource "scaleway_container" "nginx" {
@@ -50,9 +55,18 @@ resource "scaleway_container" "nginx" {
     timeout           = "10s"
   }
 
+  lifecycle {
+    precondition {
+      # 45-render-webapp.sh renders the previews only next to the webapp
+      condition     = var.previews == null || var.webapp != null
+      error_message = "previews needs webapp: the preview server reuses the webapp rendering."
+    }
+  }
+
   environment_variables = merge(
     local.route_environment_variables,
     local.webapp_environment_variables,
+    local.previews_environment_variables,
   )
 }
 
