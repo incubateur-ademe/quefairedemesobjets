@@ -1,15 +1,17 @@
 """DAG of suggestions SINOE × OSM.
 
-Appaire les déchèteries OSM déjà présentes en base (tag ``ref:FR:SINOE``)
-aux déchèteries SINOE correspondantes, via le modèle dbt ``int_osm_sinoe``
+Clusterise les déchèteries OSM déjà présentes en base (objets OSM avec le
+tag ``ref:FR:SINOE``) aux acteurs déchèteries SINOE correspondantes, via le
+modèle dbt ``int_osm_sinoe``
 (jointure sur l'identifiant SINOE), puis écrit 1 SuggestionGroupe
-CLUSTERING par paire (parent SINOE conservé, enfant OSM rattaché) à
-valider dans le backoffice (Data Admin).
-
-DAG autonome et léger (uniquement dbt + écriture des suggestions). À
-déclencher après le DAG d'ingestion OSM (``osm_extract_load``) pour
-disposer de candidats frais. Les paires déjà liées sont ignorées :
-le DAG reste idempotent d'une exécution à l'autre.
+CLUSTERING par paire à valider dans le backoffice. Trois cas par paire :
+- l'acteur OSM a déjà un parent en base (``is_already_linked``) : paire ignorée,
+  le DAG reste idempotent d'une exécution à l'autre ;
+- le SINOE a déjà un parent : l'OSM est rattaché au parent SINOE existant ;
+- sinon : un nouveau parent réunissant SINOE + OSM est créé (attributs fusionnés,
+  valeur OSM propagée selon le param ``osm_attributes_to_propagate``).
+À déclencher après le DAG d'ingestion OSM (``osm_extract_load``) pour
+disposer de candidats à jour.
 """
 
 from airflow.sdk import Param, dag
@@ -19,7 +21,10 @@ from osm_sinoe.tasks.dbt import (
     osm_sinoe_dbt_run_task,
     osm_sinoe_dbt_test_task,
 )
-from osm_sinoe.tasks.write_suggestions import osm_sinoe_write_suggestions_task
+from osm_sinoe.tasks.write_suggestions import (
+    OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT,
+    osm_sinoe_write_suggestions_task,
+)
 from shared.config.dbt_commands import DBT_RUN, DBT_TEST
 from shared.config.start_dates import START_DATES
 from shared.config.tags import TAGS
@@ -31,8 +36,7 @@ PARAMS = {
         False,
         type="boolean",
         description_md="""🚱 Si coché, aucune écriture ne sera effectuée
-                (ni normalisation DBT, ni suggestions). Ceci permet de
-                tester le DAG rapidement sans rien casser.""",
+                (ni normalisation DBT, ni suggestions).""",
     ),
     "run_dbt": Param(
         True,
@@ -59,9 +63,19 @@ PARAMS = {
     "generate_suggestions": Param(
         True,
         type="boolean",
-        description_md="""🎯 Si coché, crée les suggestions d'appairage
-                SINOE × OSM (SuggestionGroupe CLUSTERING) à valider dans
-                le backoffice (Data Admin).""",
+        description_md="""🎯 Si coché, crée les suggestions d'association des
+                données acteurs SINOE × OSM (SuggestionGroupe CLUSTERING) à
+                valider dans le backoffice (Data Admin).""",
+    ),
+    "osm_attributes_to_propagate": Param(
+        OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT,
+        type=["array"],
+        examples=OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT,
+        description_md="""📡 Champs dont la valeur OSM est propagée au parent,
+            s'il y en a une ; sinon c'est la valeur SINOE qui est conservée.
+            Un champ non listé est toujours repris de SINOE (l'OSM est ignoré
+            sur ce champ). Ne concerne que le parent à créer (le SINOE déjà
+            rattaché à un parent n'est pas modifié).""",
     ),
 }
 

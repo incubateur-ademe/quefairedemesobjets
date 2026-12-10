@@ -2,18 +2,21 @@
 
 Les paires ``int_osm_sinoe`` (dbt) relient chaque déchèterie OSM déjà
 présente en base à la déchèterie SINOE correspondante (tag ref:FR:SINOE).
-Chaque paire est écrite comme 1 SuggestionGroupe de type action
-CLUSTERING, avec 2 SuggestionUnitaires :
+Chaque paire est écrite comme 1 SuggestionGroupe de type action CLUSTERING,
+avec 3 cas :
 
-- parent conservé : ``ParentRevisionActeur`` sans champ ni valeur, pour que
-  le changement existe (change ``ChangeActeurKeepAsParent``) ;
-- enfant rattaché : ``RevisionActeur`` avec ``parent_id`` = identifiant
-  unique de la déchèterie SINOE (change ``ChangeActeurUpdateParentId``).
-
-Les paires déjà liées (``is_already_linked``) sont ignorées : le DAG reste
-idempotent d'une exécution à l'autre.
+- l'acteur OSM a déjà un parent en base (``is_already_linked``) : la paire
+  est ignorée (le DAG reste idempotent d'une exécution à l'autre) ;
+- la déchèterie SINOE a déjà un parent : l'acteur OSM rejoint ce parent
+  existant (ChangeActeurVerifyRevision pour le SINOE, déjà enfant, et
+  ChangeActeurUpdateParentId pour l'OSM) ;
+- sinon : un nouveau parent (ChangeActeurCreateAsParent) réunissant le SINOE
+  et l'OSM est créé, avec les attributs fusionnés — la valeur OSM est
+  propagée pour chaque champ d'``osm_attributes_to_propagate`` (sinon la
+  valeur SINOE) — puis les deux acteurs sont rattachés à ce nouveau parent.
 """
 
+import json
 import logging
 import os
 
@@ -21,6 +24,9 @@ import numpy as np
 import pandas as pd
 from airflow.sdk import get_current_context, task
 from airflow.sdk.exceptions import AirflowSkipException
+from cluster.tasks.business_logic.cluster_acteurs_parents_choose_new import (
+    parent_id_generate,
+)
 from sqlalchemy import create_engine, make_url
 from utils import logging_utils as log
 
@@ -29,8 +35,9 @@ logger = logging.getLogger(__name__)
 MODELE_REVISION_ACTEUR = "RevisionActeur"
 MODELE_PARENT_REVISION_ACTEUR = "ParentRevisionActeur"
 
-CHANGE_KEEP_AS_PARENT = "acteur_keep_as_parent"
+CHANGE_CREATE_AS_PARENT = "acteur_create_as_parent"
 CHANGE_UPDATE_PARENT_ID = "acteur_update_parent_id"
+CHANGE_VERIFY_REVISION = "acteur_verify_presence_in_revision"
 
 SOURCE_CODE_OSM = "osm"
 SOURCE_CODE_SINOE = "ademesinoedecheteries"
@@ -40,8 +47,58 @@ SOURCE_CODE_SINOE = "ademesinoedecheteries"
 ORDRE_PARENT = 1
 ORDRE_ENFANT = 2
 
-RAISON_PARENT = "Déchèterie SINOE conservée comme parent de la déchèterie OSM"
-RAISON_ENFANT = "Déchèterie OSM à rattacher à la déchèterie SINOE (même ref:FR:SINOE)"
+RAISON_PARENT_NOUVEAU = (
+    "Parent réunissant les déchèteries SINOE et OSM (même ref:FR:SINOE)"
+)
+RAISON_ENFANT_RATTACHE_NOUVEAU = (
+    "Déchèterie rattachée au nouveau parent (même ref:FR:SINOE)"
+)
+RAISON_ENFANT_RATTACHE_EXISTANT = (
+    "Déchèterie OSM rattachée au parent SINOE existant (même ref:FR:SINOE)"
+)
+RAISON_ENFANT_DEJA_LIE = "🟰 Déjà enfant du parent (rattachement de la déchèterie OSM)"
+
+# Champs dont la valeur OSM est propagée au parent par défaut (s'il y en a
+# une), sinon la valeur SINOE est conservée. Configurable au lancement du DAG
+# via le param ``osm_attributes_to_propagate``.
+OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT = [
+    "nom",
+    "nom_commercial",
+    "adresse",
+    "code_postal",
+    "ville",
+    "telephone",
+    "siret",
+    "email",
+    "url",
+    "horaires_osm",
+    "latitude",
+    "longitude",
+]
+
+# Champs candidats du parent à créer, fusionnés depuis la paire SINOE × OSM.
+# Pour chaque champ, la valeur OSM est propagée s'il est listé dans
+# ``osm_attributes_to_propagate`` et que la valeur OSM est non vide ; sinon
+# c'est la valeur SINOE qui est conservée (lorsqu'elle est non vide). Un
+# champ non listé ne reprend donc jamais l'OSM. ``public_accueilli`` n'existe
+# que côté SINOE (l'OSM ne le porte jamais dans int_osm_sinoe).
+PARENT_FIELDS = [
+    "nom",
+    "nom_commercial",
+    "adresse",
+    "code_postal",
+    "ville",
+    "telephone",
+    "siret",
+    "email",
+    "url",
+    "horaires_osm",
+    "latitude",
+    "longitude",
+    "public_accueilli",
+]
+
+ACTEUR_TYPE_DECHETERIE = "decheterie"
 
 # Colonnes du dataframe de paires utilisées par la préparation des groupes.
 READ_COLUMNS = [
@@ -55,6 +112,11 @@ READ_COLUMNS = [
     "osm_ville",
     "osm_latitude",
     "osm_longitude",
+    "osm_telephone",
+    "osm_email",
+    "osm_url",
+    "osm_siret",
+    "osm_horaires_osm",
     "sinoe_identifiant_unique",
     "sinoe_identifiant_externe",
     "sinoe_nom",
@@ -62,6 +124,9 @@ READ_COLUMNS = [
     "sinoe_code_postal",
     "sinoe_ville",
     "sinoe_siret",
+    "sinoe_telephone",
+    "sinoe_public_accueilli",
+    "sinoe_parent_id",
     "osm_parent_id",
     "is_already_linked",
 ]
@@ -80,8 +145,13 @@ def task_info_get() -> str:
     à valider dans le backoffice (Data Admin).
 
     Chaque déchèterie OSM déjà présente en base (tag `ref:FR:SINOE`) est
-    proposée comme enfant de la déchèterie SINOE correspondante, via un
-    regroupement (CLUSTERING) : parent conservé + rattachement de l'enfant.
+    proposée en suggestion CLUSTERING avec la déchèterie SINOE correspondante
+    :
+    - si le SINOE a déjà un parent : rattachement de l'OSM au parent SINOE
+      existant ;
+    - sinon : création d'un nouveau parent réunissant SINOE + OSM (attributs
+      fusionnés, valeur OSM propagée selon le param
+      `osm_attributes_to_propagate`).
     Les paires déjà liées sont ignorées (idempotence).
     """
 
@@ -110,6 +180,26 @@ def _json_ready(value):
         return None
     if isinstance(value, (str, int, float, bool)):
         return value
+    return str(value)
+
+
+def _value_is_empty(value) -> bool:
+    """True quand une valeur ne peut pas être propagée (None, vide ou NaN)."""
+    if value is None:
+        return True
+    if isinstance(value, float) and pd.isna(value):
+        return True
+    if isinstance(value, str):
+        return value.strip() == ""
+    return False
+
+
+def _valeur_to_str(value) -> str:
+    """SuggestionUnitaire.valeurs are strings."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, dict)):
+        return json.dumps(value)
     return str(value)
 
 
@@ -150,30 +240,164 @@ def _metadata_get(df: pd.DataFrame) -> dict:
     Returns
     -------
     dict
-        The metadata generated (counts of proposed / already linked / new
-        pairs).
+        The metadata generated (counts of proposed / already linked pairs,
+        of rattachements to an existing SINOE parent and of new parents to
+        create).
     """
     total = len(df)
-    already_linked = bool(total) and df["is_already_linked"].sum()
+    already_linked = int(df["is_already_linked"].fillna(False).sum()) if total else 0
+    if total:
+        df_new = df[~df["is_already_linked"].fillna(False)]
+        n_rattachement_existant = int(df_new["sinoe_parent_id"].notna().sum())
+        n_nouvelles = len(df_new)
+        n_nouveau_parent = n_nouvelles - n_rattachement_existant
+    else:
+        n_rattachement_existant = 0
+        n_nouveau_parent = 0
+        n_nouvelles = 0
     return {
         "1) 🏷 Nombre de paires SINOE × OSM": total,
-        "2) 🔗 Nombre de paires déjà liées (ignorées)": int(already_linked or 0),
-        "3) 🎯 Nombre de nouvelles paires (suggestions)": max(
-            total - int(already_linked or 0), 0
+        "2) 🔗 Nombre de paires déjà liées (ignorées)": already_linked,
+        "3) ➕ Nombre de nouveaux parents à créer": n_nouveau_parent,
+        "4) 🔀 Nombre de rattachements à un parent SINOE existant": (
+            n_rattachement_existant
         ),
+        "5) 🎯 Nombre de nouvelles paires (suggestions)": n_nouvelles,
     }
 
 
-def _prepare_groupe(row: pd.Series) -> dict | None:
-    """Prepare 1 groupe (without writing it) for 1 pair SINOE × OSM.
+def _parent_data_new(row: pd.Series, attributes_to_propagate: list[str]) -> dict:
+    """Attributs (sans ``source_id``) du parent à créer, fusionnés de la paire.
 
-    Skips the pairs whose OSM acteur is already a child of the SINOE parent
-    (``is_already_linked``).
+    Pour chaque champ de ``PARENT_FIELDS``, la valeur OSM n'est retenue que
+    s'il figure dans ``attributes_to_propagate`` et que la valeur OSM est non
+    vide ; sinon c'est la valeur SINOE qui est conservée (lorsqu'elle existe).
+    Un champ non listé ne reprend donc jamais l'OSM. ``acteur_type`` est fixé
+    à ``decheterie`` et les valeurs vides ne sont pas transmises.
 
     Parameters
     ----------
     row : pd.Series
         One row of the pairs dataframe.
+    attributes_to_propagate : list[str]
+        Attributes (without the ``osm_``/``sinoe_`` prefix) whose OSM value
+        is propagated to the parent when present.
+
+    Returns
+    -------
+    dict
+        The parent attributes ready to be written as the ``champs`` /
+        ``valeurs`` of the parent unitaires.
+    """
+    data: dict = {"acteur_type": ACTEUR_TYPE_DECHETERIE}
+    for field in PARENT_FIELDS:
+        if field in attributes_to_propagate:
+            osm_value = row.get(f"osm_{field}")
+            if not _value_is_empty(osm_value):
+                data[field] = osm_value
+                continue
+        sinoe_value = row.get(f"sinoe_{field}")
+        if not _value_is_empty(sinoe_value):
+            data[field] = sinoe_value
+    return data
+
+
+def _unitaires_parent_data(parent_id: str, data: dict, raison: str) -> list[dict]:
+    """1 SuggestionUnitaire parent par champ des données du parent à créer.
+
+    ``latitude`` / ``longitude`` sont groupées dans le même unitaire (champ
+    groupé de l'application). Chaque unitaire est de change
+    CREATE_AS_PARENT.
+
+    Parameters
+    ----------
+    parent_id : str
+        Identifiant unique du parent à créer.
+    data : dict
+        Attributs du parent à créer (:func:`_parent_data_new`).
+    raison : str
+        Raison affichée du changement.
+
+    Returns
+    -------
+    list[dict]
+        The parent unitaires (one per field, coordinates grouped).
+    """
+    champs_groupes = []
+    if "latitude" in data and "longitude" in data:
+        champs_groupes.append(["latitude", "longitude"])
+    champs_traites = {"latitude", "longitude"} if champs_groupes else set()
+    champs_groupes += [[champ] for champ in data if champ not in champs_traites]
+    if not champs_groupes:
+        # No data: one unitaire without field so the change exists
+        champs_groupes = [[]]
+    return [
+        {
+            "modele": MODELE_PARENT_REVISION_ACTEUR,
+            "identifiant_unique": parent_id,
+            "champs": champs,
+            "valeurs": [_valeur_to_str(data[champ]) for champ in champs],
+            "ordre": ORDRE_PARENT,
+            "raison": raison,
+            "parametres": {"change_model_name": CHANGE_CREATE_AS_PARENT},
+        }
+        for champs in champs_groupes
+    ]
+
+
+def _acteur_sinoe(row: pd.Series) -> dict:
+    """Snapshot of the SINOE acteur for the groupe contexte."""
+    return {
+        "identifiant_unique": str(row["sinoe_identifiant_unique"]),
+        "source_code": SOURCE_CODE_SINOE,
+        "nom": row["sinoe_nom"],
+        "adresse": row["sinoe_adresse"],
+        "code_postal": row["sinoe_code_postal"],
+        "ville": row["sinoe_ville"],
+        "siret": row["sinoe_siret"],
+        "telephone": row.get("sinoe_telephone"),
+        "public_accueilli": row.get("sinoe_public_accueilli"),
+    }
+
+
+def _acteur_osm(row: pd.Series) -> dict:
+    """Snapshot of the OSM acteur for the groupe contexte."""
+    return {
+        "identifiant_unique": str(row["osm_identifiant_unique"]),
+        "source_code": SOURCE_CODE_OSM,
+        "nom": row["osm_nom"],
+        "nom_commercial": row["osm_nom_commercial"],
+        "adresse": row["osm_adresse"],
+        "code_postal": row["osm_code_postal"],
+        "ville": row["osm_ville"],
+        "telephone": row.get("osm_telephone"),
+        "email": row.get("osm_email"),
+        "url": row.get("osm_url"),
+        "siret": row.get("osm_siret"),
+        "horaires_osm": row.get("osm_horaires_osm"),
+        "latitude": row["osm_latitude"],
+        "longitude": row["osm_longitude"],
+    }
+
+
+def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict | None:
+    """Prepare 1 groupe (without writing it) for 1 pair SINOE × OSM.
+
+    Skips the pairs whose OSM acteur already has a parent in base
+    (``is_already_linked``). Then:
+
+    - the SINOE acteur already has a parent (``sinoe_parent_id``): the OSM
+      acteur is attached to this existing parent, with no parent data change;
+    - otherwise: a new deterministic parent is created, reuniting the SINOE
+      and OSM acteurs, with the merged attributes (per
+      ``attributes_to_propagate``, ``source_id`` excluded).
+
+    Parameters
+    ----------
+    row : pd.Series
+        One row of the pairs dataframe.
+    attributes_to_propagate : list[str]
+        Attributes whose OSM value is propagated to a new parent when present.
 
     Returns
     -------
@@ -191,88 +415,129 @@ def _prepare_groupe(row: pd.Series) -> dict | None:
     cluster_id = str(row["cluster_id"])
     sinoe_iu = str(row["sinoe_identifiant_unique"])
     osm_iu = str(row["osm_identifiant_unique"])
+    titre = f"SINOE × OSM : {row['sinoe_nom']} / {row['osm_nom']}"
 
-    unitaires = [
-        {
-            "modele": MODELE_PARENT_REVISION_ACTEUR,
-            "identifiant_unique": sinoe_iu,
-            "champs": [],
-            "valeurs": [],
-            "ordre": ORDRE_PARENT,
-            "raison": RAISON_PARENT,
-            "parametres": {"change_model_name": CHANGE_KEEP_AS_PARENT},
-        },
-        {
-            "modele": MODELE_REVISION_ACTEUR,
-            "identifiant_unique": osm_iu,
-            "champs": ["parent_id"],
-            "valeurs": [sinoe_iu],
-            "ordre": ORDRE_ENFANT,
-            "raison": RAISON_ENFANT,
-            "parametres": {"change_model_name": CHANGE_UPDATE_PARENT_ID},
-        },
-    ]
+    if not _value_is_empty(row.get("sinoe_parent_id")):
+        # (b) Le SINOE a déjà un parent : l'OSM rejoint ce parent existant.
+        parent_id = str(row.get("sinoe_parent_id"))
+        unitaires = [
+            {
+                "modele": MODELE_REVISION_ACTEUR,
+                "identifiant_unique": sinoe_iu,
+                "champs": ["parent_id"],
+                "valeurs": [parent_id],
+                "ordre": ORDRE_ENFANT,
+                "raison": RAISON_ENFANT_DEJA_LIE,
+                "parametres": {"change_model_name": CHANGE_VERIFY_REVISION},
+            },
+            {
+                "modele": MODELE_REVISION_ACTEUR,
+                "identifiant_unique": osm_iu,
+                "champs": ["parent_id"],
+                "valeurs": [parent_id],
+                "ordre": ORDRE_ENFANT,
+                "raison": RAISON_ENFANT_RATTACHE_EXISTANT,
+                "parametres": {"change_model_name": CHANGE_UPDATE_PARENT_ID},
+            },
+        ]
+        acteurs = [
+            {
+                **_acteur_sinoe(row),
+                "change_model_name": CHANGE_VERIFY_REVISION,
+                "change_reason": RAISON_ENFANT_DEJA_LIE,
+                "change_order": ORDRE_ENFANT,
+            },
+            {
+                **_acteur_osm(row),
+                "change_model_name": CHANGE_UPDATE_PARENT_ID,
+                "change_reason": RAISON_ENFANT_RATTACHE_EXISTANT,
+                "change_order": ORDRE_ENFANT,
+            },
+        ]
+        metadata_groupe = {
+            "nombre_acteurs": 2,
+            "nombre_parents_a_creer": 0,
+            "nombre_enfants_a_rattacher": 1,
+        }
+    else:
+        # (c) Le SINOE n'a pas de parent : création d'un nouveau parent
+        # réunissant les deux acteurs, attributs fusionnés.
+        parent_id = parent_id_generate([sinoe_iu, osm_iu])
+        unitaires = _unitaires_parent_data(
+            parent_id=parent_id,
+            data=_parent_data_new(row, attributes_to_propagate),
+            raison=RAISON_PARENT_NOUVEAU,
+        )
+        unitaires += [
+            {
+                "modele": MODELE_REVISION_ACTEUR,
+                "identifiant_unique": identifiant_unique,
+                "champs": ["parent_id"],
+                "valeurs": [parent_id],
+                "ordre": ORDRE_ENFANT,
+                "raison": RAISON_ENFANT_RATTACHE_NOUVEAU,
+                "parametres": {"change_model_name": CHANGE_UPDATE_PARENT_ID},
+            }
+            for identifiant_unique in [sinoe_iu, osm_iu]
+        ]
+        acteurs = [
+            {
+                "identifiant_unique": parent_id,
+                "source_code": None,
+                "change_model_name": CHANGE_CREATE_AS_PARENT,
+                "change_reason": RAISON_PARENT_NOUVEAU,
+                "change_order": ORDRE_PARENT,
+            },
+            {
+                **_acteur_sinoe(row),
+                "change_model_name": CHANGE_UPDATE_PARENT_ID,
+                "change_reason": RAISON_ENFANT_RATTACHE_NOUVEAU,
+                "change_order": ORDRE_ENFANT,
+            },
+            {
+                **_acteur_osm(row),
+                "change_model_name": CHANGE_UPDATE_PARENT_ID,
+                "change_reason": RAISON_ENFANT_RATTACHE_NOUVEAU,
+                "change_order": ORDRE_ENFANT,
+            },
+        ]
+        metadata_groupe = {
+            "nombre_acteurs": 2,
+            "nombre_parents_a_creer": 1,
+            "nombre_enfants_a_rattacher": 2,
+        }
 
     contexte = _json_ready(
         {
             "cluster_id": cluster_id,
-            "title": f"SINOE × OSM : {row['sinoe_nom']} / {row['osm_nom']}",
-            "parent_id": sinoe_iu,
+            "title": titre,
+            "parent_id": parent_id,
             "cluster_fields_exact": [],
             "cluster_fields_fuzzy": [],
-            "acteurs": [
-                {
-                    "identifiant_unique": sinoe_iu,
-                    "source_code": SOURCE_CODE_SINOE,
-                    "nom": row["sinoe_nom"],
-                    "adresse": row["sinoe_adresse"],
-                    "code_postal": row["sinoe_code_postal"],
-                    "ville": row["sinoe_ville"],
-                    "siret": row["sinoe_siret"],
-                    "change_model_name": CHANGE_KEEP_AS_PARENT,
-                    "change_reason": RAISON_PARENT,
-                    "change_order": ORDRE_PARENT,
-                },
-                {
-                    "identifiant_unique": osm_iu,
-                    "source_code": SOURCE_CODE_OSM,
-                    "nom": row["osm_nom"],
-                    "nom_commercial": row["osm_nom_commercial"],
-                    "adresse": row["osm_adresse"],
-                    "code_postal": row["osm_code_postal"],
-                    "ville": row["osm_ville"],
-                    "latitude": row["osm_latitude"],
-                    "longitude": row["osm_longitude"],
-                    "change_model_name": CHANGE_UPDATE_PARENT_ID,
-                    "change_reason": RAISON_ENFANT,
-                    "change_order": ORDRE_ENFANT,
-                },
-            ],
+            "acteurs": acteurs,
         }
     )
 
     return {
         "cluster_id": cluster_id,
         "contexte": contexte,
-        "metadata": _json_ready(
-            {
-                "nombre_acteurs": 2,
-                "nombre_parents_conserves": 1,
-                "nombre_enfants_a_rattacher": 1,
-            }
-        ),
-        "fks": {"parent_revision_acteur_id": sinoe_iu},
+        "metadata": _json_ready(metadata_groupe),
+        "fks": {"parent_revision_acteur_id": parent_id},
         "unitaires": unitaires,
     }
 
 
-def _prepare_groupes(df: pd.DataFrame) -> tuple[list[dict], dict]:
+def _prepare_groupes(
+    df: pd.DataFrame, attributes_to_propagate: list[str]
+) -> tuple[list[dict], dict]:
     """Prepare the groups for all the pairs (without writing them).
 
     Parameters
     ----------
     df : pd.DataFrame
         Pairs read by :func:`_read_int_osm_sinoe`.
+    attributes_to_propagate : list[str]
+        Attributes whose OSM value is propagated to a new parent when present.
 
     Returns
     -------
@@ -282,7 +547,7 @@ def _prepare_groupes(df: pd.DataFrame) -> tuple[list[dict], dict]:
     """
     groupes = []
     for _, row in df.iterrows():
-        groupe = _prepare_groupe(row)
+        groupe = _prepare_groupe(row, attributes_to_propagate)
         if groupe is not None:
             groupes.append(groupe)
     return groupes, _metadata_get(df)
@@ -379,10 +644,13 @@ def _write_groupes(
 def osm_sinoe_write_suggestions_task() -> None:
     """Create the SINOE × OSM pairing suggestions as SuggestionGroupe.
 
-    Reads ``int_osm_sinoe``, prepares one CLUSTERING groupe per new pair
-    (parent SINOE conservé, enfant OSM rattaché) and writes them as
-    ``SuggestionGroupe`` / ``SuggestionUnitaire`` to be validated in Data
-    Admin.
+    Reads ``int_osm_sinoe`` and prepares one CLUSTERING groupe per new pair:
+    the OSM acteur is attached to the SINOE acteur's parent, whether it is an
+    existing one (no parent change) or a new one created for the pair with
+    the merged attributes (OSM values propagated per the
+    ``osm_attributes_to_propagate`` param, SINOE otherwise). The groups are
+    written as ``SuggestionGroupe`` / ``SuggestionUnitaire`` to be validated
+    in Data Admin.
 
     The task is skipped when ``generate_suggestions`` is False, when
     ``dry_run`` is active, when ``int_osm_sinoe`` is empty, or when no new
@@ -406,11 +674,15 @@ def osm_sinoe_write_suggestions_task() -> None:
             "🚱 dry_run: écriture des suggestions SINOE × OSM non effectuée"
         )
 
+    attributes_to_propagate = params.get("osm_attributes_to_propagate")
+    if attributes_to_propagate is None:
+        attributes_to_propagate = OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+
     df = _read_int_osm_sinoe()
     if df.empty:
         raise AirflowSkipException("🚫 Aucune paire SINOE × OSM (int_osm_sinoe vide)")
 
-    groupes, metadata = _prepare_groupes(df)
+    groupes, metadata = _prepare_groupes(df, attributes_to_propagate)
     if not groupes:
         raise AirflowSkipException("🚫 Aucune nouvelle paire SINOE × OSM à écrire")
 

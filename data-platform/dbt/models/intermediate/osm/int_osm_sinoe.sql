@@ -1,4 +1,4 @@
--- Appairages déchèteries SINOE × OSM.
+-- Jointure déchèteries SINOE × OSM.
 --
 -- À partir des candidats OSM (int_osm_ban) portant le tag ref:FR:SINOE
 -- (id_sinoe) et de type déchèterie, on joint les déchèteries SINOE déjà
