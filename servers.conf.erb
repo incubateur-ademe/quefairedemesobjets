@@ -9,6 +9,9 @@
   # goes straight to the host, which may hold server_name captures.
   server_only = ENV["NGINX_SERVER_ONLY"] == "1"
   proxy_host = server_only ? upstream_name : "gunicorn"
+  # The $no_cache map belongs to the main rendering: a server-only one turns
+  # the cache off instead (previews, never purged by a redeploy).
+  cache_zone = server_only && ENV["NGINX_DISABLE_CACHE"] == "1" ? "off" : "assistant"
 
   nameservers = File.read("/etc/resolv.conf").scan(/^nameserver\s+(\d+\.\d+\.\d+\.\d+)/).flatten rescue []
   nameservers = ["8.8.8.8", "8.8.4.4"] if nameservers.empty?
@@ -135,7 +138,7 @@ server {
         proxy_set_header X-Forwarded-Proto $forwarded_proto;
         <%= upstream_tls_proxy %>
 
-        proxy_cache assistant;
+        proxy_cache <%= cache_zone %>;
         proxy_cache_key $scheme$host$request_uri;
         # Only 200s, whatever the upstream says: during a rolling deploy an
         # old instance answers 404 for the new hashed files.
@@ -165,7 +168,7 @@ server {
         proxy_cache_key $scheme$host$request_uri;
 <% end %>
 
-        proxy_cache assistant;
+        proxy_cache <%= cache_zone %>;
         proxy_cache_valid 200 301 302 10m;
         proxy_cache_valid 404 1m;
         add_header X-Cache-Status $upstream_cache_status always;
@@ -298,7 +301,7 @@ server {
         proxy_cache_bypass $no_cache;
         proxy_no_cache $no_cache;
 
-        proxy_cache assistant;
+        proxy_cache <%= cache_zone %>;
 <% unless upstream_tls %>
         proxy_set_header Host $http_host;
 <% end %>

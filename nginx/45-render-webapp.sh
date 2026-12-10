@@ -37,9 +37,11 @@ if [ -n "${WEBAPP_PREVIEW_DOMAIN:-}" ]; then
       exit 1
       ;;
   esac
-  # Reuses the cache zone and maps of webapp.conf; its key holds the host
+  # Reuses the maps of webapp.conf. No cache: nothing purges it when a PR is
+  # pushed.
   render /etc/nginx/conf.d/previews.conf \
     NGINX_SERVER_ONLY=1 \
+    NGINX_DISABLE_CACHE=1 \
     ENVIRONMENT=preview \
     NGINX_SERVER_NAMES="~^pr-(?<pr>[1-9][0-9]*)\\.$(printf '%s' "$WEBAPP_PREVIEW_DOMAIN" | sed 's/\./\\./g')\$" \
     UPSTREAM_HOST="$(printf '%s' "$WEBAPP_PREVIEW_UPSTREAM" | sed 's/{pr}/${pr}/')"
