@@ -41,7 +41,7 @@ External data cloned into the database via `clone_*` DAGs, then cross-referenced
 | ------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | BAN                       | `adresse.data.gouv.fr`                          | Actor geocoding (`adresses-france.csv.gz`, `lieux-dits-beta-france.csv.gz`)                        |
 | Annuaire Entreprises (AE) | `object.files.data.gouv.fr`, `www.data.gouv.fr` | SIREN/SIRET validation, closed establishment detection                                             |
-| La Poste                  | `datanova.laposte.fr`                           | Postal codes (`laposte-hexasmal`)                                                                  |
+| La Poste                  | `data.laposte.fr`                               | Postal codes (`laposte-hexasmal`)                                                                  |
 | Koumoul                   | `opendata.koumoul.com`                          | EPCI                                                                                               |
 | INSEE                     | `www.insee.fr`                                  | Municipalities (`v_commune_2025.csv`)                                                              |
 | Contours administratifs   | `etalab-datasets.geo.data.gouv.fr`              | GeoJSON for municipalities / departments / regions / EPCIs / associated & delegated municipalities |
