@@ -12,7 +12,7 @@ from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.views.decorators.cache import cache_control
 from django.views.generic import ListView
-from sites_conformes.content_manager.views import SiteMapView
+from sites_conformes.core.views import SiteMapView
 from wagtail.templatetags.wagtailcore_tags import richtext
 
 from qfdmd.models import (

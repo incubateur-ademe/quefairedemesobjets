@@ -206,6 +206,7 @@ MIDDLEWARE = [
     "qfdmd.middleware.RequestEnhancementMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "sites_conformes.dashboard.middleware.VerifyUserStaticFilesMiddleware",
     "qfdmd.middleware.BetaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -371,7 +372,6 @@ TEMPLATES = [
                 # Sites faciles
                 "wagtail.contrib.settings.context_processors.settings",
                 "wagtailmenus.context_processors.wagtailmenus",
-                "sites_conformes.content_manager.context_processors.mega_menus",
             ],
         },
     },
@@ -640,15 +640,17 @@ MODELSEARCH_BACKENDS = {
 INSTALLED_APPS.extend(
     [
         # Sites faciles
+        # Moves the rows of a swapped-out model (SF_CONTENTPAGE_MODEL) on migrate.
+        # Before sites_conformes.core, which also overrides migrate.
+        "bernard",
         "sites_conformes",
+        "sites_conformes.customimages",
         "sites_conformes.core",
         "sites_conformes.menus",
         "sites_conformes.blog",
-        "sites_conformes.content_manager",
         "sites_conformes.events",
         "wagtail.contrib.settings",
         "sites_conformes.forms",
-        "wagtail_modeladmin",
         "wagtailmenus",
         "wagtail_localize",
         "wagtail_localize.locales",
@@ -664,7 +666,13 @@ INSTALLED_APPS.extend(
         "wagtail.documents",
         "wagtail.images",
         "modelsearch",
+        # Before wagtail.admin, whose templates it overrides
+        "sites_conformes.dashboard",
         "wagtail.admin",
+        # Two-factor authentication of the dashboard, see WAGTAIL_2FA_REQUIRED
+        "wagtail_2fa",
+        "django_otp",
+        "django_otp.plugins.otp_totp",
         "wagtail.contrib.typed_table_block",
         "wagtail",
         "wagtail.contrib.routable_page",
@@ -672,6 +680,31 @@ INSTALLED_APPS.extend(
         "taggit",
     ]
 )
+# Path of the Wagtail admin, as routed in core/urls.py
+WAGTAILADMIN_PATH = "cms/"
+
+# Dashboard of sites-conformes (admin home, notifications, 2FA)
+NOTIFICATIONS_FILE_URL = decouple.config(
+    "NOTIFICATIONS_FILE_URL",
+    default="https://raw.githubusercontent.com/numerique-gouv/sites-conformes/refs/heads/main/notifications.json",
+)
+LATEST_RELEASE_URL = decouple.config(
+    "LATEST_RELEASE_URL",
+    default="https://api.github.com/repos/numerique-gouv/sites-conformes/releases/latest",
+)
+RELEASES_URL = "https://github.com/numerique-gouv/sites-conformes/releases"
+# The version is pinned in pyproject.toml: editors have no use for the reminder.
+ADVERTISE_LATEST_VERSION = False
+WAGTAIL_ENABLE_UPDATE_CHECK = False
+SF_DISABLE_TUTORIALS = decouple.config("SF_DISABLE_TUTORIALS", default=False, cast=bool)
+# 2FA is offered to every editor; this makes it mandatory.
+WAGTAIL_2FA_REQUIRED = decouple.config("WAGTAIL_2FA_REQUIRED", default=False, cast=bool)
+WAGTAIL_2FA_OTP_TOTP_NAME = WAGTAIL_SITE_NAME
+
+# Image model shipped by sites-conformes: its migrations depend on it.
+WAGTAILIMAGES_IMAGE_MODEL = "sites_conformes_customimages.CustomImage"
+# Our own content page, which adds our blocks (carte, consignes…) to the body.
+SF_CONTENTPAGE_MODEL = "qfdmd.ContentPage"
 WAGTAILIMAGES_EXTENSIONS = ["gif", "jpg", "jpeg", "png", "webp", "svg"]
 
 

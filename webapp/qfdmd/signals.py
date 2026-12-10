@@ -16,6 +16,7 @@ from qfdmd.models import (
     ProduitPage,
 )
 from sites_conformes.forms.models import FormPage
+from sites_conformes.menus.models import FooterBottomMenu
 from wagtail.contrib.forms.models import FormSubmission
 from wagtail.signals import page_published
 from wagtailmenus.models.menus import FlatMenu
@@ -55,9 +56,10 @@ def invalidate_icons_home_cache(sender, instance, **kwargs):
 
 
 @receiver(post_save, sender=FlatMenu)
+@receiver(post_save, sender=FooterBottomMenu)
 @receiver(post_save, sender=AccessibilitySettings)
 def invalidate_footer_cache(sender, instance, **kwargs):
-    """Invalidate footer fragment caches when a FlatMenu or the accessibility
+    """Invalidate footer fragment caches when a footer menu or the accessibility
     settings (the footer navigation label) are saved."""
     cache.delete(make_template_fragment_key(FRAGMENT_CACHE_KEYS["footer_top"]))
     cache.delete(make_template_fragment_key(FRAGMENT_CACHE_KEYS["footer_links"]))

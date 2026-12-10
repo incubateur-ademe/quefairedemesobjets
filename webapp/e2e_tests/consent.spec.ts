@@ -8,7 +8,7 @@ const ONE_DAY_IN_SECONDS = 24 * 60 * 60
 function setBannerEnabled(isEnabled: boolean) {
   const python = [
     "from wagtail.models import Site",
-    "from sites_conformes.content_manager.models import CustomScriptsSettings",
+    "from sites_conformes.core.models import CustomScriptsSettings",
     "[CustomScriptsSettings.objects.update_or_create(site=site, " +
       `defaults={'use_tarteaucitron': ${isEnabled ? "True" : "False"}}) ` +
       "for site in Site.objects.all()]",

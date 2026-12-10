@@ -1,5 +1,6 @@
 {% load i18n wagtailimages_tags wagtailcore_tags dsfr_tags wagtail_dsfr_tags %}
-<div class="fr-card fr-card--horizontal {% if value.image_ratio %}{{ value.image_ratio }}{% endif %} {% if value.enlarge_link %}fr-enlarge-link{% endif %} {% if value.grey_background %}fr-card--grey{% elif value.no_background %}fr-card--no-background{% endif %} {% if value.no_border %}fr-card--no-border{% endif %} {% if value.shadow %}fr-card--shadow{% endif %} {% if value.document or value.link.document %}fr-card--download{% endif %}">
+
+<div class="fr-card {% if value.enlarge_link %}fr-enlarge-link{% endif %} {% if value.grey_background %}fr-card--grey{% elif value.no_background %}fr-card--no-background{% endif %} {% if value.no_border %}fr-card--no-border{% endif %} {% if value.shadow %}fr-card--shadow{% endif %}">
   <div class="fr-card__body">
     <div class="fr-card__content">
       {# djlint: off #}
@@ -37,12 +38,6 @@
             {{ value.bottom_detail_text }}
           </p>
         </div>
-      {% elif value.link.document %}
-        <div class="fr-card__end">
-          <p class="fr-card__detail{% if value.bottom_detail_icon %} {{ value.bottom_detail_icon }}{% endif %}">
-            {% include "sites_conformes_content_manager/blocks/download_info.html" with document=value.link.document %}
-          </p>
-        </div>
       {% endif %}
     </div>
     {% if value.call_to_action and not value.bottom_detail_text %}
@@ -52,11 +47,10 @@
         {% endfor %}
       </div>
     {% endif %}
-
   </div>
-  {% if value.image %}
-    <div class="fr-card__header">
-      <div class="fr-card__img">{% image value.image width-1200 class="fr-responsive-img" alt="" %}</div>
+  <div class="fr-card__header">
+    {% if value.image %}
+      <div class="fr-card__img">{% image value.image width-1200 class=value.image_classes %}</div>
       {% if value.image_badge %}
         {% if value.image_badge|length == 1 %}
           <div class="fr-badges-group">{% include_block value.image_badge.0 %}</div>
@@ -68,6 +62,6 @@
         </ul>
         {% endif %}
       {% endif %}
-    </div>
-  {% endif %}
+    {% endif %}
+  </div>
 </div>

@@ -1,4 +1,5 @@
 {% load wagtailcore_tags i18n %}
+
 {% translate "Restricted access" as restricted_access_label %}
 {% for entry in entries %}
   <li>
@@ -11,7 +12,7 @@
     {% if entry.restricted %}<span class="fr-sr-only">({{ restricted_access_label }})</span>{% endif %}
     {% if entry.children %}
       <ul>
-        {% include "sites_conformes_content_manager/blocks/sitemap_entry.html" with entries=entry.children %}
+        {% include "sites_conformes_core/blocks/sitemap_entry.html" with entries=entry.children %}
       </ul>
     {% endif %}
   </li>
