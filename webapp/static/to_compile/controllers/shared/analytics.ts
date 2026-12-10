@@ -402,6 +402,7 @@ export default class extends Controller<HTMLElement> {
       try {
         const url = new URL(a.href, window.location.href)
         if (url.hostname !== window.location.hostname) return
+        if (url.hash && url.pathname === window.location.pathname) return
         if (url.searchParams.has("utm_source")) return
         url.searchParams.set("utm_source", "qfdmod")
         a.href = url.toString()

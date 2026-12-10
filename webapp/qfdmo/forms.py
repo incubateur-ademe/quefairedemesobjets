@@ -8,7 +8,8 @@ from django.db.models import TextChoices
 from django.db.utils import cached_property
 from django.http import HttpRequest, QueryDict
 from django.template.loader import render_to_string
-from django.utils.safestring import mark_safe
+from django.utils.functional import lazy
+from django.utils.safestring import SafeString, mark_safe
 from dsfr.enums import SegmentedControlChoices
 from dsfr.forms import DsfrBaseForm
 from dsfr.widgets import SegmentedControl
@@ -40,6 +41,13 @@ from core.constants import MAP_CONTAINER_ID
 from qfdmo.constants import MAP_FORM_PREFIX
 
 
+def _render_safe(template_name: str) -> SafeString:
+    return mark_safe(render_to_string(template_name))
+
+
+render_lazily = lazy(_render_safe, SafeString)
+
+
 def generate_form_prefix(
     id: str | None = None, prefix: str = "", request: HttpRequest | None = None
 ) -> str:
@@ -48,6 +56,12 @@ def generate_form_prefix(
     if id:
         return f"{id}_{prefix}"
     return prefix
+
+
+def set_a11y_legend(form, field_name, setting_name):
+    from qfdmd.models import AccessibilitySettings
+
+    form[field_name].label = getattr(AccessibilitySettings.load(), setting_name)
 
 
 class MapForm(GetFormMixin, CarteConfigFormMixin, forms.Form):
@@ -236,9 +250,7 @@ class FormulaireForm(forms.Form):
                 "data-search-solution-form-target": "reparerFilter",
             }
         ),
-        label=render_to_string(
-            "ui/components/formulaire/filtres/reparacteurs/label.html"
-        ),
+        label=render_lazily("ui/components/formulaire/filtres/reparacteurs/label.html"),
         label_suffix="",
         required=False,
     )
@@ -308,6 +320,10 @@ class LegendeForm(GetFormMixin, CarteConfigFormMixin, DsfrBaseForm):
         label="",
         initial=GroupeAction.objects.filter(afficher=True).prefetch_related("actions"),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        set_a11y_legend(self, "groupe_action", "actions_legend")
 
     def _apply_legacy_querystring_overrides(self, legacy_form):
         """Apply legacy querystring parameters to override form behavior.
@@ -465,6 +481,10 @@ class FiltresForm(GetFormMixin, CarteConfigFormMixin, DsfrBaseForm):
         " l'action « réparer » est sélectionnée)",
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        set_a11y_legend(self, "label_qualite", "labels_legend")
+
     def _apply_legacy_querystring_overrides(self, legacy_form):
         """Apply legacy querystring parameters to override form behavior.
 
@@ -514,7 +534,6 @@ class DigitalActeurForm(GetFormMixin, DsfrBaseForm):
         }
 
     digital = forms.ChoiceField(
-        # TODO : gérer pour l'accessibilité
         label="",
         choices=DigitalChoices.choices,
         initial=DigitalChoices.PHYSIQUE.value,
@@ -526,6 +545,12 @@ class DigitalActeurForm(GetFormMixin, DsfrBaseForm):
             },
         ),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from qfdmd.models import AccessibilitySettings
+
+        self["digital"].label = AccessibilitySettings.load().digital_legend
 
 
 class ActionDirectionForm(GetFormMixin, DsfrBaseForm):
@@ -549,11 +574,15 @@ class ActionDirectionForm(GetFormMixin, DsfrBaseForm):
             extended_choices=DirectionChoices,
         ),
         choices=DirectionChoices.choices,
-        # TODO: handle label in UI without displaying it
         label="",
-        # label="Direction des actions",
         required=False,
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from qfdmd.models import AccessibilitySettings
+
+        self["direction"].label = AccessibilitySettings.load().direction_legend
 
 
 class ConfiguratorForm(DsfrBaseForm):
@@ -591,10 +620,8 @@ class ConfiguratorForm(DsfrBaseForm):
                 "selected_label": "Vos EPCI sélectionnés",
                 "empty_label": "Il n’y a pas d’EPCI sélectionné pour le moment",
                 "endpoint": "/api/qfdmo/autocomplete/configurateur?query=",
-                "additionnal_info": mark_safe(
-                    render_to_string(
-                        "ui/forms/widgets/epci_codes_additionnal_info.html",
-                    )
+                "additionnal_info": render_lazily(
+                    "ui/forms/widgets/epci_codes_additionnal_info.html"
                 ),
             },
         ),
@@ -835,3 +862,7 @@ class ViewModeForm(AutoSubmitMixin, GetFormMixin, CarteConfigFormMixin, DsfrBase
             extended_choices=ViewModeSegmentedControlChoices,
         ),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        set_a11y_legend(self, "view", "view_mode_legend")

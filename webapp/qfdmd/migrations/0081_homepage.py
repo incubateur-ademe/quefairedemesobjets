@@ -8,11 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("qfdmd", "0080_remove_synonyme_disabled"),
-        (
-            "sites_conformes_content_manager",
-            "0072_catalogindexpage_filter_selection_and_more",
-        ),
+        ("qfdmd", "0080b_contentpage"),
     ]
 
     operations = [
@@ -27,7 +23,7 @@ class Migration(migrations.Migration):
                         parent_link=True,
                         primary_key=True,
                         serialize=False,
-                        to="sites_conformes_content_manager.contentpage",
+                        to="qfdmd.contentpage",
                     ),
                 ),
                 (
@@ -55,6 +51,6 @@ class Migration(migrations.Migration):
             options={
                 "verbose_name": "Page d'accueil",
             },
-            bases=("sites_conformes_content_manager.contentpage",),
+            bases=("qfdmd.contentpage",),
         ),
     ]

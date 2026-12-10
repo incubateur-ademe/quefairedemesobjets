@@ -1,14 +1,14 @@
 import logging
 
 from django.utils.translation import gettext_lazy as _
-from sites_conformes.content_manager import blocks as sites_conformes_blocks
-from sites_conformes.content_manager.blocks import (
+from sites_conformes.core import blocks as sites_conformes_blocks
+from sites_conformes.core.blocks import (
     STREAMFIELD_COMMON_BLOCKS as sites_conformes_BLOCKS,
 )
-from sites_conformes.content_manager.blocks import (
+from sites_conformes.core.blocks import (
     CommonStreamBlock,
 )
-from sites_conformes.content_manager.constants import GRID_3_4_6_CHOICES
+from sites_conformes.core.constants import GRID_3_4_6_CHOICES
 from wagtail import blocks
 from wagtail.images.blocks import ImageBlock
 from wagtail.snippets.blocks import SnippetChooserBlock
@@ -100,6 +100,32 @@ def action_choices():
     return list(Action.objects.order_by("order").values_list("code", "libelle"))
 
 
+# Same colours as the fiches already live.
+ETAT_COULEURS = {
+    "reparable": "green-menthe",
+    "bon_etat": "blue-cumulus",
+    "mauvais_etat": "purple-glycine",
+}
+
+
+class ConsigneValue(blocks.StructValue):
+    @property
+    def badges(self):
+        """The (DSFR colour, label) of each badge of the card, in order."""
+        badges = []
+        if self["etat"]:
+            badges.append(
+                (ETAT_COULEURS[self["etat"]], dict(ETAT_CHOICES)[self["etat"]])
+            )
+        if self["lieu_de_depot"]:
+            badges.append(
+                (self["lieu_de_depot"].couleur, self["lieu_de_depot"].libelle)
+            )
+        if self["bonus_reparation"]:
+            badges.append(("green-tilleul-verveine", "% Bonus Réparation"))
+        return badges
+
+
 class ConsigneBlock(blocks.StructBlock):
     """One consigne: what to do with the objet or déchet for given gestes.
 
@@ -135,6 +161,7 @@ class ConsigneBlock(blocks.StructBlock):
 
     class Meta:
         template = "ui/blocks/consigne.html"
+        value_class = ConsigneValue
         icon = "list-ul"
         label = "Consigne"
 

@@ -34,7 +34,7 @@
     </div>
 
     {% if page.icons %}
-    {% wagtailcache None FRAGMENT_CACHE_KEYS.icons_home %}
+    {% wagtailcache None icons-home %}
     <div class="qf-w-full qf-overflow-hidden" aria-hidden="true">
         <div class="qf-grid qf-grid-cols-[repeat(27,calc(30px+0.5rem))] md:qf-grid-cols-[repeat(27,calc(50px+0.5rem))] qf-justify-center">
             {% for block in page.icons %}
@@ -61,7 +61,7 @@
 
 {% if not iframe %}
 <div class="qf-mx-auto qf-mt-4w qf-w-full">
-    {% include "sites_conformes_content_manager/blocks/blocks_stream.html" with stream=page.body page=page %}
+    {% include "sites_conformes_core/blocks/blocks_stream.html" with stream=page.body page=page %}
 </div>
 {% endif %}
 </div>

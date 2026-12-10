@@ -1,12 +1,15 @@
 import logging
+import re
 from typing import cast
 
 from django import template
 from django.core.cache import cache
 from django.forms import FileField
+from django.utils.html import format_html_join
 from django.utils.safestring import mark_safe
 from wagtail.models import Page
 
+from qfdmd.footnotes import make_footnotes_accessible
 from search.models import SearchTerm
 
 register = template.Library()
@@ -132,3 +135,41 @@ def render_svg_image(image) -> str:
 @register.inclusion_tag("templatetags/favicon.html")
 def favicon() -> dict:
     return {}
+
+
+class FootnotesNode(template.Node):
+    def __init__(self, nodelist):
+        self.nodelist = nodelist
+
+    def render(self, context):
+        from qfdmd.models import AccessibilitySettings
+
+        labels = AccessibilitySettings.load(request_or_site=context.get("request"))
+        return mark_safe(
+            make_footnotes_accessible(
+                self.nodelist.render(context),
+                call_label=labels.footnote_label,
+                back_label=labels.footnote_back_label,
+                list_label=labels.footnotes_list_label,
+            )
+        )
+
+
+@register.tag
+def footnotes(parser, token):
+    nodelist = parser.parse(("endfootnotes",))
+    parser.delete_first_token()
+    return FootnotesNode(nodelist)
+
+
+BLOCK_TAGS = re.compile(r"<(p|ul|ol|div|h[1-6]|table|blockquote)\b", re.IGNORECASE)
+LINE_BREAKS = re.compile(r"(?:\s*<br\s*/?>\s*){2,}", re.IGNORECASE)
+
+
+@register.filter
+def as_paragraphs(value: str) -> str:
+    """Wrap legacy text, which has no block element, in <p>."""
+    if not value or BLOCK_TAGS.search(value):
+        return mark_safe(value or "")
+    chunks = [chunk.strip() for chunk in LINE_BREAKS.split(value) if chunk.strip()]
+    return format_html_join("", "<p>{}</p>", ((mark_safe(chunk),) for chunk in chunks))

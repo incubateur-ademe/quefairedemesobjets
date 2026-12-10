@@ -5,8 +5,13 @@ from math import sqrt
 from django.db.models import Q
 from django.template.defaulttags import register
 from django.template.loader import render_to_string
+from django.utils.html import format_html
 
-from core.constants import DEFAULT_MAP_CONTAINER_ID, MAP_CONTAINER_ID
+from core.constants import (
+    DEFAULT_MAP_CONTAINER_ID,
+    EMBEDDED_IN_PAGE_QUERY_PARAM,
+    MAP_CONTAINER_ID,
+)
 from core.templatetags.acteur_tags import acteur_url
 from core.url_utils import with_query
 from qfdmo.forms import MapForm
@@ -17,6 +22,23 @@ from qfdmo.models.config import CarteConfig, GroupeActionConfig
 VIEW_MODE_QUERY_PARAM = "view_mode-view"
 
 logger = logging.getLogger(__name__)
+
+
+@register.simple_tag(takes_context=True)
+def maplibre_locale(context):
+    from qfdmd.models import AccessibilitySettings
+
+    a11y = AccessibilitySettings.load(request_or_site=context.get("request"))
+    return json.dumps(
+        {
+            "AttributionControl.ToggleAttribution": a11y.map_attribution_toggle,
+            "AttributionControl.MapFeedback": a11y.map_feedback,
+            "Map.Title": a11y.map_title,
+            "NavigationControl.ZoomIn": a11y.map_zoom_in,
+            "NavigationControl.ZoomOut": a11y.map_zoom_out,
+            "Popup.Close": a11y.map_popup_close,
+        }
+    )
 
 
 @register.simple_tag
@@ -144,6 +166,7 @@ def acteur_pinpoint_tag(
         "latitude": acteur.latitude,
         "longitude": acteur.longitude,
         "href": acteur_url(context, acteur, with_map=False),
+        "libelle": getattr(acteur, "libelle", ""),
         "request": context.get("request"),
         MAP_CONTAINER_ID: context.get(MAP_CONTAINER_ID),
         "mask_id": mask_id,
@@ -273,11 +296,25 @@ def render_acteur_table_row(acteur, context):
 def acteurs_table(context, acteurs):
     """We use a wrapper template tag to use the django-dsfr component.
     As it must be rendered with a dict, we cannot easily render complex rows."""
+    from qfdmd.models import AccessibilitySettings
+
+    a11y = AccessibilitySettings.load(request_or_site=context.get("request"))
     return {
         "table": {
-            "header": ["Nom du lieu", "Actions", "Distance", ""],
+            "caption": a11y.list_table_caption,
+            "header": [
+                "Nom du lieu",
+                "Actions",
+                "Distance",
+                format_html(
+                    '<span class="qf-sr-only">{}</span>', a11y.list_table_fiche_header
+                ),
+            ],
             "content": [render_acteur_table_row(acteur, context) for acteur in acteurs],
-            "extra_classes": "fr-table--mode-liste fr-table--multiline qf-w-full",
+            "extra_classes": (
+                "fr-table--mode-liste fr-table--multiline "
+                "fr-table--no-caption qf-w-full"
+            ),
         }
     }
 
@@ -297,6 +334,8 @@ def carte(context: dict, carte_config: CarteConfig, in_modal: bool = False) -> d
         ),
         initial_query_string=carte_config.SOLUTION_TEMPORAIRE_A_SUPPRIMER_DES_QUE_POSSIBLE_parametres_url,
     )
+
+    base_url = with_query(base_url, EMBEDDED_IN_PAGE_QUERY_PARAM, "1")
 
     if in_modal:
         base_url = with_query(base_url, "in_modal", "1")
@@ -335,7 +374,11 @@ def legacy_produit_carte(context: dict, slug: str = "product") -> dict:
     return {
         # TODO: Mutualiser avec le _get_map_container_id de views/carte.py
         "id": carte_config.slug,
-        "url": carte_config.get_absolute_url(
-            override_sous_categories=list(sous_categories_ids),
+        "url": with_query(
+            carte_config.get_absolute_url(
+                override_sous_categories=list(sous_categories_ids),
+            ),
+            EMBEDDED_IN_PAGE_QUERY_PARAM,
+            "1",
         ),
     }

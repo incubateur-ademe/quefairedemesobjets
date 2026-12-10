@@ -1103,7 +1103,7 @@ class AccessibilitePreview(LookbookPreview):
             },
         }
         return render_to_string(
-            "sites_conformes_content_manager/blocks/breadcrumbs.html",
+            "sites_conformes_core/blocks/breadcrumbs.html",
             context,
         )
 
@@ -1114,7 +1114,7 @@ class AccessibilitePreview(LookbookPreview):
         Le fil d'ariane manquait sur les pages produit Wagtail (`ProduitPage`,
         `FamilyPage`). Il est désormais inclus en haut du `heading.html`.
 
-        Le composant utilisé est `sites_conformes_content_manager/blocks/breadcrumbs.html`,
+        Le composant utilisé est `sites_conformes_core/blocks/breadcrumbs.html`,
         avec l'override projet qui ajoute `href="#"` et `aria-current="page"` sur
         le dernier élément (RGAA 7.1, 7.3).
 
@@ -1148,8 +1148,9 @@ class AccessibilitePreview(LookbookPreview):
         sur la carte, ne portent plus `tabindex="-1"` : ils sont à nouveau
         atteignables au clavier.
 
-        Pour rendre le tooltip visible dans la prévisualisation, le wrapper
-        `.fr-tooltip` est volontairement positionné statiquement.
+        Le bouton de partage déplie un panneau DSFR (`aria-expanded` et
+        `aria-controls`) et non plus un tooltip. Pour le rendre visible dans
+        la prévisualisation, le wrapper `.fr-collapse` est volontairement déplié.
 
         Cf. carte Notion A11Y-9.
         """
@@ -1165,9 +1166,10 @@ class AccessibilitePreview(LookbookPreview):
             """
             {% load share_tags %}
             <style>
-                .fr-tooltip { position: static !important; visibility: visible !important; opacity: 1 !important; max-width: 100%; }
+                .fr-collapse { visibility: visible !important; max-height: none !important; overflow: visible !important; }
             </style>
             {% include "ui/components/acteur/_action_share.html" %}
+            {% include "ui/components/acteur/_action_share_panel.html" %}
             """,
         )
         return template.render(context)

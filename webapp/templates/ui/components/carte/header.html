@@ -1,6 +1,6 @@
-{% load dsfr_tags modal_tags %}
+{% load dsfr_tags modal_tags a11y_settings_tags %}
 <header
-    role="banner"
+    {% if not embedded_in_page %}role="banner"{% endif %}
     class="
     [.fr-modal_&]:qf-px-1w
     qf-bg-white qf-border-b qf-border-solid qf-border-t-0 qf-border-x-0 qf-border-grey-900
@@ -16,7 +16,10 @@
             class="qf-items-center qf-hidden nolegend:qf-flex qf-flex-row"
             id="logo"
         >
-            {% include 'ui/layout/_partials/header_logos.html' %}
+            <a href="/" data-turbo-frame="_top" {% if is_embedded %}target="_top"{% endif %} title="{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}">
+                <span class="qf-sr-only">{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}</span>
+                {% include "ui/components/header/combined_logos.html" %}
+            </a>
         </div>
         {% endif %}
 
@@ -28,11 +31,11 @@
         </div>
 
         {# Navigation entre carte / liste #}
-        <div class="max-nolegend:qf-flex qf-justify-between qf-items-end" id="view-mode-nav" data-testid="view-mode-nav">
+        <nav role="navigation" aria-label="{{ settings.qfdmd.AccessibilitySettings.view_mode_nav_label }}" class="max-nolegend:qf-flex qf-justify-between qf-items-end" id="view-mode-nav" data-testid="view-mode-nav">
             {{ forms.view_mode }}
             <div class="nolegend:qf-hidden">
             {% modal_button modal_id="filtres" button_text="Filtres" button_extra_classes="fr-btn--secondary fr-btn--icon-left fr-icon-equalizer-line fr-btn--sm" %}
             </div>
-        </div>
+        </nav>
     </div>
 </header>

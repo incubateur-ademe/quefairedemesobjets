@@ -195,7 +195,7 @@ export async function searchCarteAndWaitForActeurs(
   // This class is added by MapLibre after reading the rendered Turbo Frame HTML,
   // and signals that the markers are positioned on the map and ready to be clicked.
   const acteurMarkers = context.locator(
-    '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+    '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
   )
   await expect(acteurMarkers.first()).toBeAttached({ timeout: TIMEOUT.LONG })
 }
@@ -621,7 +621,7 @@ export async function openModal(
     parentTestId,
     buttonDataTestId,
     modalDataTestId,
-    modalContentSelector = `[data-testid="${modalDataTestId}"] .fr-modal__content h2`,
+    modalContentSelector = `[data-testid="${modalDataTestId}"] .fr-modal__content .fr-modal__title`,
     closeModal = true,
     timeout = TIMEOUT.DEFAULT,
   } = options
@@ -729,7 +729,7 @@ export async function moveMap(
 /**
  * Click on the first acteur marker that is not obstructed by other elements.
  * Cycles through markers and attempts to click each one until successful.
- * Excludes the home marker (#pinpoint-home) which often overlaps acteur markers.
+ * Excludes the home marker (.home-icon) which often overlaps acteur markers.
  *
  * For iframe contexts, if all normal clicks fail, falls back to using
  * dispatchEvent on the actual link element inside the marker.
@@ -742,7 +742,7 @@ export async function clickFirstClickableActeurMarker(
 
   // Select markers that contain a pinpoint controller link (not the home marker)
   const acteurMarkers = context.locator(
-    '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+    '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
   )
 
   // Wait for at least one marker to appear before attempting clicks
@@ -757,11 +757,9 @@ export async function clickFirstClickableActeurMarker(
     try {
       // Try to click without force - this will fail if element is obstructed
       await marker.click({ timeout })
-      await expect(context.locator("#acteurDetailsPanel")).toHaveAttribute(
-        "aria-hidden",
-        "false",
-        { timeout: TIMEOUT.DEFAULT },
-      )
+      await expect(context.locator("#acteurDetailsPanel")).toHaveAttribute("open", {
+        timeout: TIMEOUT.DEFAULT,
+      })
       return // Success - exit the function
     } catch {
       // This marker is obstructed, try the next one
@@ -772,16 +770,14 @@ export async function clickFirstClickableActeurMarker(
   // If all markers failed with normal click, try using evaluate to trigger click
   // This is a fallback for iframe contexts where overlay detection may fail
   const firstLink = context
-    .locator('[data-controller="pinpoint"]:not(#pinpoint-home)')
+    .locator('[data-controller="pinpoint"]:not(.home-icon)')
     .first()
 
   // Use evaluate to trigger a proper click event that will go through event handlers
   await firstLink.evaluate((el: HTMLElement) => el.click())
-  await expect(context.locator("#acteurDetailsPanel")).toHaveAttribute(
-    "aria-hidden",
-    "false",
-    { timeout: TIMEOUT.DEFAULT },
-  )
+  await expect(context.locator("#acteurDetailsPanel")).toHaveAttribute("open", {
+    timeout: TIMEOUT.DEFAULT,
+  })
 }
 
 /**

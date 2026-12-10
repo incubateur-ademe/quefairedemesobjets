@@ -11,7 +11,11 @@ from django.forms import Form
 from django.utils.functional import cached_property
 from django.views.generic import DetailView
 
-from core.constants import DEFAULT_MAP_CONTAINER_ID, MAP_CONTAINER_ID
+from core.constants import (
+    DEFAULT_MAP_CONTAINER_ID,
+    EMBEDDED_IN_PAGE_QUERY_PARAM,
+    MAP_CONTAINER_ID,
+)
 from qfdmd.models import Produit
 from qfdmo.constants import MAP_FORM_PREFIX
 from qfdmo.forms import (
@@ -419,6 +423,8 @@ class CarteSearchActeursView(MapPrefixMixin, AbstractSearchActeursView):
             map_container_id=self._get_map_container_id(),
             mode_liste=self.paginate,
             in_modal="in_modal" in self.request.GET,
+            embedded_in_page=EMBEDDED_IN_PAGE_QUERY_PARAM in self.request.GET
+            and bool(self.request.headers.get("Turbo-Frame")),
             carte_config=carte_config,
             selected_action_codes=self._get_action_codes(),
             icon_lookup=icon_lookup,
