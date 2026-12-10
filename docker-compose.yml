@@ -51,6 +51,8 @@ x-airflow-common: &airflow-common
     DB_WAREHOUSE: ${DB_WAREHOUSE:-postgres://warehouse:warehouse@warehouse-db:5432/warehouse} # pragma: allowlist secret
     # API calls from the DAGs (acteur model metadata when parsing them)
     WEBAPP_URL: http://webapp:8000
+    # Django settings conf (needed to use Django Models in DAGs)
+    DJANGO_SETTINGS_MODULE: settings.airflow
     # dbt
     POSTGRES_HOST: warehouse-db
     POSTGRES_PORT: "5432"
