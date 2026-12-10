@@ -6,7 +6,7 @@ from cluster.tasks.business_logic.cluster_acteurs_parents_choose_new import (
     parent_id_generate,
 )
 from django.contrib.gis.geos import Point
-from unit_tests.qfdmo.acteur_factory import RevisionActeurFactory
+from unit_tests.qfdmo.acteur_factory import ActeurFactory, RevisionActeurFactory
 
 from osm_sinoe.tasks.write_suggestions import (
     ACTEUR_TYPE_DECHETERIE,
@@ -517,6 +517,25 @@ class TestWithDb:
         enriched = _with_db(_raw_pair_df())
 
         assert enriched.iloc[0]["osm_nom"] == "Déchèterie de la Ville"
+
+    def test_osm_value_read_from_acteur_when_no_revision(self):
+        # Les acteurs OSM sont importés comme Acteur, sans RevisionActeur :
+        # les valeurs sont lues sur la table Acteur en repli.
+        ActeurFactory(
+            pk=OSM_IU,
+            nom="Déchèterie du Malzieu",
+            adresse="931 Route de St Alban",
+            code_postal="48140",
+            ville="Le Malzieu-Ville",
+            location=Point(3.3495527, 44.8509713),
+        )
+        enriched = _with_db(_raw_pair_df())
+
+        assert enriched.iloc[0]["osm_nom"] == "Déchèterie du Malzieu"
+        assert enriched.iloc[0]["osm_adresse"] == "931 Route de St Alban"
+        assert enriched.iloc[0]["osm_ville"] == "Le Malzieu-Ville"
+        assert enriched.iloc[0]["osm_latitude"] == pytest.approx(44.8509713)
+        assert enriched.iloc[0]["osm_longitude"] == pytest.approx(3.3495527)
 
     def test_already_linked_is_read_from_db(self):
         parent = RevisionActeurFactory(pk="parent_osm")
