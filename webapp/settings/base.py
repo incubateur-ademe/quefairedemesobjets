@@ -211,7 +211,6 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "assistant.middleware.IframeOnlyMiddleware",
-    "core.middleware.HideEmojisMiddleware",
 ]
 
 CACHES = {
@@ -674,6 +673,8 @@ INSTALLED_APPS.extend(
         "django_otp",
         "django_otp.plugins.otp_totp",
         "wagtail.contrib.typed_table_block",
+        # Before wagtail, whose rich text template it overrides
+        "sites_conformes_rgaa",
         "wagtail",
         "wagtail.contrib.routable_page",
         "modelcluster",

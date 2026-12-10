@@ -2,6 +2,7 @@ import pytest
 from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.test import RequestFactory
+from sites_conformes.menus.models import FooterBottomMenu
 from wagtail.models import Page, Site
 from wagtailmenus.models import FlatMenu, FlatMenuItem
 
@@ -47,23 +48,41 @@ def rename_first_item(menu, link_text):
     menu.save()
 
 
-class TestFooterFragmentsAreRefreshed:
-    @pytest.mark.parametrize(
-        "handle,before,after",
-        [
-            ("surfooter_assistant", "Haut ancien", "Haut nouveau"),
-            ("footer_assistant", "Bas ancien", "Bas nouveau"),
-        ],
+def footer_link(text):
+    return (
+        "link",
+        {
+            "text": text,
+            "link_type": "external_url",
+            "external_url": "https://example.org/x/",
+            "page": None,
+        },
     )
-    def test_saving_the_menu_refreshes_the_footer(self, site, handle, before, after):
-        menu = make_menu(site, handle, before)
-        assert before in render_footer()
 
-        rename_first_item(menu, after)
+
+class TestFooterFragmentsAreRefreshed:
+    def test_saving_the_top_menu_refreshes_the_footer(self, site):
+        menu = make_menu(site, "surfooter_assistant", "Haut ancien")
+        assert "Haut ancien" in render_footer()
+
+        rename_first_item(menu, "Haut nouveau")
 
         html = render_footer()
-        assert after in html
-        assert before not in html
+        assert "Haut nouveau" in html
+        assert "Haut ancien" not in html
+
+    def test_saving_the_bottom_menu_refreshes_the_footer(self, site):
+        menu = FooterBottomMenu.objects.create(
+            site=site, items=[footer_link("Bas ancien")]
+        )
+        assert "Bas ancien" in render_footer()
+
+        menu.items = [footer_link("Bas nouveau")]
+        menu.save()
+
+        html = render_footer()
+        assert "Bas nouveau" in html
+        assert "Bas ancien" not in html
 
     def test_saving_the_accessibility_settings_refreshes_the_footer_label(self, site):
         accessibility_settings = AccessibilitySettings.objects.create(

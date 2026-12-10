@@ -1894,12 +1894,6 @@ class AccessibilitySettings(BaseGenericSetting):
     footnotes_list_label = _a11y_label(
         "Liste des notes de bas de page", "Notes de bas de page"
     )
-    rating_label_singular = _a11y_label(
-        "Note en étoiles (singulier)", "étoile", "Lu après le nombre : « 1 étoile »."
-    )
-    rating_label_plural = _a11y_label(
-        "Note en étoiles (pluriel)", "étoiles", "Lu après le nombre : « 3 étoiles »."
-    )
 
     # Carte
     view_mode_nav_label = _a11y_label(
@@ -2027,13 +2021,6 @@ class AccessibilitySettings(BaseGenericSetting):
                             FieldPanel("footnotes_list_label"),
                         ],
                         heading="Notes de bas de page",
-                    ),
-                    MultiFieldPanel(
-                        [
-                            FieldPanel("rating_label_singular"),
-                            FieldPanel("rating_label_plural"),
-                        ],
-                        heading="Notes en étoiles",
                     ),
                 ],
                 heading="Contenu des pages",

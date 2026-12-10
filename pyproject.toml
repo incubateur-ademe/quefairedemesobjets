@@ -15,11 +15,18 @@ members = ["webapp", "data-platform"]
 
 [tool.uv]
 exclude-newer = "7 days"
-exclude-newer-package = { django = false }
+exclude-newer-package = { django = false, sites-conformes-rgaa = false }
 package = false
 # sites-conformes pins boto3==1.35.99, which only matters to its own standalone
 # deployment; the data platform needs a recent boto3.
-override-dependencies = ["boto3>=1.43.36,<1.44"]
+# It also caps wagtail<8 because it pins wagtail-2fa==1.8.0, which imports a class
+# Wagtail 8 removed; wagtail-2fa 2.0.0 supports Wagtail 8. sites-conformes-rgaa
+# needs Wagtail 8.1. Drop both overrides once sites-conformes lifts the cap.
+override-dependencies = [
+  "boto3>=1.43.36,<1.44",
+  "wagtail==8.1",
+  "wagtail-2fa>=2.0.0,<3",
+]
 
 [tool.uv.sources]
 webapp-quefairedemesobjetsetdechets = { workspace = true }

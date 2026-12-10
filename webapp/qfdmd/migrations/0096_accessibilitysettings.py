@@ -167,24 +167,6 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 (
-                    "rating_label_singular",
-                    models.CharField(
-                        default="étoile",
-                        help_text="Lu après le nombre : « 1 étoile ».",
-                        max_length=255,
-                        verbose_name="Note en étoiles (singulier)",
-                    ),
-                ),
-                (
-                    "rating_label_plural",
-                    models.CharField(
-                        default="étoiles",
-                        help_text="Lu après le nombre : « 3 étoiles ».",
-                        max_length=255,
-                        verbose_name="Note en étoiles (pluriel)",
-                    ),
-                ),
-                (
                     "view_mode_nav_label",
                     models.CharField(
                         default="Mode d'affichage",
