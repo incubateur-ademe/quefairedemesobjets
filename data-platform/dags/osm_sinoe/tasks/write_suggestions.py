@@ -1,21 +1,22 @@
 """Tâche Airflow de création des suggestions d'appairage SINOE × OSM.
 
-Les paires ``int_osm_sinoe`` (dbt) relient chaque déchèterie OSM déjà
-présente en base à la déchèterie SINOE correspondante (tag ref:FR:SINOE).
-Chaque paire est écrite comme 1 SuggestionGroupe de type action CLUSTERING,
-avec 3 cas :
+Les paires ``int_osm_sinoe`` (dbt) ne fournissent que les identifiants des
+déchèteries OSM déjà présentes en base et des déchèteries SINOE
+correspondantes (tag ref:FR:SINOE). Les valeurs des acteurs et l'état de
+leurs parents sont lus dans la base webapp (source de vérité) au moment de
+l'écriture. Chaque paire est écrite comme 1 SuggestionGroupe de type action
+CLUSTERING :
 
-- l'acteur OSM a déjà un parent en base (``is_already_linked``) : la paire
-  est ignorée (le DAG reste idempotent d'une exécution à l'autre) ;
-- la déchèterie SINOE a déjà un parent : l'acteur OSM rejoint ce parent
-  existant (ChangeActeurVerifyRevision pour le SINOE, déjà enfant, et
-  ChangeActeurUpdateParentId pour l'OSM). Le parent du SINOE et ses enfants
-  sont déterminés par requête sur la base webapp (source de vérité) au
-  moment de l'écriture, pas depuis le modèle dbt ;
-- sinon : un nouveau parent (ChangeActeurCreateAsParent) réunissant le SINOE
-  et l'OSM est créé, avec les attributs fusionnés — la valeur OSM est
-  propagée pour chaque champ d'``osm_attributes_to_propagate`` (sinon la
-  valeur SINOE) — puis les deux acteurs sont rattachés à ce nouveau parent.
+- l'acteur OSM a déjà un parent en base (``osm_parent_id``) : la paire est
+  ignorée (le DAG reste idempotent d'une exécution à l'autre) ;
+- le parent du SINOE existe (``sinoe_parent_id``) : les attributs OSM listés
+  dans ``osm_attributes_to_propagate`` sont propagés à ce parent
+  (ChangeActeurKeepAsParent) et l'acteur OSM y est rattaché
+  (ChangeActeurUpdateParentId) ;
+- sinon : un nouveau parent (ChangeActeurCreateAsParent) est créé, avec par
+  défaut les valeurs SINOE, puis les attributs OSM listés dans
+  ``osm_attributes_to_propagate`` sont propagés ; les deux acteurs sont
+  rattachés à ce nouveau parent.
 """
 
 import json
@@ -38,6 +39,7 @@ MODELE_REVISION_ACTEUR = "RevisionActeur"
 MODELE_PARENT_REVISION_ACTEUR = "ParentRevisionActeur"
 
 CHANGE_CREATE_AS_PARENT = "acteur_create_as_parent"
+CHANGE_KEEP_AS_PARENT = "acteur_keep_as_parent"
 CHANGE_UPDATE_PARENT_ID = "acteur_update_parent_id"
 CHANGE_VERIFY_REVISION = "acteur_verify_presence_in_revision"
 
@@ -57,6 +59,9 @@ RAISON_ENFANT_RATTACHE_NOUVEAU = (
 )
 RAISON_ENFANT_RATTACHE_EXISTANT = (
     "Déchèterie OSM rattachée au parent SINOE existant (même ref:FR:SINOE)"
+)
+RAISON_PARENT_MAJ = (
+    "Attributs OSM propagés au parent SINOE existant (même ref:FR:SINOE)"
 )
 RAISON_ENFANT_DEJA_LIE = "🟰 Déjà enfant du parent (rattachement de la déchèterie OSM)"
 
@@ -83,7 +88,7 @@ OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT = [
 # ``osm_attributes_to_propagate`` et que la valeur OSM est non vide ; sinon
 # c'est la valeur SINOE qui est conservée (lorsqu'elle est non vide). Un
 # champ non listé ne reprend donc jamais l'OSM. ``public_accueilli`` n'existe
-# que côté SINOE (l'OSM ne le porte jamais dans int_osm_sinoe).
+# que côté SINOE (l'OSM ne le porte jamais).
 PARENT_FIELDS = [
     "nom",
     "nom_commercial",
@@ -103,34 +108,41 @@ PARENT_FIELDS = [
 ACTEUR_TYPE_DECHETERIE = "decheterie"
 
 # Colonnes du dataframe de paires utilisées par la préparation des groupes.
+# Le modèle dbt ne fournit que les identifiants : les valeurs des acteurs et
+# l'état de leurs parents sont lus dans la base webapp par :func:`_with_db`.
 READ_COLUMNS = [
     "cluster_id",
     "osm_identifiant_externe",
     "osm_identifiant_unique",
-    "osm_nom",
-    "osm_nom_commercial",
-    "osm_adresse",
-    "osm_code_postal",
-    "osm_ville",
-    "osm_latitude",
-    "osm_longitude",
-    "osm_telephone",
-    "osm_email",
-    "osm_url",
-    "osm_siret",
-    "osm_horaires_osm",
     "sinoe_identifiant_unique",
-    "sinoe_identifiant_externe",
-    "sinoe_nom",
-    "sinoe_adresse",
-    "sinoe_code_postal",
-    "sinoe_ville",
-    "sinoe_siret",
-    "sinoe_telephone",
-    "sinoe_public_accueilli",
-    "sinoe_parent_id",
-    "osm_parent_id",
-    "is_already_linked",
+]
+
+# Champs d'acteur relus depuis la base webapp pour reconstituer les colonnes
+# ``osm_*`` / ``sinoe_*`` utilisées par la préparation des groupes (fusion
+# des attributs du parent et snapshots du contexte). ``latitude`` /
+# ``longitude`` sont des propriétés de l'acteur (PointField ``location``).
+SINOE_VALUE_FIELDS = [
+    "nom",
+    "adresse",
+    "code_postal",
+    "ville",
+    "telephone",
+    "siret",
+    "public_accueilli",
+]
+OSM_VALUE_FIELDS = [
+    "nom",
+    "nom_commercial",
+    "adresse",
+    "code_postal",
+    "ville",
+    "telephone",
+    "email",
+    "url",
+    "siret",
+    "horaires_osm",
+    "latitude",
+    "longitude",
 ]
 
 
@@ -149,11 +161,11 @@ def task_info_get() -> str:
     Chaque déchèterie OSM déjà présente en base (tag `ref:FR:SINOE`) est
     proposée en suggestion CLUSTERING avec la déchèterie SINOE correspondante
     :
-    - si le SINOE a déjà un parent : rattachement de l'OSM au parent SINOE
-      existant ;
-    - sinon : création d'un nouveau parent réunissant SINOE + OSM (attributs
-      fusionnés, valeur OSM propagée selon le param
-      `osm_attributes_to_propagate`).
+    - si le parent du SINOE existe : ses attributs OSM choisis (param
+      `osm_attributes_to_propagate`) sont propagés à ce parent et l'OSM y est
+      rattaché ;
+    - sinon : un nouveau parent est créé (valeurs SINOE par défaut), puis les
+      attributs OSM choisis y sont propagés.
     Les paires déjà liées sont ignorées (idempotence).
     """
 
@@ -285,15 +297,49 @@ def _parents_children_counts_get(parent_ids: set[str]) -> dict[str, int]:
     return {str(row["parent"]): int(row["count"]) for row in rows}
 
 
-def _with_db_parents(df: pd.DataFrame) -> pd.DataFrame:
-    """Remplace les colonnes parent par l'état de la base webapp.
+def _acteurs_values_get(identifiant_uniques: set[str]) -> dict[str, dict]:
+    """Valeurs (champs SINOE/OSM) de chaque acteur, depuis la base webapp.
 
-    ``int_osm_sinoe`` fournit ``sinoe_parent_id`` / ``osm_parent_id`` /
-    ``is_already_linked`` depuis la copie warehouse des acteurs ; la base
+    Le modèle dbt ne fournissant plus que les identifiants des paires, les
+    valeurs des acteurs (SINOE et OSM) sont relues dans la base webapp
+    (source de vérité) au moment de l'écriture.
+
+    Parameters
+    ----------
+    identifiant_uniques : set[str]
+        Identifiants des acteurs à lire.
+
+    Returns
+    -------
+    dict[str, dict]
+        ``identifiant_unique`` -> ``{champ: valeur}`` pour les champs de
+        ``SINOE_VALUE_FIELDS`` / ``OSM_VALUE_FIELDS`` (dict vide si l'acteur
+        n'est pas trouvé).
+    """
+    from qfdmo.models import RevisionActeur
+
+    if not identifiant_uniques:
+        return {}
+    fields = set(SINOE_VALUE_FIELDS) | set(OSM_VALUE_FIELDS)
+    acteurs = RevisionActeur.objects.filter(
+        identifiant_unique__in=identifiant_uniques
+    ).iterator()
+    return {
+        acteur.identifiant_unique: {field: getattr(acteur, field) for field in fields}
+        for acteur in acteurs
+    }
+
+
+def _with_db(df: pd.DataFrame) -> pd.DataFrame:
+    """Enrichit les paires depuis la base webapp (parents et valeurs acteurs).
+
+    ``int_osm_sinoe`` ne fournit que les identifiants des paires : la base
     webapp est la source de vérité au moment de l'écriture (les liens faits
     dans le backoffice depuis la dernière ingestion sont pris en compte).
-    Une colonne ``parent_children`` (enfants actuellement rattachés au parent
-    ciblé par la paire) est ajoutée pour la metadata des groupes.
+    Les colonnes parent (``sinoe_parent_id`` / ``osm_parent_id`` /
+    ``is_already_linked``), la colonne ``parent_children`` (enfants
+    actuellement rattachés au parent ciblé par la paire) et les colonnes de
+    valeurs ``osm_*`` / ``sinoe_*`` sont résolues depuis la base.
 
     Parameters
     ----------
@@ -303,8 +349,8 @@ def _with_db_parents(df: pd.DataFrame) -> pd.DataFrame:
     Returns
     -------
     pd.DataFrame
-        Une copie de ``df`` avec les colonnes parent remplacées depuis la
-        base et la colonne supplémentaire ``parent_children``.
+        Une copie de ``df`` avec les colonnes parent et valeurs lues depuis
+        la base et la colonne supplémentaire ``parent_children``.
     """
     from utils.django import django_setup_full
 
@@ -314,21 +360,33 @@ def _with_db_parents(df: pd.DataFrame) -> pd.DataFrame:
     df["sinoe_identifiant_unique"] = df["sinoe_identifiant_unique"].astype(str)
     df["osm_identifiant_unique"] = df["osm_identifiant_unique"].astype(str)
 
-    parents = _acteurs_parents_get(
-        set(df["sinoe_identifiant_unique"]) | set(df["osm_identifiant_unique"])
+    identifiant_uniques = set(df["sinoe_identifiant_unique"]) | set(
+        df["osm_identifiant_unique"]
     )
+    parents = _acteurs_parents_get(identifiant_uniques)
 
     df["sinoe_parent_id"] = [parents.get(iu) for iu in df["sinoe_identifiant_unique"]]
     df["osm_parent_id"] = [parents.get(iu) for iu in df["osm_identifiant_unique"]]
     df["is_already_linked"] = df["osm_parent_id"].notna()
 
-    # Seuls les parents déjà existants (cas « rattachement ») sont concernés :
-    # les nouveaux parents n'existent pas encore en base à cet instant.
+    # Seuls les parents déjà existants (cas « parent SINOE existant ») sont
+    # concernés : les nouveaux parents n'existent pas encore en base à cet
+    # instant.
     target_parents = set(df.loc[~df["is_already_linked"], "sinoe_parent_id"].dropna())
     children_counts = _parents_children_counts_get(target_parents)
     df["parent_children"] = [
         children_counts.get(parent_id, 0) for parent_id in df["sinoe_parent_id"]
     ]
+
+    values = _acteurs_values_get(identifiant_uniques)
+    for field in SINOE_VALUE_FIELDS:
+        df[f"sinoe_{field}"] = [
+            values.get(iu, {}).get(field) for iu in df["sinoe_identifiant_unique"]
+        ]
+    for field in OSM_VALUE_FIELDS:
+        df[f"osm_{field}"] = [
+            values.get(iu, {}).get(field) for iu in df["osm_identifiant_unique"]
+        ]
     return df
 
 
@@ -336,13 +394,13 @@ def _metadata_get(df: pd.DataFrame) -> dict:
     """Compute lightweight statistics on the pairs dataframe.
 
     Les colonnes de parent (``is_already_linked``, ``sinoe_parent_id``) sont
-    celles résolues par :func:`_with_db_parents` depuis la base webapp.
+    celles résolues par :func:`_with_db` depuis la base webapp.
 
     Parameters
     ----------
     df : pd.DataFrame
         Pairs read by :func:`_read_int_osm_sinoe` and enriched by
-        :func:`_with_db_parents`.
+        :func:`_with_db`.
 
     Returns
     -------
@@ -409,21 +467,60 @@ def _parent_data_new(row: pd.Series, attributes_to_propagate: list[str]) -> dict
     return data
 
 
-def _unitaires_parent_data(parent_id: str, data: dict, raison: str) -> list[dict]:
-    """1 SuggestionUnitaire parent par champ des données du parent à créer.
+def _parent_data_propagated(row: pd.Series, attributes_to_propagate: list[str]) -> dict:
+    """Attributs OSM à propager au parent déjà existant (cas « parent SINOE »).
+
+    Le parent existant porte déjà les valeurs SINOE : seuls les champs listés
+    dans ``attributes_to_propagate`` avec une valeur OSM non vide sont
+    proposés à la mise à jour (ChangeActeurKeepAsParent). Un champ non listé
+    ou sans valeur OSM n'est pas modifié. ``acteur_type`` n'est pas touché.
+
+    Parameters
+    ----------
+    row : pd.Series
+        One row of the pairs dataframe (enriched by :func:`_with_db`).
+    attributes_to_propagate : list[str]
+        Attributes (without the ``osm_`` prefix) whose OSM value is
+        propagated to the existing parent when present.
+
+    Returns
+    -------
+    dict
+        The parent fields with their propagated OSM values, ready to be
+        written as the ``champs`` / ``valeurs`` of the parent unitaires.
+    """
+    data: dict = {}
+    for field in attributes_to_propagate:
+        osm_value = row.get(f"osm_{field}")
+        if not _value_is_empty(osm_value):
+            data[field] = osm_value
+    return data
+
+
+def _unitaires_parent_data(
+    parent_id: str,
+    data: dict,
+    raison: str,
+    change_model_name: str = CHANGE_CREATE_AS_PARENT,
+) -> list[dict]:
+    """1 SuggestionUnitaire parent par champ des données du parent.
 
     ``latitude`` / ``longitude`` sont groupées dans le même unitaire (champ
     groupé de l'application). Chaque unitaire est de change
-    CREATE_AS_PARENT.
+    ``change_model_name`` (CREATE_AS_PARENT pour un parent à créer,
+    KEEP_AS_PARENT pour un parent existant à mettre à jour).
 
     Parameters
     ----------
     parent_id : str
-        Identifiant unique du parent à créer.
+        Identifiant unique du parent (à créer ou à mettre à jour).
     data : dict
-        Attributs du parent à créer (:func:`_parent_data_new`).
+        Attributs du parent (:func:`_parent_data_new` ou
+        :func:`_parent_data_propagated`).
     raison : str
         Raison affichée du changement.
+    change_model_name : str
+        Change model used for the parent unitaires.
 
     Returns
     -------
@@ -446,7 +543,7 @@ def _unitaires_parent_data(parent_id: str, data: dict, raison: str) -> list[dict
             "valeurs": [_valeur_to_str(data[champ]) for champ in champs],
             "ordre": ORDRE_PARENT,
             "raison": raison,
-            "parametres": {"change_model_name": CHANGE_CREATE_AS_PARENT},
+            "parametres": {"change_model_name": change_model_name},
         }
         for champs in champs_groupes
     ]
@@ -493,20 +590,22 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
     Skips the pairs whose OSM acteur already has a parent in base
     (``is_already_linked``). Then:
 
-    - the SINOE acteur already has a parent (``sinoe_parent_id``): the OSM
-      acteur is attached to this existing parent, with no parent data change;
-      ``parent_children`` counts the children already attached to this parent
-      (including the SINOE acteur);
-    - otherwise: a new deterministic parent is created, reuniting the SINOE
-      and OSM acteurs, with the merged attributes (per
-      ``attributes_to_propagate``, ``source_id`` excluded).
+    - the SINOE acteur already has a parent (``sinoe_parent_id``): the
+      chosen OSM attributes are propagated to this existing parent
+      (ChangeActeurKeepAsParent) and the OSM acteur is attached to it
+      (ChangeActeurUpdateParentId); ``parent_children`` counts the children
+      already attached to this parent (including the SINOE acteur);
+    - otherwise: a new deterministic parent is created, by default with the
+      SINOE values, then the chosen OSM attributes are propagated to it
+      (source_id excluded) and both acteurs are attached to the new parent.
 
     Parameters
     ----------
     row : pd.Series
-        One row of the pairs dataframe.
+        One row of the pairs dataframe (enriched by :func:`_with_db`).
     attributes_to_propagate : list[str]
-        Attributes whose OSM value is propagated to a new parent when present.
+        Attributes whose OSM value is propagated to the parent (existing or
+        new) when present.
 
     Returns
     -------
@@ -527,9 +626,16 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
     titre = f"SINOE × OSM : {row['sinoe_nom']} / {row['osm_nom']}"
 
     if not _value_is_empty(row.get("sinoe_parent_id")):
-        # (b) Le SINOE a déjà un parent : l'OSM rejoint ce parent existant.
+        # (a) Le SINOE a déjà un parent : les attributs OSM choisis sont
+        # propagés à ce parent (KeepAsParent) et l'OSM y est rattaché.
         parent_id = str(row.get("sinoe_parent_id"))
-        unitaires = [
+        unitaires = _unitaires_parent_data(
+            parent_id=parent_id,
+            data=_parent_data_propagated(row, attributes_to_propagate),
+            raison=RAISON_PARENT_MAJ,
+            change_model_name=CHANGE_KEEP_AS_PARENT,
+        )
+        unitaires += [
             {
                 "modele": MODELE_REVISION_ACTEUR,
                 "identifiant_unique": sinoe_iu,
@@ -551,6 +657,13 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
         ]
         acteurs = [
             {
+                "identifiant_unique": parent_id,
+                "source_code": None,
+                "change_model_name": CHANGE_KEEP_AS_PARENT,
+                "change_reason": RAISON_PARENT_MAJ,
+                "change_order": ORDRE_PARENT,
+            },
+            {
                 **_acteur_sinoe(row),
                 "change_model_name": CHANGE_VERIFY_REVISION,
                 "change_reason": RAISON_ENFANT_DEJA_LIE,
@@ -570,8 +683,9 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
             "nombre_enfants_a_rattacher": 1,
         }
     else:
-        # (c) Le SINOE n'a pas de parent : création d'un nouveau parent
-        # réunissant les deux acteurs, attributs fusionnés.
+        # (b) Le SINOE n'a pas de parent : création d'un nouveau parent réunissant
+        # les deux acteurs, par défaut avec les valeurs SINOE puis propagation des
+        # attributs OSM choisis.
         parent_id = parent_id_generate([sinoe_iu, osm_iu])
         unitaires = _unitaires_parent_data(
             parent_id=parent_id,
@@ -642,18 +756,20 @@ def _prepare_groupes(
 ) -> tuple[list[dict], dict]:
     """Prepare the groups for all the pairs (without writing them).
 
-    Les colonnes de parent (``sinoe_parent_id`` / ``osm_parent_id`` /
-    ``is_already_linked``) et la colonne ``parent_children`` sont d'abord
-    résolues depuis la base webapp par :func:`_with_db_parents` : le modèle
-    dbt ne sert qu'à définir les paires, l'état des parents est lu dans la
-    base au moment de l'écriture.
+    Les paires ``int_osm_sinoe`` (ids seuls) sont d'abord enrichies depuis la
+    base webapp par :func:`_with_db` : colonnes de parent (``sinoe_parent_id``
+    / ``osm_parent_id`` / ``is_already_linked``), colonne ``parent_children``
+    et colonnes de valeurs ``osm_*`` / ``sinoe_*``. Le modèle dbt ne sert
+    qu'à définir les paires, l'état des acteurs est lu dans la base au moment
+    de l'écriture.
 
     Parameters
     ----------
     df : pd.DataFrame
         Pairs read by :func:`_read_int_osm_sinoe`.
     attributes_to_propagate : list[str]
-        Attributes whose OSM value is propagated to a new parent when present.
+        Attributes whose OSM value is propagated to the parent (existing or
+        new) when present.
 
     Returns
     -------
@@ -661,7 +777,7 @@ def _prepare_groupes(
         The prepared groups (one per new pair, in dataframe order) and the
         cohorte metadata.
     """
-    df = _with_db_parents(df)
+    df = _with_db(df)
     groupes = []
     for _, row in df.iterrows():
         groupe = _prepare_groupe(row, attributes_to_propagate)
@@ -761,13 +877,13 @@ def _write_groupes(
 def osm_sinoe_write_suggestions_task() -> None:
     """Create the SINOE × OSM pairing suggestions as SuggestionGroupe.
 
-    Reads ``int_osm_sinoe`` and prepares one CLUSTERING groupe per new pair:
-    the OSM acteur is attached to the SINOE acteur's parent, whether it is an
-    existing one (no parent change) or a new one created for the pair with
-    the merged attributes (OSM values propagated per the
-    ``osm_attributes_to_propagate`` param, SINOE otherwise). The groups are
-    written as ``SuggestionGroupe`` / ``SuggestionUnitaire`` to be validated
-    in Data Admin.
+    Reads ``int_osm_sinoe`` (ids of the pairs only) and prepares one
+    CLUSTERING groupe per new pair: values and parents are read from the
+    webapp DB at write time. The chosen OSM attributes
+    (``osm_attributes_to_propagate``) are propagated to the SINOE acteur's
+    existing parent, or to the new parent created by default with the SINOE
+    values. The groups are written as ``SuggestionGroupe`` /
+    ``SuggestionUnitaire`` to be validated in Data Admin.
 
     The task is skipped when ``generate_suggestions`` is False, when
     ``dry_run`` is active, when ``int_osm_sinoe`` is empty, or when no new

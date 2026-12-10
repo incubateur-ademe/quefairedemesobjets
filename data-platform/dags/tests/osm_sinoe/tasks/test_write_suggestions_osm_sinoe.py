@@ -5,22 +5,25 @@ import pytest
 from cluster.tasks.business_logic.cluster_acteurs_parents_choose_new import (
     parent_id_generate,
 )
+from django.contrib.gis.geos import Point
 from unit_tests.qfdmo.acteur_factory import RevisionActeurFactory
 
 from osm_sinoe.tasks.write_suggestions import (
     ACTEUR_TYPE_DECHETERIE,
     CHANGE_CREATE_AS_PARENT,
+    CHANGE_KEEP_AS_PARENT,
     CHANGE_UPDATE_PARENT_ID,
     CHANGE_VERIFY_REVISION,
     MODELE_PARENT_REVISION_ACTEUR,
     MODELE_REVISION_ACTEUR,
     OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT,
+    RAISON_PARENT_MAJ,
     READ_COLUMNS,
     _json_ready,
     _parent_data_new,
     _prepare_groupe,
     _prepare_groupes,
-    _with_db_parents,
+    _with_db,
     _write_groupes,
 )
 
@@ -31,7 +34,13 @@ OSM_IU = "osm_123456"
 
 
 def _pair_row(**overrides):
-    """A single int_osm_sinoe row exposing every READ_COLUMNS column."""
+    """A single enriched int_osm_sinoe row.
+
+    The dbt model provides the 4 id columns only (``READ_COLUMNS``) ;
+    ``_with_db`` then reads the values and the parents from the webapp
+    database. This helper exposes the full enriched shape, as produced by
+    ``_with_db``.
+    """
     row = {
         "cluster_id": "osm_sinoe_1001_123456",
         "osm_identifiant_externe": 123456,
@@ -49,7 +58,6 @@ def _pair_row(**overrides):
         "osm_siret": None,
         "osm_horaires_osm": "Mo-Fr 09:00-12:00",
         "sinoe_identifiant_unique": SINOE_IU,
-        "sinoe_identifiant_externe": "1001",
         "sinoe_nom": "Déchèterie de la Ville (SINOE)",
         "sinoe_adresse": "1 rue du Triage",
         "sinoe_code_postal": "69001",
@@ -66,18 +74,23 @@ def _pair_row(**overrides):
     return row
 
 
-def _pair_df(**overrides) -> pd.DataFrame:
+def _raw_pair_df(**overrides) -> pd.DataFrame:
+    """A raw int_osm_sinoe dataframe (ids only, as read from the warehouse)."""
     return pd.DataFrame([{col: _pair_row(**overrides)[col] for col in READ_COLUMNS}])
 
 
+def _pair_df(**overrides) -> pd.DataFrame:
+    """An enriched pair dataframe (ids + values/parents from the webapp)."""
+    return pd.DataFrame([_pair_row(**overrides)])
+
+
 def _groupe_df() -> pd.DataFrame:
-    """Two rows: one new pair, one already linked pair."""
+    """Two raw pairs: one new, one already linked (linked in the DB)."""
     already_linked = _pair_row(
         cluster_id="osm_sinoe_1002_654321",
         osm_identifiant_externe=654321,
         osm_identifiant_unique="osm_654321",
         sinoe_identifiant_unique="ademesinoedecheteries_1002",
-        sinoe_identifiant_externe="1002",
         osm_parent_id="ademesinoedecheteries_1002",
         is_already_linked=True,
     )
@@ -86,6 +99,35 @@ def _groupe_df() -> pd.DataFrame:
             {col: _pair_row()[col] for col in READ_COLUMNS},
             {col: already_linked[col] for col in READ_COLUMNS},
         ]
+    )
+
+
+def _seed_full_pair_values():
+    """Seed SINOE/OSM acteurs with the :func:`_pair_row` values in the DB.
+
+    The preparation reads the values from the webapp database (not from the
+    dbt rows) : seeding them reproduces the :func:`_pair_row` merged data.
+    """
+    RevisionActeurFactory(
+        pk=SINOE_IU,
+        nom="Déchèterie de la Ville (SINOE)",
+        adresse="1 rue du Triage",
+        code_postal="69001",
+        ville="Lyon",
+        telephone="04 00 00 00 00",
+        siret="12345678901234",
+        public_accueilli="Particuliers",
+    )
+    RevisionActeurFactory(
+        pk=OSM_IU,
+        nom="Déchèterie de la Ville",
+        adresse="1 rue du Triage",
+        code_postal="69001",
+        ville="Lyon",
+        email="contact@example.org",
+        url="https://example.org",
+        horaires_osm="Mo-Fr 09:00-12:00",
+        location=Point(4.8357, 45.764),
     )
 
 
@@ -259,16 +301,87 @@ class TestPrepareGroupe:
         assert groupe["fks"] == {"parent_revision_acteur_id": "parent_sinoe_42"}
         assert groupe["contexte"]["parent_id"] == "parent_sinoe_42"
 
-    def test_existing_parent_no_parent_unitaire(self):
+    def test_existing_parent_propagates_osm_attributes_as_keep(self):
         row = _pair_row(sinoe_parent_id="parent_sinoe_42")
         groupe = _prepare_groupe(
             pd.DataFrame([row]).iloc[0], OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
         )
-        unitaires = groupe["unitaires"]
-        assert len(unitaires) == 2
-        assert all(u["modele"] == MODELE_REVISION_ACTEUR for u in unitaires)
-        assert all(u["ordre"] == 2 for u in unitaires)
-        assert {u["identifiant_unique"] for u in unitaires} == {SINOE_IU, OSM_IU}
+        parents = [
+            u
+            for u in groupe["unitaires"]
+            if u["modele"] == MODELE_PARENT_REVISION_ACTEUR
+        ]
+        assert parents
+        assert all(u["ordre"] == 1 for u in parents)
+        assert all(u["identifiant_unique"] == "parent_sinoe_42" for u in parents)
+        assert all(
+            u["parametres"] == {"change_model_name": CHANGE_KEEP_AS_PARENT}
+            for u in parents
+        )
+        assert all(u["raison"] == RAISON_PARENT_MAJ for u in parents)
+
+        by_champs = {tuple(u["champs"]): u for u in parents}
+        # Seuls les champs listés avec une valeur OSM non vide sont propagés :
+        # acteur_type, et les champs OSM vides (telephone, siret,
+        # nom_commercial), ne sont pas touchés.
+        assert set(by_champs) == {
+            ("nom",),
+            ("adresse",),
+            ("code_postal",),
+            ("ville",),
+            ("email",),
+            ("url",),
+            ("horaires_osm",),
+            ("latitude", "longitude"),
+        }
+        assert by_champs[("nom",)]["valeurs"] == ["Déchèterie de la Ville"]
+        assert by_champs[("latitude", "longitude")]["valeurs"] == ["45.764", "4.8357"]
+        assert all("source" not in champ for champ in by_champs)
+
+    def test_existing_parent_respects_attributes_subset(self):
+        row = _pair_row(sinoe_parent_id="parent_sinoe_42")
+        groupe = _prepare_groupe(pd.DataFrame([row]).iloc[0], ["nom"])
+        parents = [
+            u
+            for u in groupe["unitaires"]
+            if u["modele"] == MODELE_PARENT_REVISION_ACTEUR
+        ]
+        assert len(parents) == 1
+        assert parents[0]["champs"] == ["nom"]
+        assert parents[0]["valeurs"] == ["Déchèterie de la Ville"]
+        assert parents[0]["parametres"] == {"change_model_name": CHANGE_KEEP_AS_PARENT}
+
+    def test_existing_parent_without_propagatable_value_writes_single_empty_unitaire(
+        self,
+    ):
+        row = _pair_row(
+            sinoe_parent_id="parent_sinoe_42",
+            osm_nom="",
+            osm_nom_commercial=None,
+            osm_adresse="",
+            osm_code_postal="",
+            osm_ville="",
+            osm_latitude=None,
+            osm_longitude=None,
+            osm_telephone=None,
+            osm_email="",
+            osm_url="",
+            osm_siret=None,
+            osm_horaires_osm="",
+        )
+        groupe = _prepare_groupe(
+            pd.DataFrame([row]).iloc[0], OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+        )
+        parents = [
+            u
+            for u in groupe["unitaires"]
+            if u["modele"] == MODELE_PARENT_REVISION_ACTEUR
+        ]
+        # 1 unitaire sans champ pour que le changement existe
+        assert len(parents) == 1
+        assert parents[0]["champs"] == []
+        assert parents[0]["valeurs"] == []
+        assert parents[0]["parametres"] == {"change_model_name": CHANGE_KEEP_AS_PARENT}
 
     def test_existing_parent_sinoe_verify_osm_update(self):
         row = _pair_row(sinoe_parent_id="parent_sinoe_42")
@@ -322,6 +435,23 @@ class TestPrepareGroupe:
         )
         assert groupe["metadata"]["nombre_acteurs"] == 1
 
+    def test_existing_parent_contexte_includes_parent_acteur(self):
+        row = _pair_row(sinoe_parent_id="parent_sinoe_42")
+        groupe = _prepare_groupe(
+            pd.DataFrame([row]).iloc[0], OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+        )
+        acteurs = groupe["contexte"]["acteurs"]
+        assert [a["identifiant_unique"] for a in acteurs] == [
+            "parent_sinoe_42",
+            SINOE_IU,
+            OSM_IU,
+        ]
+        parent, sinoe, osm = acteurs
+        assert parent["change_model_name"] == CHANGE_KEEP_AS_PARENT
+        assert parent["source_code"] is None
+        assert sinoe["change_model_name"] == CHANGE_VERIFY_REVISION
+        assert osm["change_model_name"] == CHANGE_UPDATE_PARENT_ID
+
 
 class TestPrepareGroupes:
     def test_prepares_groups_and_cohorte_metadata(self):
@@ -354,7 +484,6 @@ class TestPrepareGroupes:
             osm_identifiant_externe=111222,
             osm_identifiant_unique="osm_111222",
             sinoe_identifiant_unique="ademesinoedecheteries_1003",
-            sinoe_identifiant_externe="1003",
             sinoe_parent_id="parent_sinoe_42",
         )
         df = pd.DataFrame(
@@ -370,49 +499,61 @@ class TestPrepareGroupes:
         assert metadata["5) 🎯 Nombre de nouvelles paires (suggestions)"] == 2
 
 
-class TestWithDbParents:
-    """Le parent existant est lu dans la base webapp, pas dans le dbt."""
+class TestWithDb:
+    """Le parent et les valeurs des acteurs sont lus dans la base webapp."""
 
     def test_parent_of_sinoe_is_read_from_db(self):
         parent = RevisionActeurFactory(pk="parent_sinoe_42")
         RevisionActeurFactory(pk=SINOE_IU, parent=parent)
-        # Le dbt ne connaît pas encore ce lien : la colonne dit None.
-        enriched = _with_db_parents(_pair_df(sinoe_parent_id=None))
+        # Le dbt ne fournit que les identifiants : le parent vient de la base.
+        enriched = _with_db(_raw_pair_df())
 
         assert enriched.iloc[0]["sinoe_parent_id"] == "parent_sinoe_42"
         assert enriched.iloc[0]["osm_parent_id"] is None
         assert not enriched.iloc[0]["is_already_linked"]
 
-    def test_db_parent_overrides_the_dbt_value(self):
-        parent = RevisionActeurFactory(pk="parent_sinoe_42")
-        RevisionActeurFactory(pk=SINOE_IU, parent=parent)
-        # Le dbt dit un parent différent : la base gagne.
-        enriched = _with_db_parents(_pair_df(sinoe_parent_id="parent_stale_from_dbt"))
+    def test_osm_value_is_read_from_db_when_absent_from_dbt(self):
+        RevisionActeurFactory(pk=OSM_IU, nom="Déchèterie de la Ville")
+        enriched = _with_db(_raw_pair_df())
 
-        assert enriched.iloc[0]["sinoe_parent_id"] == "parent_sinoe_42"
+        assert enriched.iloc[0]["osm_nom"] == "Déchèterie de la Ville"
 
     def test_already_linked_is_read_from_db(self):
         parent = RevisionActeurFactory(pk="parent_osm")
         RevisionActeurFactory(pk=OSM_IU, parent=parent)
-        enriched = _with_db_parents(
-            _pair_df(osm_parent_id=None, is_already_linked=False)
-        )
+        enriched = _with_db(_raw_pair_df())
 
         assert enriched.iloc[0]["osm_parent_id"] == "parent_osm"
         assert enriched.iloc[0]["is_already_linked"]
+
+    def test_values_are_read_from_db(self):
+        RevisionActeurFactory(
+            pk=SINOE_IU,
+            nom="Déchèterie de la Ville (SINOE)",
+            telephone="04 00 00 00 00",
+            siret="12345678901234",
+            public_accueilli="Particuliers",
+        )
+        enriched = _with_db(_raw_pair_df())
+
+        assert enriched.iloc[0]["sinoe_nom"] == "Déchèterie de la Ville (SINOE)"
+        assert enriched.iloc[0]["sinoe_telephone"] == "04 00 00 00 00"
+        assert enriched.iloc[0]["sinoe_public_accueilli"] == "Particuliers"
+        # L'acteur OSM n'est pas en base : aucune valeur à lire
+        assert enriched.iloc[0]["osm_nom"] is None
 
     def test_parent_children_counts_the_other_children(self):
         parent = RevisionActeurFactory(pk="parent_sinoe_42")
         RevisionActeurFactory(pk=SINOE_IU, parent=parent)
         RevisionActeurFactory(pk="child_a", parent=parent)
         RevisionActeurFactory(pk="child_b", parent=parent)
-        enriched = _with_db_parents(_pair_df())
+        enriched = _with_db(_raw_pair_df())
 
         # 3 enfants déjà rattachés (dont le SINOE), l'OSM pas encore
         assert enriched.iloc[0]["parent_children"] == 3
 
     def test_parent_children_zero_when_no_existing_child(self):
-        enriched = _with_db_parents(_pair_df(sinoe_parent_id=None))
+        enriched = _with_db(_raw_pair_df(sinoe_parent_id=None))
         assert enriched.iloc[0]["parent_children"] == 0
 
 
@@ -423,7 +564,6 @@ class TestPrepareGroupesDbDriven:
         parent = RevisionActeurFactory(pk="parent_sinoe_42")
         RevisionActeurFactory(pk=SINOE_IU, parent=parent)
         RevisionActeurFactory(pk="child_a", parent=parent)
-        # Le dbt ne voit pas de parent : la base en trouve un.
         row = _pair_row(sinoe_parent_id=None)
         df = pd.DataFrame([{col: row[col] for col in READ_COLUMNS}])
 
@@ -439,10 +579,44 @@ class TestPrepareGroupesDbDriven:
         }
         assert metadata["4) 🔀 Nombre de rattachements à un parent SINOE existant"] == 1
 
+    def test_existing_parent_propagates_db_values(self):
+        parent = RevisionActeurFactory(pk="parent_sinoe_42")
+        RevisionActeurFactory(
+            pk=SINOE_IU,
+            parent=parent,
+            nom="Déchèterie SINOE",
+            adresse="1 rue du Triage",
+        )
+        # L'OSM n'est pas encore rattaché au parent : paire à traiter.
+        RevisionActeurFactory(
+            pk=OSM_IU,
+            nom="Déchèterie OSM",
+            adresse="99 avenue de la Gare",
+        )
+        row = _pair_row(sinoe_parent_id=None)
+        df = pd.DataFrame([{col: row[col] for col in READ_COLUMNS}])
+
+        groupes, _ = _prepare_groupes(df, ["nom", "adresse"])
+        groupe = groupes[0]
+        assert groupe["fks"] == {"parent_revision_acteur_id": "parent_sinoe_42"}
+        parents = [
+            u
+            for u in groupe["unitaires"]
+            if u["modele"] == MODELE_PARENT_REVISION_ACTEUR
+        ]
+        assert all(
+            u["parametres"] == {"change_model_name": CHANGE_KEEP_AS_PARENT}
+            for u in parents
+        )
+        by_champs = {tuple(u["champs"]): u for u in parents}
+        assert set(by_champs) == {("nom",), ("adresse",)}
+        assert by_champs[("nom",)]["valeurs"] == ["Déchèterie OSM"]
+        assert by_champs[("adresse",)]["valeurs"] == ["99 avenue de la Gare"]
+
     def test_osm_with_db_parent_is_skipped(self):
         parent = RevisionActeurFactory(pk="parent_osm")
         RevisionActeurFactory(pk=OSM_IU, parent=parent)
-        # Le dbt ne voit pas le lien : la base le voit → paire ignorée.
+        # Le dbt ne fournit que les identifiants : le lien vient de la base.
         row = _pair_row(osm_parent_id=None, is_already_linked=False)
         df = pd.DataFrame([{col: row[col] for col in READ_COLUMNS}])
 
@@ -453,7 +627,10 @@ class TestPrepareGroupesDbDriven:
 
 class TestWriteGroupes:
     def test_writes_cohorte_groupe_and_unitaires(self):
-        groupes, _ = _prepare_groupes(_pair_df(), OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT)
+        _seed_full_pair_values()
+        groupes, _ = _prepare_groupes(
+            _raw_pair_df(), OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+        )
         _write_groupes(
             groupes=groupes,
             identifiant_action="osm_sinoe_suggestions",
