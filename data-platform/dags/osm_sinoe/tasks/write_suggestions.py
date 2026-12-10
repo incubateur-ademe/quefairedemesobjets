@@ -9,7 +9,9 @@ avec 3 cas :
   est ignorée (le DAG reste idempotent d'une exécution à l'autre) ;
 - la déchèterie SINOE a déjà un parent : l'acteur OSM rejoint ce parent
   existant (ChangeActeurVerifyRevision pour le SINOE, déjà enfant, et
-  ChangeActeurUpdateParentId pour l'OSM) ;
+  ChangeActeurUpdateParentId pour l'OSM). Le parent du SINOE et ses enfants
+  sont déterminés par requête sur la base webapp (source de vérité) au
+  moment de l'écriture, pas depuis le modèle dbt ;
 - sinon : un nouveau parent (ChangeActeurCreateAsParent) réunissant le SINOE
   et l'OSM est créé, avec les attributs fusionnés — la valeur OSM est
   propagée pour chaque champ d'``osm_attributes_to_propagate`` (sinon la
@@ -229,13 +231,118 @@ def _read_int_osm_sinoe() -> pd.DataFrame:
     return df[READ_COLUMNS]
 
 
-def _metadata_get(df: pd.DataFrame) -> dict:
-    """Compute lightweight statistics on the pairs dataframe.
+def _acteurs_parents_get(identifiant_uniques: set[str]) -> dict[str, str | None]:
+    """Actuel parent de chaque acteur, depuis la base webapp (source de vérité).
+
+    ``int_osm_sinoe`` déduit les parents depuis la copie warehouse des
+    acteurs, qui peut être en retard sur les liens faits dans le backoffice ;
+    la base webapp est interrogée au moment de l'écriture.
+
+    Parameters
+    ----------
+    identifiant_uniques : set[str]
+        Identifiants des acteurs à résoudre.
+
+    Returns
+    -------
+    dict[str, str | None]
+        ``identifiant_unique`` -> identifiant du parent (None si l'acteur
+        n'est pas trouvé ou n'a pas de parent).
+    """
+    from qfdmo.models import RevisionActeur
+
+    if not identifiant_uniques:
+        return {}
+    rows = RevisionActeur.objects.filter(
+        identifiant_unique__in=identifiant_uniques
+    ).values_list("identifiant_unique", "parent")
+    return {iu: (str(parent) if parent else None) for iu, parent in rows}
+
+
+def _parents_children_counts_get(parent_ids: set[str]) -> dict[str, int]:
+    """Nombre d'enfants actuellement rattachés à chaque parent (base webapp).
+
+    Parameters
+    ----------
+    parent_ids : set[str]
+        Identifiants des parents à compter.
+
+    Returns
+    -------
+    dict[str, int]
+        ``parent_id`` -> nombre d'enfants qui lui sont rattachés.
+    """
+    from django.db.models import Count
+    from qfdmo.models import RevisionActeur
+
+    if not parent_ids:
+        return {}
+    rows = (
+        RevisionActeur.objects.filter(parent__in=parent_ids)
+        .values("parent")
+        .annotate(count=Count("identifiant_unique"))
+    )
+    return {str(row["parent"]): int(row["count"]) for row in rows}
+
+
+def _with_db_parents(df: pd.DataFrame) -> pd.DataFrame:
+    """Remplace les colonnes parent par l'état de la base webapp.
+
+    ``int_osm_sinoe`` fournit ``sinoe_parent_id`` / ``osm_parent_id`` /
+    ``is_already_linked`` depuis la copie warehouse des acteurs ; la base
+    webapp est la source de vérité au moment de l'écriture (les liens faits
+    dans le backoffice depuis la dernière ingestion sont pris en compte).
+    Une colonne ``parent_children`` (enfants actuellement rattachés au parent
+    ciblé par la paire) est ajoutée pour la metadata des groupes.
 
     Parameters
     ----------
     df : pd.DataFrame
-        Pairs read by :func:`_read_int_osm_sinoe`.
+        Paires lues par :func:`_read_int_osm_sinoe`.
+
+    Returns
+    -------
+    pd.DataFrame
+        Une copie de ``df`` avec les colonnes parent remplacées depuis la
+        base et la colonne supplémentaire ``parent_children``.
+    """
+    from utils.django import django_setup_full
+
+    django_setup_full()
+
+    df = df.copy()
+    df["sinoe_identifiant_unique"] = df["sinoe_identifiant_unique"].astype(str)
+    df["osm_identifiant_unique"] = df["osm_identifiant_unique"].astype(str)
+
+    parents = _acteurs_parents_get(
+        set(df["sinoe_identifiant_unique"]) | set(df["osm_identifiant_unique"])
+    )
+
+    df["sinoe_parent_id"] = [parents.get(iu) for iu in df["sinoe_identifiant_unique"]]
+    df["osm_parent_id"] = [parents.get(iu) for iu in df["osm_identifiant_unique"]]
+    df["is_already_linked"] = df["osm_parent_id"].notna()
+
+    # Seuls les parents déjà existants (cas « rattachement ») sont concernés :
+    # les nouveaux parents n'existent pas encore en base à cet instant.
+    target_parents = set(df.loc[~df["is_already_linked"], "sinoe_parent_id"].dropna())
+    children_counts = _parents_children_counts_get(target_parents)
+    df["parent_children"] = [
+        children_counts.get(parent_id, 0) for parent_id in df["sinoe_parent_id"]
+    ]
+    return df
+
+
+def _metadata_get(df: pd.DataFrame) -> dict:
+    """Compute lightweight statistics on the pairs dataframe.
+
+    Les colonnes de parent (``is_already_linked``, ``sinoe_parent_id``) sont
+    celles résolues par :func:`_with_db_parents` depuis la base webapp.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Pairs read by :func:`_read_int_osm_sinoe` and enriched by
+        :func:`_with_db_parents`.
 
     Returns
     -------
@@ -388,6 +495,8 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
 
     - the SINOE acteur already has a parent (``sinoe_parent_id``): the OSM
       acteur is attached to this existing parent, with no parent data change;
+      ``parent_children`` counts the children already attached to this parent
+      (including the SINOE acteur);
     - otherwise: a new deterministic parent is created, reuniting the SINOE
       and OSM acteurs, with the merged attributes (per
       ``attributes_to_propagate``, ``source_id`` excluded).
@@ -455,7 +564,8 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
             },
         ]
         metadata_groupe = {
-            "nombre_acteurs": 2,
+            # Enfants déjà rattachés au parent (le SINOE en fait partie) + l'OSM
+            "nombre_acteurs": int(row.get("parent_children", 0)) + 1,
             "nombre_parents_a_creer": 0,
             "nombre_enfants_a_rattacher": 1,
         }
@@ -532,6 +642,12 @@ def _prepare_groupes(
 ) -> tuple[list[dict], dict]:
     """Prepare the groups for all the pairs (without writing them).
 
+    Les colonnes de parent (``sinoe_parent_id`` / ``osm_parent_id`` /
+    ``is_already_linked``) et la colonne ``parent_children`` sont d'abord
+    résolues depuis la base webapp par :func:`_with_db_parents` : le modèle
+    dbt ne sert qu'à définir les paires, l'état des parents est lu dans la
+    base au moment de l'écriture.
+
     Parameters
     ----------
     df : pd.DataFrame
@@ -545,6 +661,7 @@ def _prepare_groupes(
         The prepared groups (one per new pair, in dataframe order) and the
         cohorte metadata.
     """
+    df = _with_db_parents(df)
     groupes = []
     for _, row in df.iterrows():
         groupe = _prepare_groupe(row, attributes_to_propagate)
