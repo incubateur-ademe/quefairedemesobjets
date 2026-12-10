@@ -1,4 +1,5 @@
-from airflow import DAG
+from airflow.sdk import dag
+
 from shared.config.airflow import DEFAULT_ARGS
 from shared.config.tags import TAGS
 from sources.config.airflow_params import get_mapping_config
@@ -174,7 +175,8 @@ NORMALIZATION_RULES = [
     # 6. Columns to keep (no-op, used for control)
 ]
 
-with DAG(
+
+@dag(
     dag_id="cma",
     dag_display_name="Source - CMA",
     default_args=DEFAULT_ARGS,
@@ -196,5 +198,21 @@ with DAG(
         normalization_rules=NORMALIZATION_RULES,
         product_mapping=get_mapping_config(mapping_key="sous_categories_cma"),
     ).to_airflow_params(),
-) as dag:
-    eo_task_chain(dag)
+)
+def source_cma():
+    eo_task_chain()
+
+
+source_cma_dag = source_cma()
+
+if __name__ == "__main__":
+    source_cma_dag.test(
+        run_conf={
+            "endpoint": "https://apiopendata.artisanat.fr/reparacteur",
+            "metadata_endpoint": None,
+            "use_legacy_suggestions": False,
+            "validate_address_with_ban": False,
+            "save_datasource_in_warehouse_db": True,
+            "ignore_rows_with_null_or_empty_fields": ["id"],
+        }
+    )
