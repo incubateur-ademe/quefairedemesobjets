@@ -1,7 +1,7 @@
 import pytest
 from django.core.management import call_command
 from sites_conformes.menus.models import FooterBottomMenu, MainMenu
-from wagtail.models import Site
+from wagtail.models import Page, Site
 from wagtailmenus.models import FlatMenu, FlatMenuItem
 from wagtailmenus.models import MainMenu as LegacyMainMenu
 from wagtailmenus.models import MainMenuItem
@@ -57,3 +57,28 @@ def test_converting_again_keeps_what_editors_changed(legacy_menus):
     call_command("convert_wagtailmenus")
 
     assert len(MainMenu.objects.get().items) == 0
+
+
+@pytest.mark.django_db
+def test_urls_to_our_own_pages_become_page_links(legacy_menus):
+    site = legacy_menus
+    page = site.root_page.add_child(instance=Page(title="Réduction", slug="reduction"))
+    own_url = "https://quefairedemesdechets.ademe.fr/reduction/?a=b#top"
+    for sort_order, url in enumerate([own_url, own_url.replace("reduction", "nope")]):
+        MainMenuItem.objects.create(
+            menu=LegacyMainMenu.get_for_site(site),
+            link_url=url,
+            link_text="Own",
+            sort_order=sort_order + 2,
+        )
+
+    call_command("convert_wagtailmenus")
+
+    _, external_link, own_link, unknown_link = MainMenu.objects.get(site=site).items
+    assert external_link.value.url() == "https://example.org"
+    assert own_link.value["link_type"] == "page"
+    assert own_link.value["page"].pk == page.pk
+    assert own_link.value["query_string"] == "?a=b"
+    assert own_link.value["anchor"] == "top"
+    assert own_link.value.label() == "Own"
+    assert unknown_link.value["link_type"] == "external_url"
