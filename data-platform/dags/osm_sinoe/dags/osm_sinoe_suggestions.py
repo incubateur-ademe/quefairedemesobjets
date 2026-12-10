@@ -2,14 +2,18 @@
 
 Clusterise les déchèteries OSM déjà présentes en base (objets OSM avec le
 tag ``ref:FR:SINOE``) aux acteurs déchèteries SINOE correspondantes, via le
-modèle dbt ``int_osm_sinoe``
-(jointure sur l'identifiant SINOE), puis écrit 1 SuggestionGroupe
-CLUSTERING par paire à valider dans le backoffice. Trois cas par paire :
-- l'acteur OSM a déjà un parent en base (``is_already_linked``) : paire ignorée,
-  le DAG reste idempotent d'une exécution à l'autre ;
-- le SINOE a déjà un parent : l'OSM est rattaché au parent SINOE existant ;
-- sinon : un nouveau parent réunissant SINOE + OSM est créé (attributs fusionnés,
-  valeur OSM propagée selon le param ``osm_attributes_to_propagate``).
+modèle dbt ``int_osm_sinoe`` (jointure sur l'identifiant SINOE ; le modèle
+ne fournit que les identifiants des paires), puis écrit 1 SuggestionGroupe
+CLUSTERING par paire à valider dans le backoffice. Les valeurs des acteurs
+et leurs parents sont lus dans la base webapp à l'écriture. Trois cas par
+paire :
+- l'acteur OSM a déjà un parent en base : paire ignorée, le DAG reste
+  idempotent d'une exécution à l'autre ;
+- le SINOE a un parent : les attributs OSM choisis (param
+  ``osm_attributes_to_propagate``) sont propagés à ce parent, puis l'OSM y
+  est rattaché ;
+- sinon : un nouveau parent est créé (valeurs SINOE par défaut), puis les
+  attributs OSM choisis y sont propagés.
 À déclencher après le DAG d'ingestion OSM (``osm_extract_load``) pour
 disposer de candidats à jour.
 """
@@ -71,11 +75,13 @@ PARAMS = {
         OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT,
         type=["array"],
         examples=OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT,
-        description_md="""📡 Champs dont la valeur OSM est propagée au parent,
-            s'il y en a une ; sinon c'est la valeur SINOE qui est conservée.
-            Un champ non listé est toujours repris de SINOE (l'OSM est ignoré
-            sur ce champ). Ne concerne que le parent à créer (le SINOE déjà
-            rattaché à un parent n'est pas modifié).""",
+        description_md="""📡 Champs dont la valeur OSM est propagée au parent
+            (existant ou à créer), s'il y en a une. Pour un nouveau parent :
+            les valeurs SINOE sont utilisées par défaut, puis la valeur OSM
+            est propagée pour chaque champ listé (non vide). Pour un parent
+            SINOE existant : seuls les champs listés avec une valeur OSM sont
+            modifiés. Un champ non listé est toujours repris de SINOE (l'OSM
+            est ignoré sur ce champ).""",
     ),
 }
 
@@ -99,8 +105,10 @@ def osm_sinoe_suggestions():
     """Define the SINOE × OSM suggestions DAG instance.
 
     Orchestrates the dbt normalization of the pairing (``int_osm_sinoe``,
-    run then test) and the creation of the CLUSTERING suggestion groups
-    (parent SINOE conservé + enfant OSM rattaché) to validate in Data Admin.
+    run then test, ids of the pairs only) and the creation of the CLUSTERING
+    suggestion groups (propagation des attributs OSM au parent SINOE existant
+    ou création d'un parent + rattachement de l'OSM) to validate in Data
+    Admin.
     """
 
     (
@@ -111,3 +119,29 @@ def osm_sinoe_suggestions():
 
 
 osm_sinoe_suggestions_dag = osm_sinoe_suggestions()
+
+
+if __name__ == "__main__":
+    osm_sinoe_suggestions_dag.test(
+        run_conf={
+            "dry_run": False,
+            "run_dbt": True,
+            "dbt_run_command": "dbt run --select intermediate.osm+",
+            "dbt_test_command": "dbt test --select intermediate.osm+",
+            "generate_suggestions": True,
+            "osm_attributes_to_propagate": [
+                "nom",
+                "nom_commercial",
+                "adresse",
+                "code_postal",
+                "ville",
+                "telephone",
+                "siret",
+                "email",
+                "url",
+                "horaires_osm",
+                "latitude",
+                "longitude",
+            ],
+        }
+    )
