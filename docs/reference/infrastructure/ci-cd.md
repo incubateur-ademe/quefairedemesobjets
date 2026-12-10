@@ -35,6 +35,13 @@ On a Pull Request, only the apps matching the changed files run, the others bein
 
 The required check is `✅ CI`: it fails if a CI job failed or was cancelled, and passes if they were skipped. Requiring the jobs themselves would let a pull request merge with a failed linter, as a skipped job counts as passed.
 
+Trivy looks for `HIGH` and `CRITICAL` vulnerabilities that have a fix, in two places:
+
+- **Lockfiles**, on a pull request that changes one (`🔍 Trivy lockfiles` in `review.yml`). The job fails when it finds one, but it is not part of `✅ CI`: the pull request shows it in red and can still be merged.
+- **Docker images**, before their push, for Airflow and ML inference ([trivy-scan-and-push](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/actions/trivy-scan-and-push/action.yml)). This one blocks: an image with a vulnerability is not pushed, so it is not deployed. The webapp image of previews is not scanned.
+
+An accepted vulnerability goes in [.trivyignore](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.trivyignore), with an expiry date.
+
 Python tests run on 4 pytest-xdist workers, against PostgreSQL in memory. Migrations are the slowest part of a test run and each worker would replay them, so [prepare-test-databases](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/actions/prepare-test-databases/action.yml) restores a dump cached on `uv.lock` and the migrations, then clones it per worker. A pull request that changes either migrates once per job, until `main` has saved the new dump.
 
 ### Review workflow flow
@@ -47,6 +54,7 @@ graph TD
     B --> F[Revue]
     B --> H[Infrastructure]
     B --> E[E2E<br/>with the frontend label<br/>or a change in .github]
+    B --> T[Trivy lockfiles<br/>not required]
     C --> G[CI, the required check]
     D --> G
     F --> G
