@@ -8,7 +8,10 @@
             {% include "ui/components/assistant/bouton_changer_geste.html" with url=url_solutions libelle="Revenir aux solutions" gestes=None %}
         </div>
 
-        <article class="qfa-lieu">
+        <article class="qfa-lieu"
+                 data-acteur-uuid="{{ lieu.uuid }}"
+                 data-acteur-type="{{ lieu.acteur_type.code }}"
+                 data-acteur-sources="{% for source in lieu.sources.all %}{{ source.code }}{% if not forloop.last %},{% endif %}{% endfor %}">
             <header class="qfa-lieu__identite">
                 <h1 class="qfa-lieu__nom">{{ lieu.nom_commercial|default:lieu.nom }}</h1>
                 {% if lieu.acteur_type or lieu.distance %}
