@@ -140,7 +140,11 @@ models:
       Paires (déchèterie SINOE × déchèterie OSM) prêtes à être proposées
       comme suggestions CLUSTERING : chaque ligne relie un acteur OSM déjà
       présent en base (via son tag ref:FR:SINOE) à la déchèterie SINOE
-      correspondante, son futur parent (KeepAsParent/UpdateParentId).
+      correspondante. Le DAG rattache l'acteur OSM au parent SINOE, soit
+      celui qu'il possède déjà (sinoe_parent_id), soit un nouveau parent à
+      créer (CreateAsParent) réunissant les deux. La colonne
+      sinoe_parent_id et les valeurs sinoe_* (dont telephone et
+      public_accueilli) nourrissent la fusion des attributs du nouveau parent.
     columns:
       - name: cluster_id
         description: Identifiant stable de la paire, utilisé comme cluster_id de suggestion
@@ -179,8 +183,23 @@ models:
       - name: osm_longitude
         description: Longitude WGS84 de la déchèterie OSM
         data_type: double precision
+      - name: osm_telephone
+        description: Téléphone de la déchèterie OSM (tags contact:phone / phone)
+        data_type: text
+      - name: osm_email
+        description: Email de la déchèterie OSM (tags contact:email / email)
+        data_type: text
+      - name: osm_url
+        description: URL de la déchèterie OSM (tags contact:website / website)
+        data_type: text
+      - name: osm_siret
+        description: SIRET de la déchèterie OSM
+        data_type: text
+      - name: osm_horaires_osm
+        description: Horaires de la déchèterie OSM (tag opening_hours)
+        data_type: text
       - name: sinoe_identifiant_unique
-        description: Identifiant unique de la déchèterie SINOE en base (le futur parent)
+        description: Identifiant unique de la déchèterie SINOE en base
         data_tests:
           - not_null
         data_type: text
@@ -204,13 +223,26 @@ models:
       - name: sinoe_siret
         description: SIRET de la déchèterie SINOE
         data_type: text
+      - name: sinoe_telephone
+        description: Téléphone de la déchèterie SINOE
+        data_type: text
+      - name: sinoe_public_accueilli
+        description: Public accueilli par la déchèterie SINOE (Particuliers, Professionnels…)
+        data_type: text
+      - name: sinoe_parent_id
+        description: >-
+          Parent actuel de la déchèterie SINOE en base (NULL si elle n'est pas
+          encore rattachée à un parent). S'il est renseigné, le DAG rattache
+          l'acteur OSM à ce parent existant au lieu d'en créer un nouveau.
+        data_type: text
       - name: osm_parent_id
         description: Parent actuel de l'acteur OSM en base (NULL si non rattaché)
         data_type: text
       - name: is_already_linked
         description: >-
-          True si l'acteur OSM est déjà enfant de la déchèterie SINOE : la
-          paire est alors ignorée par le DAG de suggestions (idempotence)
+          True si l'acteur OSM a déjà un parent en base (tout parent, quel que
+          soit son identifiant) : la paire est alors ignorée par le DAG de
+          suggestions (idempotence)
         data_tests:
           - not_null
         data_type: boolean
