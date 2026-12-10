@@ -40,15 +40,23 @@ function distinctId(cookieValue: string): string {
   return JSON.parse(decodeURIComponent(cookieValue)).distinct_id
 }
 
+function sessionDistinctId(page: Page): Promise<string | undefined> {
+  return page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((name) => /^ph_.*_posthog$/.test(name))
+    return key ? JSON.parse(sessionStorage.getItem(key)!).distinct_id : undefined
+  })
+}
+
 test.describe("🍪 Consentement aux cookies", () => {
   test.beforeAll(() => setBannerEnabled(true))
   test.afterAll(() => setBannerEnabled(false))
 
-  test("the banner asks for consent and nothing is stored before an answer", async ({
+  test("the banner asks for consent and no cookie is set before an answer", async ({
     page,
   }) => {
     await page.goto("/")
     await expect(page.locator("#tarteaucitronAlertBig")).toBeVisible()
+    await expect.poll(() => sessionDistinctId(page)).toBeTruthy()
     expect(await posthogCookie(page)).toBeUndefined()
   })
 
@@ -60,19 +68,30 @@ test.describe("🍪 Consentement aux cookies", () => {
     expect(await posthogCookie(page)).toBeUndefined()
   })
 
-  test("accepting keeps the same PostHog identifier across page loads", async ({
+  test("accepting keeps the PostHog identifier of the session across page loads", async ({
     page,
   }) => {
     await page.goto("/")
+    await expect.poll(() => sessionDistinctId(page)).toBeTruthy()
+    const sessionId = await sessionDistinctId(page)
+
     await answer(page, "#tarteaucitronPersonalize2")
     await expect.poll(() => posthogCookie(page)).toBeDefined()
-    const firstId = distinctId((await posthogCookie(page))!.value)
+    expect(distinctId((await posthogCookie(page))!.value)).toBe(sessionId)
 
     await page.reload()
     await expect(page.locator("#tarteaucitronAlertBig")).toBeHidden()
-    const secondId = distinctId((await posthogCookie(page))!.value)
-    expect(secondId).toBe(firstId)
-    expect(secondId).not.toBe("$posthog_cookieless")
+    expect(distinctId((await posthogCookie(page))!.value)).toBe(sessionId)
+  })
+
+  test("withdrawing the consent removes the PostHog cookie", async ({ page }) => {
+    await page.goto("/")
+    await answer(page, "#tarteaucitronPersonalize2")
+    await expect.poll(() => posthogCookie(page)).toBeDefined()
+
+    await page.locator("#tarteaucitronManager").click()
+    await page.locator("#posthogqfDenied").click()
+    await expect.poll(() => posthogCookie(page)).toBeUndefined()
   })
 
   test("the consent is asked again after six months", async ({ page }) => {
