@@ -1,3 +1,4 @@
+import data.models.suggestion as suggestion_module
 import pytest
 from data.models.suggestion import (
     SuggestionAction,
@@ -521,3 +522,8 @@ class TestSuggestionGroupeApply:
 
         # apply() should not raise an error but do nothing
         suggestion_groupe.apply()
+
+
+def test_suggestion_models_do_not_read_settings_at_import():
+    """DAGs import this module: its foreign keys name "auth.User" directly"""
+    assert not hasattr(suggestion_module, "settings")
