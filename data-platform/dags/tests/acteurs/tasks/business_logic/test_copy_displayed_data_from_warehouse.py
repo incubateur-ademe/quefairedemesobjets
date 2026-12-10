@@ -32,6 +32,8 @@ class TestCopyDisplayedDataFromWarehouse:
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 10  # Simulate 10 rows copied
 
+        mock_cursor.fetchall.return_value = [("id",), ("nom",)]
+
         mock_connection = MagicMock()
         mock_connection.cursor.return_value.__enter__.return_value = mock_cursor
         mock_connections.__getitem__.return_value = mock_connection
@@ -73,7 +75,10 @@ class TestCopyDisplayedDataFromWarehouse:
 
         # Verify each INSERT statement
         for source_table, dest_table in EXPOSURE_TABLE_MAPPINGS.items():
-            expected_insert = f"INSERT INTO {dest_table} SELECT * FROM {source_table}"
+            expected_insert = (
+                f'INSERT INTO {dest_table} ("id", "nom")'
+                f' SELECT "id", "nom" FROM {source_table}'
+            )
             assert any(
                 expected_insert in call for call in insert_calls
             ), f"INSERT statement for {source_table} -> {dest_table} not found"
@@ -100,7 +105,7 @@ class TestCopyDisplayedDataFromWarehouse:
         mock_cursor.rowcount = 5
 
         # Simulate error when dropping a specific table
-        def execute_side_effect(query):
+        def execute_side_effect(query, params=None):
             if "DROP TABLE" in query and "exposure_sample_displayedacteur" in query:
                 raise Exception("Permission denied")
             # For INSERT statements, return normally
@@ -108,6 +113,8 @@ class TestCopyDisplayedDataFromWarehouse:
                 return
 
         mock_cursor.execute.side_effect = execute_side_effect
+
+        mock_cursor.fetchall.return_value = [("id",), ("nom",)]
 
         mock_connection = MagicMock()
         mock_connection.cursor.return_value.__enter__.return_value = mock_cursor
@@ -144,11 +151,13 @@ class TestCopyDisplayedDataFromWarehouse:
         mock_cursor = MagicMock()
 
         # Simulate error when inserting into a specific table
-        def execute_side_effect(query):
+        def execute_side_effect(query, params=None):
             if "INSERT INTO" in query and "qfdmo_displayedacteur" in query:
                 raise Exception("Constraint violation")
 
         mock_cursor.execute.side_effect = execute_side_effect
+
+        mock_cursor.fetchall.return_value = [("id",), ("nom",)]
 
         mock_connection = MagicMock()
         mock_connection.cursor.return_value.__enter__.return_value = mock_cursor
@@ -184,6 +193,8 @@ class TestCopyDisplayedDataFromWarehouse:
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 0
 
+        mock_cursor.fetchall.return_value = [("id",), ("nom",)]
+
         mock_connection = MagicMock()
         mock_connection.cursor.return_value.__enter__.return_value = mock_cursor
         mock_connections.__getitem__.return_value = mock_connection
@@ -214,6 +225,8 @@ class TestCopyDisplayedDataFromWarehouse:
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 0
 
+        mock_cursor.fetchall.return_value = [("id",), ("nom",)]
+
         mock_connection = MagicMock()
         mock_connection.cursor.return_value.__enter__.return_value = mock_cursor
         mock_connections.__getitem__.return_value = mock_connection
@@ -241,6 +254,8 @@ class TestCopyDisplayedDataFromWarehouse:
         mock_cursor = MagicMock()
         mock_cursor.rowcount = 100  # Simulate 100 rows per table
 
+        mock_cursor.fetchall.return_value = [("id",), ("nom",)]
+
         mock_connection = MagicMock()
         mock_connection.cursor.return_value.__enter__.return_value = mock_cursor
         mock_connections.__getitem__.return_value = mock_connection
@@ -259,6 +274,9 @@ class TestCopyDisplayedDataFromWarehouse:
 
         # Verify each mapping has a corresponding INSERT statement
         for source_table, dest_table in EXPOSURE_TABLE_MAPPINGS.items():
-            expected_insert = f"INSERT INTO {dest_table} SELECT * FROM {source_table}"
+            expected_insert = (
+                f'INSERT INTO {dest_table} ("id", "nom")'
+                f' SELECT "id", "nom" FROM {source_table}'
+            )
             found = any(expected_insert == call for call in insert_calls)
             assert found, f"Expected INSERT statement not found: {expected_insert}"
