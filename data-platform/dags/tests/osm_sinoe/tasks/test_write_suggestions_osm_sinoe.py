@@ -5,6 +5,7 @@ import pytest
 from cluster.tasks.business_logic.cluster_acteurs_parents_choose_new import (
     parent_id_generate,
 )
+from unit_tests.qfdmo.acteur_factory import RevisionActeurFactory
 
 from osm_sinoe.tasks.write_suggestions import (
     ACTEUR_TYPE_DECHETERIE,
@@ -19,6 +20,7 @@ from osm_sinoe.tasks.write_suggestions import (
     _parent_data_new,
     _prepare_groupe,
     _prepare_groupes,
+    _with_db_parents,
     _write_groupes,
 )
 
@@ -58,6 +60,7 @@ def _pair_row(**overrides):
         "sinoe_parent_id": None,
         "osm_parent_id": None,
         "is_already_linked": False,
+        "parent_children": 0,
     }
     row.update(overrides)
     return row
@@ -289,9 +292,44 @@ class TestPrepareGroupe:
         )
         assert groupe is None
 
+    def test_metadata_new_parent_counts_both_acteurs(self):
+        groupe = _prepare_groupe(
+            _pair_df().iloc[0], OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+        )
+        assert groupe["metadata"] == {
+            "nombre_acteurs": 2,
+            "nombre_parents_a_creer": 1,
+            "nombre_enfants_a_rattacher": 2,
+        }
+
+    def test_metadata_attach_counts_the_parents_other_children(self):
+        row = _pair_row(sinoe_parent_id="parent_sinoe_42", parent_children=3)
+        groupe = _prepare_groupe(
+            pd.DataFrame([row]).iloc[0], OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+        )
+        # 3 enfants déjà rattachés au parent (dont le SINOE) + 1 acteur OSM
+        assert groupe["metadata"] == {
+            "nombre_acteurs": 4,
+            "nombre_parents_a_creer": 0,
+            "nombre_enfants_a_rattacher": 1,
+        }
+
+    def test_metadata_attach_without_children_column_defaults_to_osm_only(self):
+        row = _pair_row(sinoe_parent_id="parent_sinoe_42")
+        row.pop("parent_children")
+        groupe = _prepare_groupe(
+            pd.DataFrame([row]).iloc[0], OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
+        )
+        assert groupe["metadata"]["nombre_acteurs"] == 1
+
 
 class TestPrepareGroupes:
     def test_prepares_groups_and_cohorte_metadata(self):
+        # L'acteur OSM de la 2e paire a déjà un parent en base webapp :
+        # la paire est résolue comme déjà liée depuis la base, pas le dbt.
+        osm_parent = RevisionActeurFactory(pk="parent_osm_654321")
+        RevisionActeurFactory(pk="osm_654321", parent=osm_parent)
+
         groupes, metadata = _prepare_groupes(
             _groupe_df(), OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT
         )
@@ -306,6 +344,11 @@ class TestPrepareGroupes:
         }
 
     def test_metadata_counts_existing_parent_attachment(self):
+        # Le SINOE de la 2e paire a un parent en base webapp → rattachement.
+        RevisionActeurFactory(
+            pk="ademesinoedecheteries_1003",
+            parent=RevisionActeurFactory(pk="parent_sinoe_42"),
+        )
         row_attach = _pair_row(
             cluster_id="osm_sinoe_1003_111222",
             osm_identifiant_externe=111222,
@@ -325,6 +368,87 @@ class TestPrepareGroupes:
         assert metadata["3) ➕ Nombre de nouveaux parents à créer"] == 1
         assert metadata["4) 🔀 Nombre de rattachements à un parent SINOE existant"] == 1
         assert metadata["5) 🎯 Nombre de nouvelles paires (suggestions)"] == 2
+
+
+class TestWithDbParents:
+    """Le parent existant est lu dans la base webapp, pas dans le dbt."""
+
+    def test_parent_of_sinoe_is_read_from_db(self):
+        parent = RevisionActeurFactory(pk="parent_sinoe_42")
+        RevisionActeurFactory(pk=SINOE_IU, parent=parent)
+        # Le dbt ne connaît pas encore ce lien : la colonne dit None.
+        enriched = _with_db_parents(_pair_df(sinoe_parent_id=None))
+
+        assert enriched.iloc[0]["sinoe_parent_id"] == "parent_sinoe_42"
+        assert enriched.iloc[0]["osm_parent_id"] is None
+        assert not enriched.iloc[0]["is_already_linked"]
+
+    def test_db_parent_overrides_the_dbt_value(self):
+        parent = RevisionActeurFactory(pk="parent_sinoe_42")
+        RevisionActeurFactory(pk=SINOE_IU, parent=parent)
+        # Le dbt dit un parent différent : la base gagne.
+        enriched = _with_db_parents(_pair_df(sinoe_parent_id="parent_stale_from_dbt"))
+
+        assert enriched.iloc[0]["sinoe_parent_id"] == "parent_sinoe_42"
+
+    def test_already_linked_is_read_from_db(self):
+        parent = RevisionActeurFactory(pk="parent_osm")
+        RevisionActeurFactory(pk=OSM_IU, parent=parent)
+        enriched = _with_db_parents(
+            _pair_df(osm_parent_id=None, is_already_linked=False)
+        )
+
+        assert enriched.iloc[0]["osm_parent_id"] == "parent_osm"
+        assert enriched.iloc[0]["is_already_linked"]
+
+    def test_parent_children_counts_the_other_children(self):
+        parent = RevisionActeurFactory(pk="parent_sinoe_42")
+        RevisionActeurFactory(pk=SINOE_IU, parent=parent)
+        RevisionActeurFactory(pk="child_a", parent=parent)
+        RevisionActeurFactory(pk="child_b", parent=parent)
+        enriched = _with_db_parents(_pair_df())
+
+        # 3 enfants déjà rattachés (dont le SINOE), l'OSM pas encore
+        assert enriched.iloc[0]["parent_children"] == 3
+
+    def test_parent_children_zero_when_no_existing_child(self):
+        enriched = _with_db_parents(_pair_df(sinoe_parent_id=None))
+        assert enriched.iloc[0]["parent_children"] == 0
+
+
+class TestPrepareGroupesDbDriven:
+    """Les décisions de préparation sont prises depuis la base webapp."""
+
+    def test_parent_infered_from_db_and_not_from_dbt(self):
+        parent = RevisionActeurFactory(pk="parent_sinoe_42")
+        RevisionActeurFactory(pk=SINOE_IU, parent=parent)
+        RevisionActeurFactory(pk="child_a", parent=parent)
+        # Le dbt ne voit pas de parent : la base en trouve un.
+        row = _pair_row(sinoe_parent_id=None)
+        df = pd.DataFrame([{col: row[col] for col in READ_COLUMNS}])
+
+        groupes, metadata = _prepare_groupes(df, OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT)
+        assert len(groupes) == 1
+        groupe = groupes[0]
+        assert groupe["fks"] == {"parent_revision_acteur_id": "parent_sinoe_42"}
+        assert groupe["metadata"] == {
+            # 2 enfants du parent en base (dont le SINOE) + 1 OSM rattaché
+            "nombre_acteurs": 3,
+            "nombre_parents_a_creer": 0,
+            "nombre_enfants_a_rattacher": 1,
+        }
+        assert metadata["4) 🔀 Nombre de rattachements à un parent SINOE existant"] == 1
+
+    def test_osm_with_db_parent_is_skipped(self):
+        parent = RevisionActeurFactory(pk="parent_osm")
+        RevisionActeurFactory(pk=OSM_IU, parent=parent)
+        # Le dbt ne voit pas le lien : la base le voit → paire ignorée.
+        row = _pair_row(osm_parent_id=None, is_already_linked=False)
+        df = pd.DataFrame([{col: row[col] for col in READ_COLUMNS}])
+
+        groupes, metadata = _prepare_groupes(df, OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT)
+        assert groupes == []
+        assert metadata["2) 🔗 Nombre de paires déjà liées (ignorées)"] == 1
 
 
 class TestWriteGroupes:
