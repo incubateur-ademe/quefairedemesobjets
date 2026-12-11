@@ -1,12 +1,21 @@
-"""Screen 1: list of the SOURCE cohortes, and their logs."""
+"""Screen 1: list of the reviewable cohortes (SOURCE, closed acteurs…), and their
+logs."""
 
 from datetime import date
 
-from django.db.models import Count, Func, TextField
+from django.db.models import (
+    Count,
+    Exists,
+    Func,
+    IntegerField,
+    OuterRef,
+    QuerySet,
+    Subquery,
+    TextField,
+)
 from django.shortcuts import get_object_or_404
 
 from data.models.suggestion import (
-    SOURCE_TYPE_ACTIONS,
     SUGGESTION_LOG_LEVELS_BY_GRAVITY,
     SuggestionAction,
     SuggestionCohorte,
@@ -24,11 +33,12 @@ from data.revue.filters import (
     registry_metadata,
 )
 from data.revue.pagination import paginate
+from data.revue.policies import REVUE_TYPE_ACTIONS
 
-SOURCE_TYPE_ACTION_CHOICES = tuple(
+REVUE_TYPE_ACTION_CHOICES = tuple(
     (value, label)
     for value, label in SuggestionAction.choices
-    if value in SOURCE_TYPE_ACTIONS
+    if value in REVUE_TYPE_ACTIONS
 )
 
 COHORTE_FIELDS = FieldRegistry(
@@ -43,7 +53,7 @@ COHORTE_FIELDS = FieldRegistry(
             "Type d'action",
             "choice",
             "cohorte",
-            choices=SOURCE_TYPE_ACTION_CHOICES,
+            choices=REVUE_TYPE_ACTION_CHOICES,
         ),
         FieldSpec(
             "statut",
@@ -70,9 +80,38 @@ SORTS = {
 DEFAULT_SORT = "-cree_le"
 
 
-def get_source_cohorte(cohorte_id: int) -> SuggestionCohorte:
+def revue_cohortes() -> QuerySet[SuggestionCohorte]:
+    """Reviewable cohortes having at least one groupe. Their counts of groupes are
+    set on the cohortes of a page by `attach_counts`: counting the groupes of every
+    cohorte (a join on all the groupes) is only done to sort on them."""
+    return SuggestionCohorte.objects.filter(
+        Exists(SuggestionGroupe.objects.filter(suggestion_cohorte_id=OuterRef("pk"))),
+        type_action__in=REVUE_TYPE_ACTIONS,
+    )
+
+
+def _count_groupes(**filters) -> Subquery:
+    """Number of groupes of the outer cohorte (index (cohorte, statut, id))."""
+    return Subquery(
+        SuggestionGroupe.objects.filter(suggestion_cohorte_id=OuterRef("pk"), **filters)
+        .order_by()
+        .values("suggestion_cohorte_id")
+        .annotate(n=Count("id"))
+        .values("n"),
+        output_field=IntegerField(),
+    )
+
+
+# Sorts on counts of groupes, annotated only when asked
+COUNT_SORTS = {
+    "total_groupes": _count_groupes,
+    "nb_avalider": lambda: _count_groupes(statut=SuggestionStatut.AVALIDER),
+}
+
+
+def get_revue_cohorte(cohorte_id: int) -> SuggestionCohorte:
     return get_object_or_404(
-        SuggestionCohorte, id=cohorte_id, type_action__in=SOURCE_TYPE_ACTIONS
+        SuggestionCohorte, id=cohorte_id, type_action__in=REVUE_TYPE_ACTIONS
     )
 
 
@@ -97,9 +136,7 @@ def cohortes_page(
     page: int,
     page_size: int,
 ) -> dict:
-    queryset = apply_filter(
-        SuggestionCohorte.objects.source_cohortes(), filtre, COHORTE_FIELDS
-    )
+    queryset = apply_filter(revue_cohortes(), filtre, COHORTE_FIELDS)
     if type_action:
         queryset = queryset.filter(type_action__in=type_action)
     if statut:
@@ -108,7 +145,11 @@ def cohortes_page(
         queryset = queryset.filter(cree_le__date__gte=cree_apres)
     if cree_avant:
         queryset = queryset.filter(cree_le__date__lte=cree_avant)
-    items, total = paginate(queryset.order_by(*_order_by(tri)), page, page_size)
+    order_by = _order_by(tri)
+    for field, count in COUNT_SORTS.items():
+        if field in {name.removeprefix("-") for name in order_by}:
+            queryset = queryset.annotate(**{field: count()})
+    items, total = paginate(queryset.order_by(*order_by), page, page_size)
     attach_counts(items)
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
@@ -137,6 +178,7 @@ def attach_counts(cohortes: list[SuggestionCohorte]) -> None:
             statut: groupes.get(cohorte.id, {}).get(statut, 0)
             for statut in SuggestionStatut.values
         }
+        cohorte.total_groupes = sum(cohorte.compteurs.values())
         cohorte.logs = {
             level: logs.get(cohorte.id, {}).get(level, 0)
             for level in SUGGESTION_LOG_LEVELS_BY_GRAVITY
@@ -145,7 +187,7 @@ def attach_counts(cohortes: list[SuggestionCohorte]) -> None:
 
 def cohortes_filter_metadata() -> list[dict]:
     metadata_keys = (
-        SuggestionCohorte.objects.filter(type_action__in=SOURCE_TYPE_ACTIONS)
+        SuggestionCohorte.objects.filter(type_action__in=REVUE_TYPE_ACTIONS)
         .annotate(
             json_type=Func(
                 "metadata", function="jsonb_typeof", output_field=TextField()

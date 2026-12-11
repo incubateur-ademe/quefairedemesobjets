@@ -42,13 +42,14 @@ export function CohorteHeader({
   )
 }
 
-/** Counters of the unit of the view, on the current filters, all statuts. */
+/** Counters of the unit of the view on the whole cohorte, all statuts: the
+ * filters, the tuples and « Afficher » do not change them. */
 function Counters({ stats, vue }: { stats: Stats; vue: Vue }) {
   const counts = stats.compteurs
   return (
     <div
       className="counters"
-      title={`${vue === "groupes" ? "Groupes" : "Lignes"} du filtre : comptés sur les filtres en cours, quelle que soit l’option Afficher`}
+      title={`${vue === "groupes" ? "Groupes" : "Lignes"} de la cohorte : comptés sur toute la cohorte, quels que soient les filtres, les tuples et l’option Afficher`}
     >
       {STATUT_ORDER.filter((s) => counts[s] || ALWAYS_SHOWN.includes(s)).map((s) => (
         <span key={s} className={`counter p-${STATUTS[s].tone}`}>
