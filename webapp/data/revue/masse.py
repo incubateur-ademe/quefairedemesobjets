@@ -41,7 +41,6 @@ from django.db import transaction
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.tasks import TaskResultStatus, task
 from django.utils import timezone
-from django_tasks import TaskResultStatus, task
 from qfdmo.models.acteur import Acteur
 
 SUGGESTION_TASK_ASYNC_THRESHOLD = 100
