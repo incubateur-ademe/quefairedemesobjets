@@ -489,6 +489,8 @@ URL_PROPOSEE = "https://nouveau.fr"
 def crawl():
     """1 groupe per crawled URL, as written by the DAG crawl_urls: the URL is
     suggested on the correction of C1 and on the parent P1."""
+    # RevisionActeur.save() falls back to ActeurType code « commerce » when applying.
+    acteur_type = ActeurTypeFactory(code="commerce")
     cohorte = SuggestionCohorteFactory(
         identifiant_action="dag_crawl", type_action=SuggestionAction.CRAWL_URLS
     )
@@ -496,9 +498,17 @@ def crawl():
         suggestion_cohorte=cohorte,
         contexte={"URL d'origine": URL_ORIGINE, "URL proposée": URL_PROPOSEE},
     )
-    ActeurFactory(identifiant_unique="C1", nom="Nom C1", url=URL_ORIGINE)
+    ActeurFactory(
+        identifiant_unique="C1",
+        nom="Nom C1",
+        url=URL_ORIGINE,
+        acteur_type=acteur_type,
+    )
     parent = RevisionActeurFactory(
-        identifiant_unique="P1", nom="Nom P1", url=URL_ORIGINE
+        identifiant_unique="P1",
+        nom="Nom P1",
+        url=URL_ORIGINE,
+        acteur_type=acteur_type,
     )
     SuggestionUnitaireFactory(
         suggestion_groupe=groupe,
