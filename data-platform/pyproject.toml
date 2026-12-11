@@ -15,7 +15,7 @@ dependencies = [
   "fuzzywuzzy>=0.18.0,<0.19",
   "numpy>=1.26.0,<2",
   "pandas<2.2",
-  "pyarrow>=23.0.1",
+  "pyarrow>=23.0.1,<26",
   "python-decouple~=3.8",
   "python-levenshtein>=0.27.1,<0.28",
   "scikit-learn==1.9.0",
@@ -82,6 +82,8 @@ webapp-quefairedemesobjetsetdechets = { workspace = true }
 [tool.sqlfluff.core]
 templater = "dbt"
 dialect = "postgres"
+# dbt base models often use SELECT * from sources/refs; column count is known at runtime only.
+exclude_rules = "ambiguous.column_count"
 
 [tool.sqlfluff.templater.jinja]
 apply_dbt_builtins = true

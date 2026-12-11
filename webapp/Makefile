@@ -120,14 +120,20 @@ clear-cache:
 npm-upgrade:
 	$(NPM_DOCKER) npx npm-upgrade
 
+# OpenAPI schema (webapp / GeoDjango) then TS types (assets). Commit revue-front/src/api/.
+.PHONY: revue-api-types
+revue-api-types:
+	$(PYTHON) manage.py export_openapi_schema --api core.api.api --indent 2 --output revue-front/src/api/openapi.json
+	$(NPM) -w webapp/revue-front run api:types:generate
+
 # Happy testing
 .PHONY: unit-test
 unit-test:
-	$(PYTEST) ./unit_tests
+	$(PYTEST) ./unit_tests --create-db
 
 .PHONY: integration-test
 integration-test:
-	$(PYTEST) ./integration_tests
+	$(PYTEST) ./integration_tests --create-db
 
 .PHONY: prepare-e2e-test
 prepare-e2e-test:

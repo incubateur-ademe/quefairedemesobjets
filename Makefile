@@ -156,6 +156,10 @@ webapp-clear-cache:
 webapp-npm-upgrade:
 	$(MAKE) -C webapp npm-upgrade
 
+.PHONY: webapp-revue-api-types
+webapp-revue-api-types:
+	$(MAKE) -C webapp revue-api-types
+
 # Happy testing
 .PHONY: webapp-unit-test
 webapp-unit-test:

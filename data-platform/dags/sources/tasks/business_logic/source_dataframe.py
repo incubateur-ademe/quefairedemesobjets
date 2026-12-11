@@ -12,7 +12,26 @@ REPLACE_NULL_MAPPING = {
 
 
 def is_null_sentinel(value) -> bool:
-    if value is None or pd.isna(value):
+    """Return whether `value` should be treated as null/missing.
+
+    True for None, NaN, empty or whitespace-only strings, strings matching
+    REPLACE_NULL_MAPPING (case-insensitive), and lists whose elements are
+    all themselves null.
+
+    Parameters
+    ----------
+    value : any
+        Value to test.
+
+    Returns
+    -------
+    bool
+        True if `value` is missing (or only contains missing values).
+    """
+    if isinstance(value, list):
+        return all(is_null_sentinel(e) for e in value)
+
+    if (value is None) or pd.isna(value):
         return True
     if isinstance(value, str):
         stripped = value.strip()
@@ -24,6 +43,20 @@ def is_null_sentinel(value) -> bool:
 
 
 def null_sentinel_to_none(value):
+    """Return None if `value` is a null sentinel, else `value` unchanged.
+
+    Delegates the null check to :func:`is_null_sentinel`.
+
+    Parameters
+    ----------
+    value : any
+        Value to clean.
+
+    Returns
+    -------
+    any
+        None if `value` is missing, otherwise `value`.
+    """
     if is_null_sentinel(value):
         return None
     return value

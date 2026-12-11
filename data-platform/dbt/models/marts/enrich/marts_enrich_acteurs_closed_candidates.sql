@@ -9,12 +9,12 @@ Notes:
 WITH acteurs_with_siret AS (
     SELECT
         -- Acteur columns
-        identifiant_unique                                      AS acteur_id,
+        identifiant_unique AS acteur_id,
         identifiant_externe
             AS acteur_id_externe,
-        siret                                                   AS acteur_siret,
-        LEFT(siret, 9)                                          AS acteur_siren,
-        nom                                                     AS acteur_nom,
+        siret              AS acteur_siret,
+        LEFT(siret, 9)     AS acteur_siren,
+        nom                AS acteur_nom,
         {{ target.schema }}.udf_normalize_string_for_match(nom)
             AS acteur_nom_normalise,
         commentaires
@@ -28,7 +28,7 @@ WITH acteurs_with_siret AS (
             AS acteur_adresse,
         code_postal
             AS acteur_code_postal,
-        ville                                                   AS acteur_ville,
+        ville              AS acteur_ville,
         location
             AS acteur_location
 
