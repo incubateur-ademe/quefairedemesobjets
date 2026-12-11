@@ -79,6 +79,7 @@ Rien ne change sur l'app, pour les mêmes raisons que la préprod (section 2 de 
 | [`inventaire.yaml`](https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml) de waf-base | entrée `qfdmod`            | voir ci-dessous                                                                              |
 | Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UPSTREAM_QFDMOD`          | `https://quefairedemesobjets.osc-fr1.scalingo.io` (sans `/` final)                           |
 | Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `EDGE_SECRET_QFDMOD`       | secret, créé par `provision --apply`                                                         |
+| Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UNINSPECTED_PATHS_QFDMOD` | `POST /ph/ 10MiB` : corps des envois PostHog non inspecté, comme la préprod                  |
 | Coolify, projet `waf`, `production`                                                                     | app `waf-qfdmod-1`         | créée par `provision`, aucun réglage à la main                                               |
 | App Scalingo `quefairedemesobjets`                                                                      | domaines                   | les trois domaines restent déclarés                                                          |
 
@@ -115,7 +116,7 @@ Tant que le trafic passe par waf-1, Scalingo risque de ne plus pouvoir renouvele
 
 ### Avant le jour J
 
-1. [ ] **Coolify** (équipe SecOps, Shared Variables, Team wide) : créer `UPSTREAM_QFDMOD`, sans `/` final.
+1. [ ] **Coolify** (équipe SecOps, Shared Variables, Team wide) : créer `UPSTREAM_QFDMOD`, sans `/` final, et `UNINSPECTED_PATHS_QFDMOD` = `POST /ph/ 10MiB`. Les deux doivent exister avant `provision`, qui ne relie l'app qu'aux variables existantes.
 2. [ ] **Inventaire** : PR sur waf-base qui ajoute l'entrée `qfdmod` de la section 3, **sans** `live`. La merger.
 3. [ ] **Provision** :
 

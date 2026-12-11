@@ -64,6 +64,9 @@ Les règles s'écrivent en SecLang, limitées aux formes listées dans [`policy/
 | `PUT` et `DELETE` admis                                     | L'écran de revue des suggestions les envoie sur `/api/suggestions/`. Par défaut, la CRS n'admet que `GET`, `HEAD`, `POST` et `OPTIONS`.                                                       |
 | Corps `text/plain` admis sous `/ph/`                        | PostHog est relayé par le domaine du site sous `/ph/` (`servers.conf.erb`). Le SDK PostHog envoie ses événements compressés en `text/plain`, type que la CRS refuse par défaut.               |
 | Cookie PostHog (`ph_phc_*`) exclu de l'inspection de la CRS | Le cookie contient `$initial_person_info`, où la règle 942290 de la CRS voit l'opérateur MongoDB `$in`. Sans l'exclusion, chaque requête d'un visiteur qui a accepté les cookies est bloquée. |
+| Corps des `POST` sous `/ph/` non inspecté (hors du dépôt, voir ci-dessous) | Le SDK PostHog compresse ses événements en gzip : Coraza bloque ce corps binaire (403). Ce corps est relayé tel quel à PostHog par le nginx de l'app, sans être lu par Django. En-têtes et URL restent inspectés. |
+
+Le dernier réglage ne se pose pas dans `waf/` : la forme qui coupe l'inspection du corps y est refusée. C'est une variable d'équipe Coolify, posée par SecOps : `UNINSPECTED_PATHS_<APP>` = `POST /ph/ 10MiB` (`<APP>` : `QFDMOD_PREPROD`, `QFDMOD`). Le `/` final vaut pour tout ce qui commence par `/ph/`, et le corps y est limité à 10 Mio. `wafgen provision` ne relie l'app à cette variable que si elle existe déjà : la créer avant `provision`, ou relancer `provision --apply` après, puis redéployer l'app.
 
 ## Ce que les développeurs doivent avoir en tête
 
