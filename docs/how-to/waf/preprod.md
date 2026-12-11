@@ -5,19 +5,19 @@ Ce document décrit comment la préprod de Que faire de mes objets et déchets (
 > **Voir aussi** : [référence du WAF](../../reference/security/waf.md) (fonctionnement, règles du site, blocages), [prod derrière le WAF](prod.md).
 
 - Seule la **préprod** est concernée. La prod continue d'aller directement à Scalingo ; son passage derrière le WAF est décrit dans [`prod.md`](prod.md).
-- Après la bascule, la préprod **reste** derrière le WAF, en mode blocage : elle sert à tester le site dans les conditions de la future prod.
+- La préprod est derrière le WAF depuis le **11/12/2026**, en mode blocage, et y reste : elle sert à tester le site dans les conditions de la future prod.
 - Ce montage n'a pas de secret d'edge. Le seul secret en jeu, le jeton d'API Coolify de `wafgen provision`, n'est écrit nulle part.
 
 ## 1. Le chemin d'une requête
 
-Aujourd'hui :
+Avant le 11/12/2026 :
 
 ```text
 Visiteur → quefairedemesdechets.incubateur.ademe.dev → quefairedemesobjets-preprod.osc-fr1.scalingo.io
            (CNAME vers Scalingo)                       (app Scalingo : routeur, nginx, gunicorn)
 ```
 
-Après la bascule :
+Depuis le 11/12/2026 :
 
 ```text
 Visiteur → quefairedemesdechets.incubateur.ademe.dev → waf-1 (78.232.54.148) → quefairedemesobjets-preprod.osc-fr1.scalingo.io
@@ -36,8 +36,8 @@ Le seul changement : les deux domaines pointent vers waf-1 au lieu de Scalingo. 
 
 ### DNS (zone `incubateur.ademe.dev`, chez OVH)
 
-- Aujourd'hui, les deux domaines sont des CNAME vers `quefairedemesobjets-preprod.osc-fr1.scalingo.io`, avec un TTL de 60 s (relevé le 08/12/2026). Il n'y a pas de TTL à baisser la veille.
-- Après la bascule : un enregistrement A vers 78.232.54.148, sans AAAA.
+- Avant la bascule, les deux domaines étaient des CNAME vers `quefairedemesobjets-preprod.osc-fr1.scalingo.io`, avec un TTL de 60 s.
+- Depuis le 11/12/2026 : un enregistrement A vers 78.232.54.148, sans AAAA, TTL 60 s.
 - Rien ne se place devant le WAF (pas d'`edge`) : ni Cloudflare, ni proxy, ni secret d'edge.
 
 ### WAF (VM waf-1, gérée dans Coolify)
@@ -52,10 +52,10 @@ Réglages de QFDMO (raisons détaillées dans la [référence du WAF](../../refe
 - **Mode blocage** dès le départ, sans mode détection : le but est de tester la préprod en conditions réelles.
 - **Débit** : 1000 requêtes par IP sur 10 s (`waf/waf.yaml`), le plafond de l'inventaire.
 - **Sévérité** : niveau de paranoïa 1, seuil d'anomalie 5 (`waf/coraza/config.conf`), les valeurs par défaut écrites explicitement.
-- **Réglages du site** : `PUT` et `DELETE` admis (écran de revue des suggestions), corps `text/plain` admis sous `/ph/` (relais PostHog), cookies PostHog exclus de l'inspection.
+- **Réglages du site** : `PUT` et `DELETE` admis (écran de revue des suggestions), corps `text/plain` admis sous `/ph/` (relais PostHog), cookies PostHog exclus de l'inspection, corps des `POST` sous `/ph/` non inspecté (variable d'équipe, section 3).
 - **Taille des requêtes** : 12,5 Mio au plus. Le sujet se traite le jour J avec un dev (section 6).
 
-L'image de l'app est construite par Coolify depuis le dossier [`waf/`](https://github.com/incubateur-ademe/quefairedemesobjets/tree/feat/waf-incubateur/waf) de la branche `feat/waf-incubateur`. Un commit qui touche `waf/` sur cette branche la reconstruit et la redéploie.
+L'image de l'app est construite par Coolify depuis le dossier [`waf/`](https://github.com/incubateur-ademe/quefairedemesobjets/tree/main/waf) de la branche `main`. Un commit qui touche `waf/` sur `main` la reconstruit et la redéploie : vérifier dans Coolify que chaque déploiement va au bout, un build refusé par `wafgen check` laissant l'ancienne version en place.
 
 **Pourquoi waf-1** et pas la VM `preprod` : c'est la VM des préprods de tacct et de Nos Gestes Climat, et la préprod est ainsi testée sur la VM de la future prod. Conséquence : waf-ops ne surveille pas l'app (section 4).
 
@@ -73,16 +73,16 @@ L'origine reste joignable en direct, sans passer par le WAF : son verrouillage n
 
 ## 3. Les réglages, par endroit
 
-| Endroit                                                                                                 | Réglage                          | Valeur                                                                           |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------- |
-| DNS `incubateur.ademe.dev` (OVH)                                                                        | `quefairedemesdechets` et `lvao` | jour J : CNAME vers Scalingo remplacé par un A vers 78.232.54.148, sans AAAA     |
-| [`inventaire.yaml`](https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml) de waf-base | entrée `qfdmod-preprod`          | voir ci-dessous                                                                  |
-| Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UPSTREAM_QFDMOD_PREPROD`        | `https://quefairedemesobjets-preprod.osc-fr1.scalingo.io` (sans `/` final)       |
+| Endroit                                                                                                 | Réglage                            | Valeur                                                                                                          |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| DNS `incubateur.ademe.dev` (OVH)                                                                        | `quefairedemesdechets` et `lvao`   | A vers 78.232.54.148, sans AAAA (depuis le 11/12/2026)                                                          |
+| [`inventaire.yaml`](https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml) de waf-base | entrée `qfdmod-preprod`            | voir ci-dessous                                                                                                 |
+| Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UPSTREAM_QFDMOD_PREPROD`          | `https://quefairedemesobjets-preprod.osc-fr1.scalingo.io` (sans `/` final)                                      |
 | Coolify, équipe SecOps, Shared Variables, Team wide                                                     | `UNINSPECTED_PATHS_QFDMOD_PREPROD` | `POST /ph/ 10MiB` : corps des envois PostHog non inspecté ([référence du WAF](../../reference/security/waf.md)) |
-| Coolify, projet `waf`, `production`                                                                     | app `waf-qfdmod-preprod-1`       | créée par `wafgen provision`, aucun réglage à la main                            |
-| App Scalingo `quefairedemesobjets-preprod`                                                              | domaines                         | les deux domaines restent déclarés                                               |
-| Environnement GitHub `preprod`                                                                          | `HEALTHCHECK_URLS`               | inchangé : les URL passent par le domaine, donc par le WAF                       |
-| Airflow de préprod                                                                                      | `WEBAPP_URL`                     | inchangé : `https://quefairedemesdechets.incubateur.ademe.dev`, passe par le WAF |
+| Coolify, projet `waf`, `production`                                                                     | app `waf-qfdmod-preprod-1`         | créée par `wafgen provision`, aucun réglage à la main                                                           |
+| App Scalingo `quefairedemesobjets-preprod`                                                              | domaines                           | les deux domaines restent déclarés                                                                              |
+| Environnement GitHub `preprod`                                                                          | `HEALTHCHECK_URLS`                 | inchangé : les URL passent par le domaine, donc par le WAF                                                      |
+| Airflow de préprod                                                                                      | `WEBAPP_URL`                       | inchangé : `https://quefairedemesdechets.incubateur.ademe.dev`, passe par le WAF                                |
 
 Entrée de l'inventaire waf-base :
 
@@ -90,14 +90,15 @@ Entrée de l'inventaire waf-base :
 qfdmod-preprod:
   repo: incubateur-ademe/quefairedemesobjets
   platform: scalingo
-  branch: feat/waf-incubateur
   hosts: [quefairedemesdechets.incubateur.ademe.dev, lvao.incubateur.ademe.dev]
   host_header: visitor
   crs_plugins: []
   live: true
 ```
 
-Sans ligne `stage`, l'app tourne sur waf-1. `live: true` est dans l'inventaire depuis le 10/12/2026 ([waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36)), mais n'a d'effet qu'au lancement de `wafgen provision --apply` : c'est lui qui passe les domaines de l'app de `http://` à `https://`, et Traefik demande alors les certificats. `--apply` se lance donc le jour J, après la bascule DNS : avant, Let's Encrypt ne peut pas valider les domaines.
+Sans ligne `stage`, l'app tourne sur waf-1 ; sans ligne `branch`, elle suit `main` ([waf-base#49](https://github.com/incubateur-ademe/waf-base/pull/49), 11/12/2026). `live: true` ([waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36)) n'a d'effet qu'au lancement de `wafgen provision --apply` : c'est lui qui passe les domaines de l'app de `http://` à `https://`, et Traefik demande alors les certificats. `--apply` se lance donc après la bascule DNS : avant, Let's Encrypt ne peut pas valider les domaines.
+
+`provision` lit l'inventaire sur `raw.githubusercontent.com`, mis en cache quelques minutes après un merge : un plan « conforme » juste après un merge peut venir d'une copie périmée. Relancer le plan quelques minutes plus tard.
 
 ## 4. Surveillance par waf-ops
 
@@ -123,22 +124,25 @@ Tant que le DNS pointe vers waf-1, Scalingo risque de ne plus pouvoir renouveler
 
 ### Faites
 
-- [x] Dossier `waf/` sur la branche `feat/waf-incubateur` : limite par IP, paranoïa et seuil, `PUT` et `DELETE`, PostHog. Documenté dans la [référence du WAF](../../reference/security/waf.md).
+- [x] Dossier `waf/` : limite par IP, paranoïa et seuil, `PUT` et `DELETE`, PostHog. Documenté dans la [référence du WAF](../../reference/security/waf.md).
 - [x] Choix arrêtés (08/12/2026) : VM waf-1, entrée `qfdmod-preprod`, pas d'edge, `host_header: visitor`, mode blocage, aucun contact dans `waf.yaml`.
 - [x] Entrée `qfdmod-preprod` ajoutée à l'inventaire de waf-base, sans `live` ([waf-base#35](https://github.com/incubateur-ademe/waf-base/pull/35), 07/12/2026).
 - [x] Variable d'équipe `UPSTREAM_QFDMOD_PREPROD` créée dans Coolify.
 - [x] `wafgen provision` : app `waf-qfdmod-preprod-1` créée.
 - [x] Premier déploiement : app `Running`, domaines en `http://`. Elle ne reçoit aucun trafic tant que le DNS pointe vers Scalingo.
 - [x] `live: true` dans l'inventaire ([waf-base#36](https://github.com/incubateur-ademe/waf-base/pull/36), mergée le 10/12/2026). Sans effet tant que `provision --apply` n'est pas lancé.
-- [x] Retrait de `contacts` dans `waf/waf.yaml`, poussé sur `feat/waf-incubateur` (08/12/2026).
+- [x] Retrait de `contacts` dans `waf/waf.yaml` (08/12/2026).
 - [x] App en waf-base v2.2.0 (10/12/2026).
+- [x] **Jour J, le 11/12/2026** : bascule DNS, `provision --apply`, déploiement, vérifications du point 4 au vert. Coupure mesurée : **7 min 25 s** (de 10:17:38 à 10:25:01), dont 1 min sans résolution DNS (entre la suppression des CNAME et la création des A) et 6 min de certificat invalide, surtout dues à un premier Deploy qui n'avait pas pris la nouvelle configuration.
+- [x] Script de test du WAF ([`scripts/test-waf-preprod.sh`](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/test-waf-preprod.sh)) : tous les tests au vert, limite par IP comprise (20 réponses 429 sur 1020 requêtes ; les 503 de la rafale viennent de l'app saturée).
+- [x] PostHog : les événements, compressés en gzip, étaient bloqués (403). Variable d'équipe `UNINSPECTED_PATHS_QFDMOD_PREPROD` = `POST /ph/ 10MiB`, puis `provision --apply` et Redeploy (11/12/2026).
+- [x] Dossier `waf/` sur `main` ([#3837](https://github.com/incubateur-ademe/quefairedemesobjets/pull/3837)), ligne `branch:` retirée de l'inventaire ([waf-base#49](https://github.com/incubateur-ademe/waf-base/pull/49)), `provision --apply` et Redeploy : l'app suit `main` (11/12/2026).
 
-### Jour J, avec un dev de l'équipe
+### Jour J (fait le 11/12/2026)
 
-Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod sert en HTTPS un certificat invalide : Traefik n'a pas encore de certificat pour les domaines. Enchaîner les points 2 et 3 sans attendre.
+Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod sert en HTTPS un certificat invalide : Traefik n'a pas encore de certificat pour les domaines. Enchaîner les points 2 et 3 sans attendre, et créer les A juste après avoir supprimé les CNAME.
 
 1. **Plan de `provision`**, avant de toucher au DNS. Il ne modifie rien.
-
    - créer un jeton d'API Coolify (équipe SecOps, Keys & Tokens, API Tokens : `read`, `write`, `read:sensitive`) ; le jeton de `waf-ops` ne suffit pas, il ne fait que lire ;
    - lancer le plan, depuis Git Bash sous Windows :
 
@@ -181,9 +185,8 @@ Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod 
    ```
 
 3. **Apply et déploiement** :
-
    - relancer la commande du point 1 avec `--apply` à la fin. Attendu : `écritures faites ; idempotence vérifiée : le second calcul ne prévoit aucun changement` ;
-   - dans Coolify, ouvrir `waf-qfdmod-preprod-1`, cliquer sur **Deploy** et attendre `Running` ;
+   - dans Coolify, ouvrir `waf-qfdmod-preprod-1`, cliquer sur **Redeploy** et attendre `Running`. Si HTTPS sert encore le certificat par défaut de Traefik (page « Site not available » de Coolify), le conteneur tourne avec l'ancienne configuration : relancer **Redeploy** sur l'app, jamais un redémarrage du proxy, qui couperait les autres apps de waf-1 ;
    - supprimer le jeton d'API.
 
 4. **Vérifications** :
@@ -198,7 +201,7 @@ Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod 
 
 5. **Tests fonctionnels** (liste ci-dessous).
 6. **Deux sujets à voir avec le dev** :
-   - **taille des envois** : un import de l'admin Django ou un document Wagtail peut-il dépasser 12,5 Mio ? Si oui, SecOps pose la variable d'équipe `UNINSPECTED_PATHS_QFDMOD_PREPROD` sur les seuls chemins authentifiés concernés (par exemple `POST /admin/qfdmo/revisionacteur/import/ 50MiB`). Coraza n'inspecte plus le corps des requêtes sur ces chemins ;
+   - **taille des envois** : un import de l'admin Django ou un document Wagtail peut-il dépasser 12,5 Mio ? Si oui, SecOps ajoute à la variable d'équipe `UNINSPECTED_PATHS_QFDMOD_PREPROD` les seuls chemins authentifiés concernés, séparés par des virgules, 5 chemins au plus (par exemple `POST /ph/ 10MiB, POST /admin/qfdmo/revisionacteur/import/ 50MiB`), puis redéploie l'app. Coraza n'inspecte plus le corps des requêtes sur ces chemins ;
    - **appelants directs** : lister ce qui appelle `quefairedemesobjets-preprod.osc-fr1.scalingo.io` sans passer par les domaines (supervision, scripts, partenaires). Rien ne casse aujourd'hui, mais tout cela cassera au verrouillage de l'origine. Dans le dépôt, Airflow (`WEBAPP_URL`) et le healthcheck de déploiement (`HEALTHCHECK_URLS`) passent déjà par le domaine.
 7. **Suivre les blocages** dans les journaux de `waf-qfdmod-preprod-1` (Coolify, Logs). Chaque 403 sur une requête légitime donne une exclusion dans `waf/coraza/` (voir « Quand une requête est bloquée » dans la [référence du WAF](../../reference/security/waf.md)).
 8. En cas de problème : retour arrière (section 5).
@@ -219,10 +222,3 @@ Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod 
 10. API : `curl -H "Accept: text/csv" https://quefairedemesdechets.incubateur.ademe.dev/api/v1/consignes`.
 11. Airflow de préprod : les DAG se chargent sans erreur (ils lisent `/api/qfdmo/…` au chargement).
 12. Healthcheck de déploiement : le prochain déploiement de la préprod le passe.
-
-### Plus tard
-
-- [ ] Exclusions dans `waf/coraza/` selon les blocages constatés.
-- [ ] Merger `feat/waf-incubateur` dans `main`, puis retirer `branch:` de l'entrée d'inventaire et relancer `provision --apply`.
-- [ ] Verrouillage de l'origine Scalingo (non décidé ; demande que waf-ops surveille waf-1, section 4).
-- [ ] Prod ([`prod.md`](prod.md)).
