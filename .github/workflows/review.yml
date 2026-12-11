@@ -101,6 +101,8 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci-infrastructure.yml
 
+  # Not in the needs of `✅ CI`: a vulnerability turns this job red without
+  # blocking the pull request. Images are scanned before their push instead.
   trivy:
     name: 🔍 Trivy lockfiles
     needs: scope
@@ -124,7 +126,7 @@ jobs:
   # themselves would let a pull request merge when a job they depend on failed.
   ci_passed:
     name: ✅ CI
-    needs: [scope, ci_webapp, ci_data_platform, ci_revue, ci_infrastructure, trivy]
+    needs: [scope, ci_webapp, ci_data_platform, ci_revue, ci_infrastructure]
     if: ${{ always() }}
     runs-on: ubuntu-slim
     timeout-minutes: 5

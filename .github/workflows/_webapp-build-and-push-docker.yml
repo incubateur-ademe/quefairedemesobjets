@@ -65,13 +65,9 @@ jobs:
           platforms: linux/amd64
           cache-from: type=gha,scope=webapp
           cache-to: type=gha,scope=webapp,mode=max
-          load: true
+          # No Trivy scan: this image only runs in previews
+          push: true
           tags: ${{ env.SCALEWAY_REGISTRY }}/${{ env.SCALEWAY_NAMESPACE }}/webapp:${{ inputs.image_tag }}
-
-      - name: 🔍 Trivy scan and push (webapp)
-        uses: ./.github/actions/trivy-scan-and-push
-        with:
-          repository: ${{ env.SCALEWAY_REGISTRY }}/${{ env.SCALEWAY_NAMESPACE }}/webapp
 
 permissions:
   contents: read

@@ -72,7 +72,20 @@ def copy_displayed_data_from_warehouse():
     logger.info("📋 Copie des données vers les tables qfdmo_*...")
     with connections["webapp_sample"].cursor() as cursor:
         for source_table, dest_table in EXPOSURE_TABLE_MAPPINGS.items():
-            cursor.execute(f"INSERT INTO {dest_table} SELECT * FROM {source_table}")
+            # Columns are matched by name: the warehouse reads the webapp tables
+            # through foreign tables that keep their column order when a webapp
+            # migration reorders them, so `SELECT *` would not line up.
+            cursor.execute(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_schema = current_schema() AND table_name = %s"
+                " ORDER BY ordinal_position",
+                [source_table],
+            )
+            columns = ", ".join(f'"{row[0]}"' for row in cursor.fetchall())
+            cursor.execute(
+                f"INSERT INTO {dest_table} ({columns})"
+                f" SELECT {columns} FROM {source_table}"
+            )
             logger.info(
                 f"  ✓ {cursor.rowcount} lignes copiées de {source_table} vers"
                 f" {dest_table}"

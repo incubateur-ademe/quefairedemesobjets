@@ -6,7 +6,6 @@ from typing import Protocol
 
 from core.models.mixin import TimestampedModel
 from data.models.change import SuggestionChange
-from django.conf import settings
 from django.contrib.admin.utils import quote
 from django.contrib.gis.db import models
 from django.contrib.postgres.fields import ArrayField
@@ -693,7 +692,7 @@ class SuggestionGroupe(
     )
     # Human decision trace, written by the review screen (data/revue)
     decision_par = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        "auth.User",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
@@ -870,7 +869,7 @@ class SuggestionUnitaire(TimestampedModel, SuggestionActeurRelationsMixin):
     parametres = models.JSONField(blank=True, default=dict)
     # Human decision trace, written by the review screen (data/revue)
     decision_par = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        "auth.User",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
