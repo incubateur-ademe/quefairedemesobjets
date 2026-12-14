@@ -19,15 +19,14 @@ flowchart LR
         sync["Sync DB prod → preprod"]
     end
 
-    subgraph Scalingo["☁️ Scalingo (region osc-fr1)"]
-        nginx_scalingo["nginx (cache + proxy /ph/)"]
-        webapp["🌐 Webapp Django\n(gunicorn, WhiteNoise)"]
-        django_worker["⚙️ Worker django-tasks\n(db_worker)"]
-    end
+    waf["🛡️ WAF de l'incubateur\n(waf-base, prod)"]
 
     subgraph Scaleway["☁️ Scaleway (region fr-par, projet longuevieauxobjets)"]
         direction TB
         subgraph CaaS["Container as a Service"]
+            gateway["nginx gateway\n(cache + proxy /ph/)"]
+            webapp["🌐 Webapp Django\n(gunicorn, WhiteNoise)"]
+            django_worker["⚙️ Worker django-tasks\n(db_worker)"]
             airflow_webserver["🖥️ Airflow Webserver\n(api-server :8080)"]
             airflow_scheduler["⏰ Airflow Scheduler\n+ dbt"]
             airflow_dag_processor["📁 Airflow DAG Processor\n(+ nginx healthcheck)"]
@@ -70,11 +69,13 @@ flowchart LR
         tally["Tally.so"]
     end
 
-    user -->|"HTTPS"| nginx_scalingo
-    integrateur -->|"iframe carte/assistant/infotri"| nginx_scalingo
-    admin -->|"/admin/, /cms/"| nginx_scalingo
-    nginx_scalingo --> webapp
-    nginx_scalingo -->|"/ph/*"| posthog
+    user -->|"HTTPS"| waf
+    integrateur -->|"iframe carte/assistant/infotri"| waf
+    admin -->|"/admin/, /cms/"| waf
+    waf -->|"X-Forwarded-Host"| gateway
+    gateway --> webapp
+    gateway -->|"/ph/*"| posthog
+    gateway -->|"airflow."| airflow_webserver
 
     webapp --> db_webapp
     webapp -->|"enqueue tâches"| django_worker
@@ -98,7 +99,6 @@ flowchart LR
     airflow_webserver -.->|"état tâches"| airflow_scheduler
     CaaS -.->|"remote logs"| s3_logs
 
-    cd -->|"git push SSH"| Scalingo
     cd -->|"build & push"| ns_qfdmo
     ns_qfdmo -->|"pull"| CaaS
     sync -->|"restore"| db_webapp
@@ -116,9 +116,11 @@ Pour le détail de chaque brique, suivre le lien correspondant.
 
 | Composant                                                    | Hébergeur                                  | Détail / référence                                                                                                               |
 | ------------------------------------------------------------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Webapp Django** (Gunicorn + WhiteNoise + nginx local)      | Scalingo (`osc-fr1`)                       | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md), [`webapp/README.md`](../webapp/README.md)                 |
-| **Worker django-tasks** (`manage.py db_worker`)              | Scalingo (`osc-fr1`, container `worker`)   | [`webapp/django.md`](../webapp/django.md)                                                                                        |
+| **Webapp Django** (Gunicorn + WhiteNoise)                    | Scaleway Container as a Service (`fr-par`) | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md), [`webapp/README.md`](../webapp/README.md)                 |
+| **Worker django-tasks** (`manage.py db_worker`)              | Scaleway Container as a Service (`fr-par`) | [`webapp/django.md`](../webapp/django.md)                                                                                        |
 | **Airflow** : webserver, scheduler (avec dbt), DAG processor | Scaleway Container as a Service (`fr-par`) | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md), [`data-platform/airflow.md`](../data-platform/airflow.md) |
+| **Gateway nginx** (cache, statiques, proxies PostHog / IGN)  | Scaleway Container as a Service (`fr-par`) | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md)                                                            |
+| **WAF** (waf-base, VMs Coolify), devant le gateway en prod   | Incubateur ADEME                           | [`security/waf.md`](../security/waf.md)                                                                                          |
 | **Container Registry** privé `ns-qfdmo`                      | Scaleway                                   | [`infrastructure/provisioning.md`](../infrastructure/provisioning.md)                                                            |
 
 ### Données

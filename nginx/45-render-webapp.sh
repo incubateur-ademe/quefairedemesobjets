@@ -1,6 +1,6 @@
 #!/bin/sh
-# Serve the webapp from servers.conf.erb, the template Scalingo and the local
-# proxy also render. Does nothing while WEBAPP_UPSTREAM is empty.
+# Serve the webapp from servers.conf.erb, the template the local proxy also
+# renders. Does nothing while WEBAPP_UPSTREAM is empty.
 set -eu
 
 [ -n "${WEBAPP_UPSTREAM:-}" ] || exit 0
@@ -14,7 +14,6 @@ env -i \
   NGINX_SERVER_NAMES="${WEBAPP_SERVER_NAMES:-$WEBAPP_BASE_DOMAIN}" \
   UPSTREAM_HOST="$WEBAPP_UPSTREAM" \
   NGINX_PROXY_STATIC=1 \
-  NGINX_TRUST_FORWARDED_HOST=1 \
   NGINX_GZIP=1 \
   NGINX_ADMIN_MAX_BODY_SIZE=100m \
   NGINX_CACHE_PATH=/var/cache/nginx/assistant \

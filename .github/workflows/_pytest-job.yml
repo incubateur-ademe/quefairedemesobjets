@@ -51,7 +51,7 @@ jobs:
       - name: Setup Python environment
         uses: ./.github/actions/setup-python
         with:
-          # --all-packages: root depends only on webapp for Scalingo; data-platform tests need the other member too
+          # --all-packages: root depends only on webapp; data-platform tests need the other member too
           uv-groups: "--all-packages --group dev"
 
       - name: Prepare test databases

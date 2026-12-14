@@ -85,16 +85,13 @@ inputs = {
       : "https://${dependency.webapp_container.outputs.public_endpoint}"
     )
     release = dependency.webapp_container.outputs.registry_image
-    # The public domain, which the Scalingo pass-through sends in
-    # X-Forwarded-Host: any other host is redirected to it.
+    # The public domain: any other host is redirected to it. The WAF reaches
+    # the gateway on its own endpoint, see nginx/nginx.conf.
     base_domain = local.env.locals.webapp_base_domain
     environment = local.env.locals.webapp_environment
-    # The pass-through reaches the gateway on its own Scaleway address
-    # (*.functions.fnc.fr-par.scw.cloud), which needs no DNS record.
     server_names = distinct(concat(
       [local.env.locals.webapp_base_domain, local.webapp_domain],
       local.env.locals.webapp_alias_domains,
-      ["*.functions.fnc.fr-par.scw.cloud"],
     ))
     domains = [local.webapp_domain]
   } : null

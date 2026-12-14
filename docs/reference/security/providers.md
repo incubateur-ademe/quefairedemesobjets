@@ -18,31 +18,17 @@ Cette qualification est **revue annuellement** ([`reviews.md`](reviews.md)) pour
 
 ### Scaleway
 
-| Aspect              | Détail                                                                                                                                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Périmètre**       | Bases RDB PostgreSQL HA (`lvao-{env}-webapp`, `-warehouse` ; Airflow et Metabase y sont des bases supplémentaires), Serverless Containers Airflow, Container Registry `ns-qfdmo`, Object Storage (5 buckets), tfstate OpenTofu. |
-| **Région utilisée** | `fr-par` (Paris) — non SecNumCloud à ce jour.                                                                                                                                                                                   |
-| **Criticité**       | **Élevée** — porte les données métier et la plateforme data.                                                                                                                                                                    |
-| **SLA contractuel** | Voir [SLA officiel par produit](https://www.scaleway.com/en/sla/) (RDB HA, Object Storage 99,99 % de disponibilité, Serverless Containers).                                                                                     |
-| **Certifications**  | **ISO/IEC 27001:2022**, **HDS** (Hébergeur de Données de Santé, depuis juillet 2024). **SecNumCloud 3.2** : qualification en cours (J0 obtenu en janvier 2025) — non acquise à ce jour.                                         |
-| **RGPD / DPA**      | DPA disponible. Hébergement et opérateur français (Iliad). Pas d'exposition CLOUD Act pour les régions EU.                                                                                                                      |
-| **Trust Center**    | [security.scaleway.com](https://security.scaleway.com/) (audits, rapports, politiques).                                                                                                                                         |
-| **Page sécurité**   | [scaleway.com/en/security-and-resilience](https://www.scaleway.com/en/security-and-resilience/)                                                                                                                                 |
-| **Status page**     | [status.scaleway.com](https://status.scaleway.com/)                                                                                                                                                                             |
-
-### Scalingo
-
-| Aspect                       | Détail                                                                                                                                                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Périmètre**                | Webapp Django (gunicorn + nginx + WhiteNoise), routage public, déploiement continu via `kolok/deploy-to-scalingo`.                                                                                                               |
-| **Région utilisée**          | `osc-fr1` (Outscale, France) — non SecNumCloud. Une région `osc-secnum-fr1` SecNumCloud 3.2 existe chez Scalingo mais n'est pas utilisée à ce jour par le projet.                                                                |
-| **Criticité**                | **Élevée** — porte la webapp publique (carte, assistant, API, iframes).                                                                                                                                                          |
-| **SLA contractuel**          | Voir [SLA officiel](https://scalingo.com/sla) (varie selon le plan).                                                                                                                                                             |
-| **Certifications**           | **ISO/IEC 27001:2022** (depuis 2022), **HDS** (certificat n°38436 valide jusqu'à septembre 2028). Pas de qualification SecNumCloud du PaaS (en cours), mais accès possible à un IaaS SecNumCloud via la région `osc-secnum-fr1`. |
-| **RGPD / DPA**               | DPA disponible. Hébergement souverain France (Outscale 3DS).                                                                                                                                                                     |
-| **Documentation compliance** | [doc.scalingo.com/security/overview/compliance](https://doc.scalingo.com/security/overview/compliance)                                                                                                                           |
-| **Page sécurité**            | [scalingo.com/security](https://scalingo.com/security)                                                                                                                                                                           |
-| **Status page**              | [status.scalingo.com](https://scalingostatus.com/)                                                                                                                                                                               |
+| Aspect              | Détail                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Périmètre**       | Bases RDB PostgreSQL HA (`lvao-{env}-webapp`, `-warehouse` ; Airflow et Metabase y sont des bases supplémentaires), Serverless Containers (webapp et worker, gateway nginx, Airflow), Container Registry `ns-qfdmo`, Object Storage (5 buckets), tfstate OpenTofu. |
+| **Région utilisée** | `fr-par` (Paris) — non SecNumCloud à ce jour.                                                                                                                                                                                                                      |
+| **Criticité**       | **Élevée** — porte la webapp publique (carte, assistant, API, iframes), les données métier et la plateforme data.                                                                                                                                                  |
+| **SLA contractuel** | Voir [SLA officiel par produit](https://www.scaleway.com/en/sla/) (RDB HA, Object Storage 99,99 % de disponibilité, Serverless Containers).                                                                                                                        |
+| **Certifications**  | **ISO/IEC 27001:2022**, **HDS** (Hébergeur de Données de Santé, depuis juillet 2024). **SecNumCloud 3.2** : qualification en cours (J0 obtenu en janvier 2025) — non acquise à ce jour.                                                                            |
+| **RGPD / DPA**      | DPA disponible. Hébergement et opérateur français (Iliad). Pas d'exposition CLOUD Act pour les régions EU.                                                                                                                                                         |
+| **Trust Center**    | [security.scaleway.com](https://security.scaleway.com/) (audits, rapports, politiques).                                                                                                                                                                            |
+| **Page sécurité**   | [scaleway.com/en/security-and-resilience](https://www.scaleway.com/en/security-and-resilience/)                                                                                                                                                                    |
+| **Status page**     | [status.scaleway.com](https://status.scaleway.com/)                                                                                                                                                                                                                |
 
 ## Services applicatifs critiques
 
@@ -59,20 +45,21 @@ Cette qualification est **revue annuellement** ([`reviews.md`](reviews.md)) pour
 
 Ces services sont **opérés par l'incubateur beta.gouv.fr (ADEME / DINUM)** et non par un prestataire externe direct. Ils suivent les politiques de sécurité de l'incubateur.
 
-| Service              | Périmètre                                                     | Référence                                                                                                                   |
-| -------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **Sentry beta.gouv** | Monitoring d'erreurs back + front.                            | [sentry.incubateur.net](https://sentry.incubateur.net/organizations/betagouv/projects/que-faire-de-mes-objets/?project=115) |
-| **Matomo beta.gouv** | Statistiques d'audience.                                      | `stats.beta.gouv.fr`                                                                                                        |
-| **Mattermost ADEME** | Notifications de déploiement (canal `lvao-tour-de-controle`). | Plateforme interne ADEME.                                                                                                   |
-| **Dashlord ADEME**   | Audit sécurité externe continu.                               | [dashlord.incubateur.ademe.fr](https://dashlord.incubateur.ademe.fr/)                                                       |
+| Service                 | Périmètre                                                     | Référence                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Sentry beta.gouv**    | Monitoring d'erreurs back + front.                            | [sentry.incubateur.net](https://sentry.incubateur.net/organizations/betagouv/projects/que-faire-de-mes-objets/?project=115) |
+| **Matomo beta.gouv**    | Statistiques d'audience.                                      | `stats.beta.gouv.fr`                                                                                                        |
+| **WAF de l'incubateur** | Pare-feu applicatif devant le gateway nginx (prod).           | [`waf.md`](waf.md)                                                                                                          |
+| **Mattermost ADEME**    | Notifications de déploiement (canal `lvao-tour-de-controle`). | Plateforme interne ADEME.                                                                                                   |
+| **Dashlord ADEME**      | Audit sécurité externe continu.                               | [dashlord.incubateur.ademe.fr](https://dashlord.incubateur.ademe.fr/)                                                       |
 
 ## Sensibilité des données hébergées
 
-- **Aucune donnée de santé** n'est traitée par la plateforme : la certification HDS de Scaleway et Scalingo n'est pas un prérequis pour ce projet, mais constitue un signal positif de maturité sécurité.
+- **Aucune donnée de santé** n'est traitée par la plateforme : la certification HDS de Scaleway n'est pas un prérequis pour ce projet, mais constitue un signal positif de maturité sécurité.
 - **Pas de données sensibles au sens RGPD** (origine raciale, opinions, santé, etc.) — la plateforme manipule essentiellement des données ouvertes (acteurs, propositions de service) et des comptes administrateurs internes.
 - **Données personnelles limitées** : comptes Django/Wagtail (admins), formulaires de contact (transmis à Notion / Tally), analytics anonymisés (PostHog / Matomo).
 
-À ce titre, le périmètre actuel **ne justifie pas le passage à des prestataires SecNumCloud**, mais cette possibilité reste ouverte (région `osc-secnum-fr1` chez Scalingo, qualification SecNumCloud en cours chez Scaleway).
+À ce titre, le périmètre actuel **ne justifie pas le passage à des prestataires SecNumCloud**, mais cette possibilité reste ouverte (qualification SecNumCloud en cours chez Scaleway).
 
 ## Procédure de revue annuelle
 
