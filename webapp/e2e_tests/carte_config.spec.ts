@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import {
   getIframe,
-  mockApiAdresse,
   navigateTo,
   openFiltresModal,
   openModal,
@@ -24,9 +24,6 @@ test.describe("🎛️ Configuration Carte - Paramètre Legacy Bonus", () => {
     await iframe
       .locator('[data-testid="carte-adresse-input"]')
       .waitFor({ timeout: TIMEOUT.DEFAULT })
-
-    // Mock the address API before searching
-    await mockApiAdresse(page)
 
     // Perform a search to make the filtres button appear
     await searchForAurayInIframe(iframe, undefined, page)
@@ -53,9 +50,6 @@ test.describe("🎛️ Configuration Carte - Paramètre Legacy Bonus", () => {
     await iframe
       .locator('[data-testid="carte-adresse-input"]')
       .waitFor({ timeout: TIMEOUT.DEFAULT })
-
-    // Mock the address API before searching
-    await mockApiAdresse(page)
 
     // Perform a search to make the filtres button appear
     await searchForAurayInIframe(iframe, undefined, page)
@@ -85,9 +79,6 @@ test.describe("🎛️ Configuration Carte - Cacher Filtre Objet", () => {
       .locator('[data-testid="carte-adresse-input"]')
       .waitFor({ timeout: TIMEOUT.DEFAULT })
 
-    // Mock the address API before searching
-    await mockApiAdresse(page)
-
     // Perform a search to make the filtres button appear
     await searchForAurayInIframe(iframe, undefined, page)
 
@@ -113,9 +104,6 @@ test.describe("🎛️ Configuration Carte - Cacher Filtre Objet", () => {
     await iframe
       .locator('[data-testid="carte-adresse-input"]')
       .waitFor({ timeout: TIMEOUT.DEFAULT })
-
-    // Mock the address API before searching
-    await mockApiAdresse(page)
 
     // Perform a search to make the filtres button appear
     await searchForAurayInIframe(iframe, undefined, page)

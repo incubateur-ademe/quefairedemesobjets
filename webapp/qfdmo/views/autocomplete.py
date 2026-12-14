@@ -2,6 +2,7 @@ import logging
 from typing import override
 
 import requests
+from django.conf import settings
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -10,8 +11,8 @@ from django.views.generic import ListView
 
 logger = logging.getLogger(__name__)
 
-BAN_API_URL = "https://data.geopf.fr/geocodage/search/"
-BAN_REVERSE_API_URL = "https://data.geopf.fr/geocodage/reverse/"
+BAN_API_URL = f"{settings.BAN_API_BASE_URL}/search/"
+BAN_REVERSE_API_URL = f"{settings.BAN_API_BASE_URL}/reverse/"
 BAN_TIMEOUT_SECONDS = 3
 
 # Synthetic option always returned at the top of the listbox to let users

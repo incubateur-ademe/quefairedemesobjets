@@ -1,0 +1,83 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.98679, 47.668805]
+      },
+      "properties": {
+        "label": "Rue Georges Clemenceau 56400 Auray",
+        "score": 0.6952854545454544,
+        "id": "56007_0440",
+        "banId": "421a4826-9b6c-4c38-8900-fc5d86c6d4c1",
+        "name": "Rue Georges Clemenceau",
+        "postcode": "56400",
+        "citycode": "56007",
+        "x": 251147.91,
+        "y": 6746847.96,
+        "city": "Auray",
+        "context": "56, Morbihan, Bretagne",
+        "type": "street",
+        "importance": 0.64814,
+        "depcode": "56",
+        "street": "Rue Georges Clemenceau",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.3362, 48.862442]
+      },
+      "properties": {
+        "label": "Rue de Rivoli 75001 Paris",
+        "score": 0.970430909090909,
+        "id": "75101_8249",
+        "banId": "7941e7a8-f63c-4619-a6df-d407225effcb",
+        "name": "Rue de Rivoli",
+        "postcode": "75001",
+        "citycode": "75101",
+        "x": 651300.54,
+        "y": 6862694.59,
+        "city": "Paris",
+        "district": "Paris 1er Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.67474,
+        "depcode": "75",
+        "street": "Rue de Rivoli",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [4.836016, 45.76637]
+      },
+      "properties": {
+        "label": "Rue de la République 69001 Lyon",
+        "score": 0.9627536363636363,
+        "id": "69381_6005",
+        "banId": "63f0fd07-275b-4479-b71b-0233f8340de8",
+        "name": "Rue de la République",
+        "postcode": "69001",
+        "citycode": "69381",
+        "x": 842685.09,
+        "y": 6520188.06,
+        "city": "Lyon",
+        "district": "Lyon 1er Arrondissement",
+        "context": "69, Rhône, Auvergne-Rhône-Alpes",
+        "type": "street",
+        "importance": 0.59029,
+        "depcode": "69",
+        "street": "Rue de la République",
+        "_type": "address"
+      }
+    }
+  ],
+  "query": "rue"
+}

@@ -103,6 +103,9 @@ x-webapp-common: &webapp-common
   env_file:
     - path: ./.env
       required: false
+  # The e2e tests point the webapp at a BAN stub that runs on the host
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   environment:
     DJANGO_SETTINGS_MODULE: settings.dev
     SECRET_KEY: ${SECRET_KEY:-local-development-only} # pragma: allowlist secret

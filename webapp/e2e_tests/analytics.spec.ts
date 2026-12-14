@@ -1,10 +1,10 @@
-import { test, expect, Page, Frame, Locator, ElementHandle } from "@playwright/test"
+import { expect, Page, Frame, Locator, ElementHandle } from "@playwright/test"
+import { test } from "./fixtures"
 import {
   navigateTo,
   TIMEOUT,
   searchCarteAndWaitForActeurs,
   clickFirstClickableActeurMarker,
-  mockApiAdresse,
 } from "./helpers"
 
 // Helpers shared across iframe tracking tests
@@ -249,7 +249,6 @@ test.describe("📊 Analytics & Tracking", () => {
         // Carte iframe has no same-origin <a href> at idle (Infos modal was
         // removed in c8d4b728). Search to surface pinpoint /adresse_details links.
         if (label === "carte") {
-          await mockApiAdresse(page)
         }
         await navigateTo(page, TEST_PATH)
 
@@ -300,7 +299,6 @@ test.describe("📊 Analytics & Tracking", () => {
     test("acteur_viewed fires with acteurUuid, acteurType and sources when opening acteur detail", async ({
       page,
     }) => {
-      await mockApiAdresse(page)
       await navigateTo(page, "/carte")
 
       // Install capture spy on the page-level analytics controller

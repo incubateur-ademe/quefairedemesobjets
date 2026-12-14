@@ -1,0 +1,256 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.794689, 47.508197]
+      },
+      "properties": {
+        "label": "Montbéliard",
+        "score": 0.9500681818181818,
+        "id": "25388",
+        "banId": "04bd4853-bc77-4e60-860b-3fdf7f2116d9",
+        "type": "municipality",
+        "name": "Montbéliard",
+        "postcode": "25200",
+        "citycode": "25388",
+        "x": 985522.36,
+        "y": 6718843.26,
+        "population": 24672,
+        "city": "Montbéliard",
+        "context": "25, Doubs, Bourgogne-Franche-Comté",
+        "importance": 0.45075,
+        "depcode": "25",
+        "municipality": "Montbéliard",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.297643, 45.41326]
+      },
+      "properties": {
+        "label": "Montbelliard 17520 Saint-Maigrin",
+        "score": 0.7723743801652891,
+        "id": "17357_cf1oz4",
+        "banId": "e8e7a2ef-c6f3-49d8-a670-d8c3baed21ef",
+        "name": "Montbelliard",
+        "postcode": "17520",
+        "citycode": "17357",
+        "x": 442139.5,
+        "y": 6484700.59,
+        "city": "Saint-Maigrin",
+        "context": "17, Charente-Maritime, Nouvelle-Aquitaine",
+        "type": "street",
+        "importance": 0.3143,
+        "depcode": "17",
+        "street": "Montbelliard",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [7.310566, 47.733785]
+      },
+      "properties": {
+        "label": "Rue de Montbéliard 68200 Mulhouse",
+        "score": 0.7000827272727271,
+        "id": "68224_5070",
+        "banId": "82b58848-4e94-4fde-8702-7265b1645ceb",
+        "name": "Rue de Montbéliard",
+        "postcode": "68200",
+        "citycode": "68224",
+        "x": 1022934.56,
+        "y": 6745860.39,
+        "city": "Mulhouse",
+        "context": "68, Haut-Rhin, Grand Est",
+        "type": "street",
+        "importance": 0.70091,
+        "depcode": "68",
+        "street": "Rue de Montbéliard",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.856967, 47.632393]
+      },
+      "properties": {
+        "label": "Faubourg de Montbéliard 90000 Belfort",
+        "score": 0.6999081818181817,
+        "id": "90010_2800",
+        "name": "Faubourg de Montbéliard",
+        "postcode": "90000",
+        "citycode": "90010",
+        "x": 989530.94,
+        "y": 6732851.43,
+        "city": "Belfort",
+        "context": "90, Territoire de Belfort, Bourgogne-Franche-Comté",
+        "type": "street",
+        "importance": 0.69899,
+        "depcode": "90",
+        "street": "Faubourg de Montbéliard",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.788082, 47.509273]
+      },
+      "properties": {
+        "label": "Faubourg de Besançon 25200 Montbéliard",
+        "score": 0.6992145454545453,
+        "id": "25388_0130",
+        "banId": "078617a6-93b6-4b68-8748-d1243bfb658c",
+        "name": "Faubourg de Besançon",
+        "postcode": "25200",
+        "citycode": "25388",
+        "x": 985019.88,
+        "y": 6718938.79,
+        "city": "Montbéliard",
+        "context": "25, Doubs, Bourgogne-Franche-Comté",
+        "type": "street",
+        "importance": 0.69136,
+        "depcode": "25",
+        "street": "Faubourg de Besançon",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.790221, 47.513712]
+      },
+      "properties": {
+        "label": "Rue du Bois Bourgeois 25200 Montbéliard",
+        "score": 0.6974263636363636,
+        "id": "25388_0170",
+        "banId": "64118d50-b613-4a79-9c9a-bc64644795d1",
+        "name": "Rue du Bois Bourgeois",
+        "postcode": "25200",
+        "citycode": "25388",
+        "x": 985157.04,
+        "y": 6719439.08,
+        "city": "Montbéliard",
+        "context": "25, Doubs, Bourgogne-Franche-Comté",
+        "type": "street",
+        "importance": 0.67169,
+        "depcode": "25",
+        "street": "Rue du Bois Bourgeois",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.805271, 47.50002]
+      },
+      "properties": {
+        "label": "Route d'Audincourt 25200 Montbéliard",
+        "score": 0.6973154545454544,
+        "id": "25388_0090",
+        "banId": "c0254a3a-04a0-45d0-90e8-51ce5b32ed1b",
+        "name": "Route d'Audincourt",
+        "postcode": "25200",
+        "citycode": "25388",
+        "x": 986361.72,
+        "y": 6717974.24,
+        "city": "Montbéliard",
+        "context": "25, Doubs, Bourgogne-Franche-Comté",
+        "type": "street",
+        "importance": 0.67047,
+        "depcode": "25",
+        "street": "Route d'Audincourt",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.782309, 47.511227]
+      },
+      "properties": {
+        "label": "Rue Jules Grosjean 25200 Montbéliard",
+        "score": 0.6972018181818181,
+        "id": "25388_1090",
+        "banId": "bd0efbe6-b9d6-49f9-8eba-51c40c68b9f6",
+        "name": "Rue Jules Grosjean",
+        "postcode": "25200",
+        "citycode": "25388",
+        "x": 984575.45,
+        "y": 6719134.79,
+        "city": "Montbéliard",
+        "context": "25, Doubs, Bourgogne-Franche-Comté",
+        "type": "street",
+        "importance": 0.66922,
+        "depcode": "25",
+        "street": "Rue Jules Grosjean",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [6.787335, 47.502824]
+      },
+      "properties": {
+        "label": "Rue du Coteau Jouvent 25200 Montbéliard",
+        "score": 0.6970254545454545,
+        "id": "25388_0510",
+        "banId": "0e83eb8e-4fdc-4550-87d2-8442500f8cae",
+        "name": "Rue du Coteau Jouvent",
+        "postcode": "25200",
+        "citycode": "25388",
+        "x": 984998.07,
+        "y": 6718220.49,
+        "city": "Montbéliard",
+        "context": "25, Doubs, Bourgogne-Franche-Comté",
+        "type": "street",
+        "importance": 0.66728,
+        "depcode": "25",
+        "street": "Rue du Coteau Jouvent",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [3.114312, 45.77975]
+      },
+      "properties": {
+        "label": "rue de Montbeliard 63000 Clermont-Ferrand",
+        "score": 0.6967272727272726,
+        "id": "63113_2975",
+        "banId": "2825db99-2762-41a9-bc16-1a9d510dc782",
+        "name": "rue de Montbeliard",
+        "postcode": "63000",
+        "citycode": "63113",
+        "x": 708882.35,
+        "y": 6520021.43,
+        "city": "Clermont-Ferrand",
+        "context": "63, Puy-de-Dôme, Auvergne-Rhône-Alpes",
+        "type": "street",
+        "importance": 0.664,
+        "depcode": "63",
+        "street": "rue de Montbeliard",
+        "_type": "address"
+      }
+    }
+  ],
+  "query": "Montbéliard"
+}

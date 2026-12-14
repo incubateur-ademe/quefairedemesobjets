@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import {
   AURAY,
+  AURAY_REVERSE_LABEL,
   MONTBELIARD,
   chooseSuggestion,
   dragAssistantMap,
-  mockAssistantAddressServices,
   navigateTo,
   pinpointUuids,
   waitForLieux,
@@ -16,7 +17,6 @@ test.describe("🧭 Parcours de l'assistant", () => {
   test("De la recherche au lieu, par géolocalisation puis par adresse", async ({
     page,
   }) => {
-    await mockAssistantAddressServices(page)
     let auray: string[] = []
 
     await test.step("Recherche d'un objet sans adresse", async () => {
@@ -37,7 +37,9 @@ test.describe("🧭 Parcours de l'assistant", () => {
         .click()
       await reverse
       await expect(page).toHaveURL(/\/assistant\/solutions\/.*precise=true/)
-      await expect(page.locator("#recherche-adresse-champ")).toHaveValue("Auray")
+      await expect(page.locator("#recherche-adresse-champ")).toHaveValue(
+        AURAY_REVERSE_LABEL,
+      )
       expect((await lieux).length).toBeGreaterThan(0)
       auray = await pinpointUuids(page)
     })

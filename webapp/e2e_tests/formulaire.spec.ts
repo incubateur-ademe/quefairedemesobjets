@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import {
-  mockApiAdresse,
   searchDummyAdresse,
   searchDummySousCategorieObjet,
   openAdvancedFilters,
@@ -120,7 +120,6 @@ test.skip("Les acteurs digitaux sont visibles sur le formulaire", async ({ page 
   await navigateTo(page, `/lookbook/preview/iframe/formulaire/`)
 
   const iframe = getIframe(page, "formulaire")
-  await mockApiAdresse(page)
   // Fill "Sous catégorie objet" autocomplete input
   await searchDummySousCategorieObjet(page)
 
@@ -164,7 +163,6 @@ test.describe("🗺️ Affichage et Interaction Acteurs", () => {
     await firstProductOption.click()
 
     // Fill adresse
-    await mockApiAdresse(page)
     await searchAddress(iframe, "auray", "formulaire")
 
     // Submit form

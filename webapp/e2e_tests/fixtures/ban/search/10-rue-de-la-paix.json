@@ -1,0 +1,270 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-1.648787, 49.648228]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 50100 Cherbourg-en-Cotentin",
+        "score": 0.9798099999999998,
+        "housenumber": "10",
+        "id": "50129_2638_00010",
+        "banId": "1ed942b3-c24d-4c91-bd92-dc10e317158a",
+        "name": "10 Rue de la Paix",
+        "postcode": "50100",
+        "citycode": "50129",
+        "oldcitycode": "50173",
+        "x": 364279.47,
+        "y": 6959785.05,
+        "city": "Cherbourg-en-Cotentin",
+        "oldcity": "Équeurdreville-Hainneville",
+        "context": "50, Manche, Normandie",
+        "type": "housenumber",
+        "importance": 0.77791,
+        "depcode": "50",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.612449, 44.842468]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 33200 Bordeaux",
+        "score": 0.979040909090909,
+        "housenumber": "10",
+        "id": "33063_np9nrx_00010",
+        "banId": "2fe34117-1133-443b-acc1-ecb41d811d45",
+        "name": "10 Rue de la Paix",
+        "postcode": "33200",
+        "citycode": "33063",
+        "oldcitycode": "33110",
+        "x": 414640.39,
+        "y": 6422450.89,
+        "city": "Bordeaux",
+        "oldcity": "Caudéran",
+        "context": "33, Gironde, Nouvelle-Aquitaine",
+        "type": "housenumber",
+        "importance": 0.76945,
+        "depcode": "33",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-1.55451, 47.21498]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 44000 Nantes",
+        "score": 0.9758745454545453,
+        "housenumber": "10",
+        "id": "44109_6112_00010",
+        "banId": "cc4eaa12-8475-4ae1-8ba0-9fc8ec0973fb",
+        "name": "10 Rue de la Paix",
+        "postcode": "44000",
+        "citycode": "44109",
+        "x": 355487.15,
+        "y": 6689347.82,
+        "city": "Nantes",
+        "context": "44, Loire-Atlantique, Pays de la Loire",
+        "type": "housenumber",
+        "importance": 0.73462,
+        "depcode": "44",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [4.070233, 48.301088]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 10000 Troyes",
+        "score": 0.9758699999999998,
+        "housenumber": "10",
+        "id": "10387_3930_00010",
+        "banId": "e3add492-9e57-431a-a45b-aad206170a6a",
+        "name": "10 Rue de la Paix",
+        "postcode": "10000",
+        "citycode": "10387",
+        "x": 779361.59,
+        "y": 6800622.4,
+        "city": "Troyes",
+        "context": "10, Aube, Grand Est",
+        "type": "housenumber",
+        "importance": 0.73457,
+        "depcode": "10",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.443058, 43.529693]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 13100 Aix-en-Provence",
+        "score": 0.9754636363636363,
+        "housenumber": "10",
+        "id": "13001_2150_00010",
+        "banId": "e260c8af-4de2-4d27-9b0b-7a6253b0ed77",
+        "name": "10 Rue de la Paix",
+        "postcode": "13100",
+        "citycode": "13001",
+        "x": 897533.9,
+        "y": 6273124.72,
+        "city": "Aix-en-Provence",
+        "context": "13, Bouches-du-Rhône, Provence-Alpes-Côte d'Azur",
+        "type": "housenumber",
+        "importance": 0.7301,
+        "depcode": "13",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [4.350458, 43.829387]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 30900 Nîmes",
+        "score": 0.9754236363636364,
+        "housenumber": "10",
+        "id": "30189_5910_00010",
+        "banId": "3b90c53d-a255-4972-a194-6fbf0a57d20b",
+        "name": "10 Rue de la Paix",
+        "postcode": "30900",
+        "citycode": "30189",
+        "x": 808634.03,
+        "y": 6304303.97,
+        "city": "Nîmes",
+        "context": "30, Gard, Occitanie",
+        "type": "housenumber",
+        "importance": 0.72966,
+        "depcode": "30",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-0.579058, 44.765647]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 33140 Villenave-d'Ornon",
+        "score": 0.9750063636363636,
+        "housenumber": "10",
+        "id": "33550_1100_00010",
+        "banId": "687cc057-d8dd-4f14-acb4-7971b4bd720a",
+        "name": "10 Rue de la Paix",
+        "postcode": "33140",
+        "citycode": "33550",
+        "x": 416889.62,
+        "y": 6413806.91,
+        "city": "Villenave-d'Ornon",
+        "context": "33, Gironde, Nouvelle-Aquitaine",
+        "type": "housenumber",
+        "importance": 0.72507,
+        "depcode": "33",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.507675, 48.848663]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 94170 Le Perreux-sur-Marne",
+        "score": 0.9744663636363634,
+        "housenumber": "10",
+        "id": "94058_7105_00010",
+        "banId": "9d72d6c4-979d-47e3-882b-f31085f55a2a",
+        "name": "10 Rue de la Paix",
+        "postcode": "94170",
+        "citycode": "94058",
+        "x": 663871,
+        "y": 6861070.37,
+        "city": "Le Perreux-sur-Marne",
+        "context": "94, Val-de-Marne, Île-de-France",
+        "type": "housenumber",
+        "importance": 0.71913,
+        "depcode": "94",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [1.611042, 50.729224]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 62200 Boulogne-sur-Mer",
+        "score": 0.9743436363636362,
+        "housenumber": "10",
+        "id": "62160_2590_00010",
+        "banId": "9392ff10-65af-4108-b65f-968623a4cd93",
+        "name": "10 Rue de la Paix",
+        "postcode": "62200",
+        "citycode": "62160",
+        "x": 601758.52,
+        "y": 7071145.58,
+        "city": "Boulogne-sur-Mer",
+        "context": "62, Pas-de-Calais, Hauts-de-France",
+        "type": "housenumber",
+        "importance": 0.71778,
+        "depcode": "62",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [1.127031, 49.433509]
+      },
+      "properties": {
+        "label": "10 Rue de la Paix 76000 Rouen",
+        "score": 0.9739354545454545,
+        "housenumber": "10",
+        "id": "76540_6080_00010",
+        "banId": "e93f1f36-c41b-418c-aa57-12db0cd3099b",
+        "name": "10 Rue de la Paix",
+        "postcode": "76000",
+        "citycode": "76540",
+        "x": 564108.03,
+        "y": 6927619.23,
+        "city": "Rouen",
+        "context": "76, Seine-Maritime, Normandie",
+        "type": "housenumber",
+        "importance": 0.71329,
+        "depcode": "76",
+        "street": "Rue de la Paix",
+        "_type": "address"
+      }
+    }
+  ],
+  "query": "10 rue de la paix"
+}
