@@ -18,8 +18,15 @@ inputs = {
 
   CONN_MAX_AGE = 600
 
-  # max_scale is a Postgres budget: each container holds workers x threads = 8
-  # connections, out of the 200 shared with Airflow and the worker.
+  # A homepage render takes about 1 s of CPU: 2 vCPU and one gunicorn
+  # worker per vCPU x 2, so that uncached pages do not queue.
+  cpu_limit        = 2000
+  memory_limit     = 4096
+  GUNICORN_WORKERS = 4
+
+  # max_scale is a Postgres budget: each container holds workers x threads = 16
+  # connections (64 at max_scale), out of the 200 shared with Airflow and the
+  # worker.
   min_scale = 2
   max_scale = 4
 }
