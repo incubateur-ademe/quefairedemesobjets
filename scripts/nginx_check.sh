@@ -22,6 +22,9 @@ render scalingo-production PORT=5000 ENVIRONMENT=production \
   BASE_DOMAIN=quefairedemesdechets.ademe.fr
 render scalingo-staging PORT=5000 ENVIRONMENT=staging \
   BASE_DOMAIN=quefairedemesdechets.incubateur.ademe.dev
+render scalingo-passthrough PORT=5000 ENVIRONMENT=staging \
+  BASE_DOMAIN=quefairedemesdechets.incubateur.ademe.dev \
+  PASSTHROUGH_TO=https://lvaopreprodgateway-lvao-nginx.functions.fnc.fr-par.scw.cloud
 # docker-compose.yml, proxy
 render local PORT=80 BASE_SCHEME=http DEBUG=True NGINX_DISABLE_CACHE=0 \
   BASE_DOMAIN=quefairedemesdechets.localhost UPSTREAM_HOST=webapp:8000

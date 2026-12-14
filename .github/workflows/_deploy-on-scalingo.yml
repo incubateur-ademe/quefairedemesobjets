@@ -11,7 +11,10 @@ on:
 jobs:
   deploy-on-scalingo:
     name: 🚀 Deploy to Scalingo
-    runs-on: "ubuntu-slim"
+    # Not ubuntu-slim: its 15 min cap is shorter than the full fetch the
+    # action needs (git fetch --unshallow) when GitHub is slow.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment:
       name: ${{ inputs.environment }}
       url: ${{ steps.url.outputs.url }}
