@@ -52,15 +52,6 @@ check "webapp: gzip" "enc=gzip location=" \
   "$(get gateway site.test /page.html -o /dev/null -H 'Accept-Encoding: gzip')"
 check "env -i: NGINX_ALLOW_ALL_HOSTS of the container ignored (alias redirected)" \
   "status=301 cache= enc= location=https://site.test/x" "$(get gateway alias.test /x)"
-# The Scalingo pass-through: the gateway's own name, the visitor's in X-Forwarded-Host
-check "pass-through: visitor's X-Forwarded-Host kept" \
-  "host=$NATIVE sni=$NATIVE xfh=site.test" \
-  "$(get gateway gateway.test /passthrough -H 'X-Forwarded-Host: site.test')"
-check "pass-through: alias in X-Forwarded-Host redirected" \
-  "status=301 cache= enc= location=https://site.test/x" \
-  "$(get gateway gateway.test /x -H 'X-Forwarded-Host: alias.test')"
-check "pass-through: without X-Forwarded-Host, redirected to the base domain" \
-  "status=301 cache= enc= location=https://site.test/x" "$(get gateway gateway.test /x)"
 check "unknown host: default server" "status=404" "$(get gateway unknown.test /)"
 check "healthz with an IP Host" "status=200" "$(get gateway 100.96.3.4:8080 /healthz)"
 check "certificate not trusted: 502" "status=502" "$(get badca site.test /)"

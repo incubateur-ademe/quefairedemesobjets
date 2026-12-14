@@ -17,7 +17,7 @@
 | `scripts/`                   | Scripts outside the webapp (DB restore, backups)           | bash, SQL                                                                   |
 | `pyproject.toml` / `uv.lock` | uv workspace (Python 3.12)                                 | uv                                                                          |
 
-**Python:** uv workspace at the repo root (`members = ["webapp", "data-platform"]`), single `uv.lock`. The root project depends only on the webapp member (Scalingo build). `uv sync` alone does **not** install data-platform.
+**Python:** uv workspace at the repo root (`members = ["webapp", "data-platform"]`), single `uv.lock`. The root project depends only on the webapp member. `uv sync` alone does **not** install data-platform.
 
 **Local stack:** Docker only, see [docs/how-to/development/installation.md](./docs/how-to/development/installation.md). Node, Python and uv versions come from `.tool-versions`.
 

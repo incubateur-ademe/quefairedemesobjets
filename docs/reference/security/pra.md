@@ -15,7 +15,7 @@ Procédures de **restauration du service après un sinistre majeur** : perte d'u
 | **DB Airflow** (`airflow` sur `lvao-prod-warehouse`) | ≤ 24 h (métadonnées — perte tolérable)           | ≤ 8 h                                 |
 | **Bucket `qfdmo-interface`**                         | Versioning S3 (récupération fichier par fichier) | ≤ 2 h                                 |
 | **Bucket `lvao-opendata`**                           | Dernier snapshot horodaté                        | ≤ 2 h                                 |
-| **Webapp Scalingo**                                  | Aucune perte (re-deploy depuis `main`)           | ≤ 1 h                                 |
+| **Webapp Scaleway**                                  | Aucune perte (re-deploy depuis `main`)           | ≤ 1 h                                 |
 | **Airflow Scaleway**                                 | Aucune perte (re-build & push image)             | ≤ 2 h                                 |
 
 ## Inventaire des sauvegardes mobilisables
@@ -42,14 +42,12 @@ Le détail des stratégies est dans [`backups.md`](backups.md). Synthèse :
 
 **Procédure**
 
-1. **Geler** les écritures côté webapp si possible (mode maintenance Scalingo).
+1. **Geler** les écritures côté webapp si possible.
 2. Identifier la fenêtre temporelle saine avec les équipes produit.
 3. Depuis la console Scaleway RDB :
    - Restaurer `lvao-prod-webapp` en **PITR** sur le timestamp choisi (≤ 24 h) → instance temporaire `lvao-prod-webapp-restore`.
    - Ou, si la fenêtre dépasse 24 h, restaurer depuis le **dump quotidien le plus récent** (rétention 7 j).
-4. Pointer la webapp sur la nouvelle instance :
-   - Mettre à jour `DATABASE_URL` dans les variables d'environnement Scalingo.
-   - Redémarrer les containers webapp.
+4. Pointer la webapp sur la nouvelle instance : `DATABASE_URL` est construite par la stack `webapp_container` depuis les sorties de la stack `database`. Mettre la stack `database` à jour, puis ré-appliquer `webapp_container`, ce qui redéploie la webapp et le worker.
 5. Vérifier l'application :
    - Healthcheck (`HEALTHCHECK_URLS`).
    - Smoke tests manuels (recherche carte, assistant, Django Admin).
@@ -73,15 +71,13 @@ Le détail des stratégies est dans [`backups.md`](backups.md). Synthèse :
 | `lvao-{env}-airflow`   | Logs uniquement — perte tolérable, pas d'action requise.                                                                 |
 | `lvao-terraform-state` | Restaurer la version précédente du tfstate via versioning. ⚠️ Synchroniser avec un éventuel `terragrunt apply` en cours. |
 
-### Scénario 4 — Indisponibilité prolongée de Scalingo
+### Scénario 4 — Version de la webapp défectueuse en production
 
-**Procédure** (basculement d'urgence)
+**Procédure**
 
-1. Provisionner une plateforme alternative compatible buildpacks (ou un container Docker classique) — l'application est packagée par les buildpacks `apt`, `node`, `python`, `nginx` listés dans `.buildpacks` à la racine du monorepo.
-2. Déployer la dernière image de `main` (build à partir du repo GitHub).
-3. Configurer les variables d'environnement (cf. [`secrets.md`](secrets.md)) — récupération depuis le coffre interne.
-4. Pointer le DNS de la production vers la nouvelle plateforme (TTL court à anticiper en temps normal).
-5. Vérifier l'application : healthcheck, smoke tests, Sentry.
+1. Redéployer la release précédente avec le workflow **🟣 Deploy webapp to Scaleway** (voir [rollback](../../how-to/deployment/deployment.md#rollback-revenir-à-une-version-précédente-de-lapplication-déployée)).
+2. Défaire à part les migrations incompatibles avec cette version : `bin/post_deploy` ne les annule pas.
+3. Vérifier l'application : smoke tests, Sentry.
 
 ### Scénario 5 — Indisponibilité prolongée de Scaleway `fr-par`
 
@@ -89,9 +85,9 @@ Le détail des stratégies est dans [`backups.md`](backups.md). Synthèse :
 
 1. Provisionner de nouvelles bases RDB dans une **autre région Scaleway** à partir des copies cross-region (dumps quotidiens 7 j).
 2. Adapter `infrastructure/environments/root.hcl` (région, endpoints) et appliquer Terragrunt.
-3. Re-pousser les images Airflow vers un nouveau Container Registry de la région de secours.
+3. Re-pousser les images (webapp, gateway, Airflow) vers un nouveau Container Registry de la région de secours.
 4. Reprovisionner les buckets S3 et restaurer les contenus depuis le dernier export disponible (snapshots horodatés pour `lvao-opendata`).
-5. Mettre à jour `DATABASE_URL` et `AWS_*` côté Scalingo + secrets Airflow.
+5. Mettre à jour les secrets des stacks (`AWS_*`…) dans Secret Manager et ré-appliquer les stacks webapp, gateway et Airflow.
 6. Reprise de service après healthcheck.
 
 > ⚠️ Procédure **non testée régulièrement** à ce jour — à inclure dans les exercices PRA (cf. § Tests).
@@ -100,13 +96,11 @@ Le détail des stratégies est dans [`backups.md`](backups.md). Synthèse :
 
 Procédure de rotation détaillée dans [`secrets.md`](secrets.md). Pour les mots de passe PostgreSQL, suivre [Rotating database passwords](../../how-to/infrastructure/rotate_db_passwords.md). À effectuer dans l'ordre :
 
-1. Révoquer le secret compromis chez l'émetteur (Scaleway, Scalingo, GitHub, PostHog, Notion, Mattermost…).
+1. Révoquer le secret compromis chez l'émetteur (Scaleway, GitHub, PostHog, Notion, Mattermost…).
 2. Générer un nouveau secret.
 3. Mettre à jour :
-   - Variables Scalingo (webapp).
-   - `secret_environment_variables` Terragrunt + `terragrunt apply` (Airflow).
+   - Secrets des stacks dans Scaleway Secret Manager (`make -C infrastructure secrets-push`) : webapp, Airflow, Metabase.
    - GitHub Environments `preprod` / `prod` (CI/CD).
-   - Secrets des stacks dans Scaleway Secret Manager (`make -C infrastructure secrets-push`).
 4. Redéployer la webapp et les containers Airflow.
 5. Audit Sentry / logs pour détecter une exploitation.
 6. Notifier conformément à la politique [SECURITY.md](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/SECURITY.md) si nécessaire.
@@ -116,11 +110,11 @@ Procédure de rotation détaillée dans [`secrets.md`](secrets.md). Pour les mot
 Tout le socle peut être ré-instancié à partir du seul repo Git + sauvegardes :
 
 1. **Infra** : `cd infrastructure/environments/prod && terragrunt apply --all` (l'état est dans `lvao-terraform-state`).
-2. **Images Airflow** : workflow CI/CD `cd.yml` ré-exécuté → build & push sur `ns-qfdmo` → déploiement Scaleway CaaS.
-3. **Webapp** : `git push` sur `main` → déploiement Scalingo via `kolok/deploy-to-scalingo`.
+2. **Images** : workflow CI/CD `cd.yml` (preprod) ou `deploy.yml` (prod) → build & push sur `ns-qfdmo` → déploiement Scaleway CaaS (webapp et worker, gateway, Airflow).
+3. **Webapp** : `bin/post_deploy` (migrations) est lancé par ce déploiement.
 4. **Données** : restaurer DB Webapp depuis dump (cf. scénario 1) et reposter contenus S3.
 5. **Secrets** : ré-injection depuis le coffre interne ([`secrets.md`](secrets.md)).
-6. **DNS** : vérification des enregistrements pointant vers Scalingo / Scaleway.
+6. **DNS** : vérification des enregistrements pointant vers le WAF de l'incubateur ou le gateway Scaleway.
 
 ## Procédure de bascule prod → preprod (palliatif)
 
@@ -132,15 +126,14 @@ En cas d'incident **sur la prod uniquement** et si la preprod est en bon état, 
 
 ## Outils & accès requis
 
-| Outil                                  | Usage en PRA                                         | Détenteurs                         |
-| -------------------------------------- | ---------------------------------------------------- | ---------------------------------- |
-| Console **Scaleway**                   | Restauration RDB, gestion CaaS, S3, Registry         | Admins projet `longuevieauxobjets` |
-| CLI **Scaleway** (`scw`)               | Scripts et automatisation                            | Équipe dev                         |
-| Console **Scalingo**                   | Redémarrage, scale, variables d'environnement webapp | Équipe dev (token + clé SSH)       |
-| **OpenTofu / Terragrunt**              | Re-provisionnement infrastructure                    | Équipe dev (Secret Manager)        |
-| **GitHub**                             | Code, Actions CI/CD, gestion des Environments        | Équipe dev                         |
-| **Mattermost** `lvao-tour-de-controle` | Communication incident                               | Équipe                             |
-| **Sentry**                             | Diagnostic erreurs applicatives                      | Équipe dev                         |
+| Outil                                  | Usage en PRA                                  | Détenteurs                         |
+| -------------------------------------- | --------------------------------------------- | ---------------------------------- |
+| Console **Scaleway**                   | Restauration RDB, gestion CaaS, S3, Registry  | Admins projet `longuevieauxobjets` |
+| CLI **Scaleway** (`scw`)               | Scripts et automatisation                     | Équipe dev                         |
+| **OpenTofu / Terragrunt**              | Re-provisionnement infrastructure             | Équipe dev (Secret Manager)        |
+| **GitHub**                             | Code, Actions CI/CD, gestion des Environments | Équipe dev                         |
+| **Mattermost** `lvao-tour-de-controle` | Communication incident                        | Équipe                             |
+| **Sentry**                             | Diagnostic erreurs applicatives               | Équipe dev                         |
 
 ## Communication d'incident
 

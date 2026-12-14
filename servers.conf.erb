@@ -1,23 +1,18 @@
 <%
-  # Upstream: a unix socket or host:port next to nginx (Scalingo, local), or
-  # https://<host> when the webapp runs in another container (Scaleway gateway).
-  upstream = ENV["UPSTREAM_HOST"] || "unix:/tmp/gunicorn.sock"
+  # Upstream: host:port of the webapp next to nginx (local), or https://<host>
+  # when it runs in another container (Scaleway gateway).
+  upstream = ENV.fetch("UPSTREAM_HOST")
   upstream_tls = upstream.start_with?("https://")
   upstream_name = upstream.sub(%r{\Ahttps://}, "").chomp("/")
 
   nameservers = File.read("/etc/resolv.conf").scan(/^nameserver\s+(\d+\.\d+\.\d+\.\d+)/).flatten rescue []
   nameservers = ["8.8.8.8", "8.8.4.4"] if nameservers.empty?
 
-  # Pass-through (Scalingo, while the webapp moves to Scaleway): every request
-  # goes to the gateway at https://<host>, which does all the rest.
-  passthrough = ENV["PASSTHROUGH_TO"].to_s
-  passthrough_name = passthrough.sub(%r{\Ahttps://}, "").chomp("/")
-
   # The platform routes on its own host name: the public one goes in
   # X-Forwarded-Host.
   upstream_tls_proxy = [
     "proxy_set_header Host #{upstream_name};",
-    "proxy_set_header X-Forwarded-Host $public_host;",
+    "proxy_set_header X-Forwarded-Host $host;",
     "proxy_ssl_server_name on;",
     "proxy_ssl_name #{upstream_name};",
     "proxy_ssl_verify on;",
@@ -25,51 +20,6 @@
     "proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;",
   ].join("\n        ")
 %>
-<% if !passthrough.empty? %>
-# Keep the router's X-Forwarded-Proto; locally there is no router, use the scheme.
-map $http_x_forwarded_proto $forwarded_proto {
-    default $http_x_forwarded_proto;
-    ""      $scheme;
-}
-
-server {
-    listen <%= ENV["PORT"] %>;
-    server_name _;
-
-    # The gateway sets the limits, redirects, caches and compresses
-    client_max_body_size 0;
-
-    # A variable, so that nginx re-resolves the gateway (Scaleway changes its
-    # IPs) and starts even if the name does not resolve yet.
-    resolver <%= nameservers.join(" ") %> valid=30s ipv6=off;
-    resolver_timeout 5s;
-    set $gateway <%= passthrough_name %>;
-
-    location / {
-        proxy_pass https://$gateway;
-        proxy_http_version 1.1;
-        proxy_set_header Connection "";
-        # Scaleway routes on the gateway's own name; the visitor's goes in
-        # X-Forwarded-Host, which the gateway keeps for the webapp.
-        proxy_set_header Host $gateway;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-Proto $forwarded_proto;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_ssl_server_name on;
-        proxy_ssl_name $gateway;
-        proxy_ssl_verify on;
-        proxy_ssl_verify_depth 3;
-        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
-        # Streamed both ways: the gateway buffers
-        proxy_request_buffering off;
-        proxy_buffering off;
-        # The gateway's own timeout (nginx_timeout)
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
-        proxy_connect_timeout 15s;
-    }
-}
-<% else %>
 open_file_cache max=1000 inactive=20s;
 open_file_cache_valid 30s;
 open_file_cache_min_uses 2;
@@ -110,20 +60,7 @@ map $http_authorization $posthog_authorization {
     default "";
 }
 
-# Host name the visitor asked for. Behind the Scalingo pass-through, the
-# request comes on the gateway's own name and the visitor's is in
-# X-Forwarded-Host. A forged one gains nothing: it is redirected unless it is
-# the base domain, and the webapp checks it against ALLOWED_HOSTS.
-map $http_x_forwarded_host $public_host {
-<% if ENV["NGINX_TRUST_FORWARDED_HOST"] == "1" %>
-    default $http_x_forwarded_host;
-<% else %>
-    default $host;
-<% end %>
-    ""      $host;
-}
-
-map $public_host $is_valid_host {
+map $host $is_valid_host {
 <% if ENV["NGINX_ALLOW_ALL_HOSTS"] == "1" %>
     # Preview environments: accept any host (domain unknown at build time)
     default 1;
@@ -188,7 +125,7 @@ server {
         <%= upstream_tls_proxy %>
 
         proxy_cache assistant;
-        proxy_cache_key $scheme$public_host$request_uri;
+        proxy_cache_key $scheme$host$request_uri;
         # Only 200s, whatever the upstream says: during a rolling deploy an
         # old instance answers 404 for the new hashed files.
         proxy_ignore_headers Cache-Control Expires X-Accel-Expires;
@@ -197,11 +134,6 @@ server {
 <% if ENV["ENVIRONMENT"] != "production" %>
         add_header X-Robots-Tag "noindex, nofollow" always;
 <% end %>
-    }
-<% elsif !(ENV["DEBUG"] == "true" || ENV["DEBUG"] == "True" || ENV["DEBUG"] == "1") %>
-    location /static/ {
-        expires max;
-        alias /app/webapp/staticfiles/;
     }
 <% end %>
     # Cache embeddable JS assets (iframe.js, carte.js) - these are served to
@@ -214,7 +146,7 @@ server {
         proxy_set_header X-Forwarded-Proto $forwarded_proto;
 <% if upstream_tls %>
         <%= upstream_tls_proxy %>
-        proxy_cache_key $scheme$public_host$request_uri;
+        proxy_cache_key $scheme$host$request_uri;
 <% end %>
 
         proxy_cache assistant;
@@ -230,7 +162,7 @@ server {
     # https://posthog.com/docs/advanced/proxy/nginx
     # Hosts are set via variables so nginx re-resolves them (valid=300s) instead
     # of caching the IP forever at startup. Use the system nameservers (Docker's
-    # 127.0.0.11, Scalingo's resolver) - public DNS may be blocked from the
+    # 127.0.0.11, Scaleway's resolver) - public DNS may be blocked from the
     # container. ipv6=off: PostHog answers AAAA first and containers are IPv4 only.
     resolver <%= nameservers.join(" ") %> valid=300s ipv6=off;
     resolver_timeout 5s;
@@ -356,7 +288,7 @@ server {
 <% end %>
         # Include $http_sec_fetch_dest in cache key to serve different cached
         # versions for standalone page loads vs iframe embeds
-        proxy_cache_key $request_method$scheme$public_host$uri?$cache_args$http_sec_fetch_dest;
+        proxy_cache_key $request_method$scheme$host$uri?$cache_args$http_sec_fetch_dest;
         proxy_cache_valid 200 301 302 10m;
         proxy_cache_valid 404 1m;
         proxy_cache_lock on;
@@ -374,4 +306,3 @@ server {
         log_not_found off;
     }
 }
-<% end %>
