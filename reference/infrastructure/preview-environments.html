@@ -568,8 +568,8 @@ is unset).</p></li>
 <li><p>The image runs gunicorn only, without nginx: no cache, no PostHog or IGN
 proxy. <code class="docutils literal notranslate"><span class="pre">BLOCK_ROBOTS=true</span></code> sets the noindex meta tag. No django-tasks
 worker.</p></li>
-<li><p>Production is still served by Scalingo; the same image runs the Scaleway
-containers of preprod and prod, see <a class="reference internal" href="ci-cd.html#webapp-on-scaleway"><span class="std std-ref">CI/CD</span></a>.</p></li>
+<li><p>The same image runs the Scaleway containers of preprod and prod, see
+<a class="reference internal" href="ci-cd.html#webapp-on-scaleway"><span class="std std-ref">CI/CD</span></a>.</p></li>
 <li><p>Served on the Scaleway-generated domain; no custom URLs.</p></li>
 <li><p>No bucket-scoped IAM key for the media bucket: the CI Terraform credentials
 (<code class="docutils literal notranslate"><span class="pre">SCW_ACCESS_KEY</span></code>/<code class="docutils literal notranslate"><span class="pre">SCW_SECRET_KEY</span></code>) lack IAM write permission, so the

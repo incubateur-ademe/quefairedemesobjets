@@ -93,9 +93,9 @@ Le projet est soumis à l'obligation légale d'accessibilité numérique (RGAA, 
 
 À chaque revue : appliquer la procédure décrite dans [`providers.md`](providers.md) §Procédure de revue annuelle (vérification inventaire, certifications, SLA, DPA RGPD, alternatives) puis consigner ci-dessous.
 
-| Date | Auteur | Prestataires revus                                                                                            | Observations |
-| ---- | ------ | ------------------------------------------------------------------------------------------------------------- | ------------ |
-| —    | —      | Hébergeurs critiques (Scaleway, Scalingo) + services applicatifs (GitHub, PostHog, Notion, Tally, Cloudflare) | —            |
+| Date | Auteur | Prestataires revus                                                                                | Observations |
+| ---- | ------ | ------------------------------------------------------------------------------------------------- | ------------ |
+| —    | —      | Hébergeur critique (Scaleway) + services applicatifs (GitHub, PostHog, Notion, Tally, Cloudflare) | —            |
 
 ### Comptes Django Admin
 

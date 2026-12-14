@@ -364,8 +364,8 @@
         <article role="main" id="furo-main-content">
           <section id="routing-nginx-et-cache">
 <h1>🚏 Routing, nginx et cache<a class="headerlink" href="#routing-nginx-et-cache" title="Lien vers cette rubrique">¶</a></h1>
-<p>Le projet est actuellement déployé sur <strong>Scalingo</strong>, Scalingo qui impose une limite de 50 requêtes/seconde sur un worker.
-Nous avons décidé d’ajouter <strong>Nginx</strong> en janvier 2025 afin d’agir comme serveur de cache et anticiper sur l’atteinte de cette limite.</p>
+<p>Nous avons ajouté <strong>Nginx</strong> en janvier 2025 comme serveur de cache, quand la webapp était hébergée sur Scalingo, qui limitait un worker à 50 requêtes/seconde.
+Aujourd’hui ce rôle est tenu par le gateway nginx sur Scaleway (stack <code class="docutils literal notranslate"><span class="pre">nginx_containers</span></code>), qui rend <code class="docutils literal notranslate"><span class="pre">servers.conf.erb</span></code> devant les containers de la webapp. Voir <a class="reference internal" href="../../reference/infrastructure/provisioning.html"><span class="std std-doc">Provisioning</span></a>.</p>
 </section>
 <section id="nginx">
 <h1>nginx<a class="headerlink" href="#nginx" title="Lien vers cette rubrique">¶</a></h1>

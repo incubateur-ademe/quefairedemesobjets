@@ -69,7 +69,7 @@ python manage.py create_remote_db_server
 ```
 
 En local : `make create-remote-db-server`.
-Sur Scalingo : `scalingo --app <app> run "cd webapp && python manage.py create_remote_db_server"`.
+Sur preprod ou prod : depuis `infrastructure/environments/<env>/webapp_container`, `../../../../scripts/infrastructure/webapp_run.sh python manage.py create_remote_db_server` (voir [Lancer une commande sur un environnement](deployment/deployment.md#lancer-une-commande-sur-un-environnement)).
 
 ## Stack data, airflow, dbt
 

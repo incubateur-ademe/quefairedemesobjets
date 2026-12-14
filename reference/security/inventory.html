@@ -392,25 +392,25 @@
 <tbody>
 <tr class="row-even"><td><p><strong>Webapp Django</strong></p></td>
 <td><p>Applicatif</p></td>
-<td><p>Scalingo (<code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code>)</p></td>
+<td><p>Scaleway CaaS (<code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</p></td>
 <td><p>Service public (carte, assistant, API, iframes intégrateurs)</p></td>
 <td><p><a class="reference internal" href="../webapp/README.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">webapp/README.md</span></code></span></a>, <a class="reference internal" href="../infrastructure/provisioning.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">provisioning.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Django Admin / CMS Wagtail / <code class="docutils literal notranslate"><span class="pre">/data/</span></code></strong></p></td>
 <td><p>Applicatif</p></td>
-<td><p>Scalingo</p></td>
+<td><p>Scaleway CaaS</p></td>
 <td><p>Outils internes (auth <code class="docutils literal notranslate"><span class="pre">django.contrib.auth</span></code>)</p></td>
 <td><p><a class="reference internal" href="authentication.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">authentication.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Worker django-tasks</strong> (<code class="docutils literal notranslate"><span class="pre">db_worker</span></code>)</p></td>
 <td><p>Applicatif</p></td>
-<td><p>Scalingo (container <code class="docutils literal notranslate"><span class="pre">worker</span></code>)</p></td>
+<td><p>Scaleway CaaS (<code class="docutils literal notranslate"><span class="pre">worker</span></code>)</p></td>
 <td><p>Traitement asynchrone des actions admin lourdes (file en DB)</p></td>
 <td><p><a class="reference internal" href="../webapp/django.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">webapp/django.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>API REST Django-Ninja</strong> (<code class="docutils literal notranslate"><span class="pre">/api/qfdmo/*</span></code>, <code class="docutils literal notranslate"><span class="pre">/api/stats</span></code>)</p></td>
 <td><p>Applicatif</p></td>
-<td><p>Scalingo</p></td>
+<td><p>Scaleway CaaS</p></td>
 <td><p>Endpoint public en lecture</p></td>
 <td><p><a class="reference internal" href="../apis/README.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">apis/README.md</span></code></span></a></p></td>
 </tr>
@@ -482,7 +482,7 @@
 <tr class="row-even"><td><p><strong>Container Registry</strong> <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code></p></td>
 <td><p>Stockage</p></td>
 <td><p>Scaleway</p></td>
-<td><p>Images Docker Airflow (privé)</p></td>
+<td><p>Images Docker webapp, gateway, Airflow (privé)</p></td>
 <td><p><a class="reference internal" href="../infrastructure/provisioning.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">provisioning.md</span></code></span></a></p></td>
 </tr>
 </tbody>
@@ -506,9 +506,9 @@
 <td><p>Scaleway S3</p></td>
 <td><p>État OpenTofu (versionné, chiffré) — reconstruction infra à l’identique.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Coffre de secrets</strong> (Scalingo, Terragrunt, GitHub Environments)</p></td>
+<tr class="row-odd"><td><p><strong>Coffre de secrets</strong> (Secret Manager, GitHub Environments)</p></td>
 <td><p>Configuration</p></td>
-<td><p>Scalingo / GitHub / poste opérateur</p></td>
+<td><p>Scaleway / GitHub / Vaultwarden</p></td>
 <td><p>Variables sensibles (DSN, tokens). Voir <a class="reference internal" href="secrets.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">secrets.md</span></code></span></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Code source &amp; IaC</strong></p></td>

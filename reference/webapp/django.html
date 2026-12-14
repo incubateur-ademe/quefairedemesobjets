@@ -451,15 +451,9 @@
 </div>
 <p>Les tests utilisent le backend <code class="docutils literal notranslate"><span class="pre">ImmediateBackend</span></code> (<code class="docutils literal notranslate"><span class="pre">webapp/settings/test.py</span></code>) : les tâches s’exécutent inline, sans worker.</p>
 </section>
-<section id="production-scalingo">
-<h3>Production (Scalingo)<a class="headerlink" href="#production-scalingo" title="Lien vers cette rubrique">¶</a></h3>
-<p>Le <code class="docutils literal notranslate"><span class="pre">Procfile</span></code> (racine du monorepo) déclare deux types de processus :</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>web: bash bin/start
-worker: bash -c &#39;cd webapp &amp;&amp; python manage.py db_worker&#39;
-postdeploy: bash bin/post_deploy
-</pre></div>
-</div>
-<p>Scalingo démarre un container <strong><code class="docutils literal notranslate"><span class="pre">worker</span></code></strong> distinct du container <strong><code class="docutils literal notranslate"><span class="pre">web</span></code></strong>. Les deux partagent la même <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> : le web enqueue, le worker consomme.</p>
+<section id="production-scaleway">
+<h3>Production (Scaleway)<a class="headerlink" href="#production-scaleway" title="Lien vers cette rubrique">¶</a></h3>
+<p>La stack <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code> déploie la même image dans deux containers : <strong><code class="docutils literal notranslate"><span class="pre">lvao-{env}-webapp</span></code></strong> (gunicorn) et <strong><code class="docutils literal notranslate"><span class="pre">lvao-{env}-worker</span></code></strong>, lancé avec <code class="docutils literal notranslate"><span class="pre">CONTAINER_ROLE=worker</span></code>, pour lequel <code class="docutils literal notranslate"><span class="pre">webapp/bin/entrypoint.sh</span></code> exécute <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">manage.py</span> <span class="pre">db_worker</span></code>. Les deux partagent la même <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> : le web enqueue, le worker consomme.</p>
 <p>Voir aussi <a class="reference internal" href="../infrastructure/provisioning.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">infrastructure/provisioning.md</span></code></span></a> pour le détail du déploiement.</p>
 </section>
 <section id="ajouter-une-nouvelle-tache">
@@ -488,8 +482,8 @@ de préfixe). Décide <em>à quelle position</em> le résultat apparait dans l�
 <code class="docutils literal notranslate"><span class="pre">SEARCH_RAW_SIMILARITY_MINIMUM</span> <span class="pre">≤</span> <span class="pre">raw</span></code> et <code class="docutils literal notranslate"><span class="pre">score</span> <span class="pre">≥</span> <span class="pre">SEARCH_SCORE_MINIMUM</span></code> ;</p></li>
 <li><p>tri par raw décroissant, puis par score décroissant.</p></li>
 </ul>
-<p>Ces trois seuils sont des variables d’environnement, modifiables dans
-Scalingo/Scaleway. Aucune réindexation n’est nécessaire après leur mise à jour :</p>
+<p>Ces trois seuils sont des variables d’environnement, à définir dans la stack
+Terragrunt <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code>. Aucune réindexation n’est nécessaire après leur mise à jour :</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -579,7 +573,7 @@ détail du score et les seuils sous chaque résultat.</p>
 <li><a class="reference internal" href="#architecture">Architecture</a></li>
 <li><a class="reference internal" href="#seuil-synchrone-asynchrone">Seuil synchrone / asynchrone</a></li>
 <li><a class="reference internal" href="#developpement-local">Développement local</a></li>
-<li><a class="reference internal" href="#production-scalingo">Production (Scalingo)</a></li>
+<li><a class="reference internal" href="#production-scaleway">Production (Scaleway)</a></li>
 <li><a class="reference internal" href="#ajouter-une-nouvelle-tache">Ajouter une nouvelle tâche</a></li>
 </ul>
 </li>

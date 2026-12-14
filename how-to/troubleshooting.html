@@ -426,7 +426,7 @@ git<span class="w"> </span>rebase<span class="w"> </span>--continue
 </pre></div>
 </div>
 <p>En local : <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">create-remote-db-server</span></code>.
-Sur Scalingo : <code class="docutils literal notranslate"><span class="pre">scalingo</span> <span class="pre">--app</span> <span class="pre">&lt;app&gt;</span> <span class="pre">run</span> <span class="pre">&quot;cd</span> <span class="pre">webapp</span> <span class="pre">&amp;&amp;</span> <span class="pre">python</span> <span class="pre">manage.py</span> <span class="pre">create_remote_db_server&quot;</span></code>.</p>
+Sur preprod ou prod : depuis <code class="docutils literal notranslate"><span class="pre">infrastructure/environments/&lt;env&gt;/webapp_container</span></code>, <code class="docutils literal notranslate"><span class="pre">../../../../scripts/infrastructure/webapp_run.sh</span> <span class="pre">python</span> <span class="pre">manage.py</span> <span class="pre">create_remote_db_server</span></code> (voir <a class="reference internal" href="deployment/deployment.html#lancer-une-commande-sur-un-environnement"><span class="std std-ref">Lancer une commande sur un environnement</span></a>).</p>
 </section>
 </section>
 <section id="stack-data-airflow-dbt">

@@ -11,7 +11,6 @@ Optionnel, selon ce que vous faites :
 - node 24 sur la machine, pour lancer les tests end-to-end Playwright (`mise` ou `asdf` lisent `.tool-versions`)
 - [uv](https://docs.astral.sh/uv/) sur la machine, pour les hooks de pre-commit et l'autocomplétion de l'éditeur
 - Le client Scaleway, en suivant [les instructions de Scaleway](https://www.scaleway.com/en/docs/scaleway-cli/quickstart/), pour copier la base de production
-- Le client Scalingo, en suivant [les instructions de Scalingo](https://doc.scalingo.com/platform/cli/start)
 - [OpenTofu](https://opentofu.org/docs/intro/install/) et [Terragrunt](https://terragrunt.gruntwork.io/docs/getting-started/install/), pour l'infrastructure
 
 ### Technologies
@@ -42,7 +41,6 @@ CI/CD:
 
 Administration:
 
-- Scalingo
 - Scaleway
 - Sentry
 
@@ -110,7 +108,7 @@ Les cibles de `webapp/Makefile` s'exécutent dans les conteneurs. `make DOCKER= 
 
 `.tool-versions`, à la racine, est le seul endroit où elles sont écrites. `make` les lit et les passe à la construction des images, la CI fait de même. Les images se construisent donc avec `make up`, pas avec `docker compose build` seul.
 
-Pour changer de version : modifier `.tool-versions` (et `.python-version` tant que Scalingo, seul à le lire encore, est en service), puis `make up`.
+Pour changer de version : modifier `.tool-versions`, puis `make up`.
 
 ### Dépendances à jour
 

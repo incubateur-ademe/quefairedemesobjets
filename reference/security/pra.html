@@ -402,7 +402,7 @@
 <td><p>Dernier snapshot horodaté</p></td>
 <td><p>≤ 2 h</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Webapp Scalingo</strong></p></td>
+<tr class="row-odd"><td><p><strong>Webapp Scaleway</strong></p></td>
 <td><p>Aucune perte (re-deploy depuis <code class="docutils literal notranslate"><span class="pre">main</span></code>)</p></td>
 <td><p>≤ 1 h</p></td>
 </tr>
@@ -483,7 +483,7 @@
 <p><strong>Symptômes</strong> : erreurs 500 massives, données absentes, Sentry saturé.</p>
 <p><strong>Procédure</strong></p>
 <ol class="arabic simple">
-<li><p><strong>Geler</strong> les écritures côté webapp si possible (mode maintenance Scalingo).</p></li>
+<li><p><strong>Geler</strong> les écritures côté webapp si possible.</p></li>
 <li><p>Identifier la fenêtre temporelle saine avec les équipes produit.</p></li>
 <li><p>Depuis la console Scaleway RDB :</p>
 <ul class="simple">
@@ -491,12 +491,7 @@
 <li><p>Ou, si la fenêtre dépasse 24 h, restaurer depuis le <strong>dump quotidien le plus récent</strong> (rétention 7 j).</p></li>
 </ul>
 </li>
-<li><p>Pointer la webapp sur la nouvelle instance :</p>
-<ul class="simple">
-<li><p>Mettre à jour <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> dans les variables d’environnement Scalingo.</p></li>
-<li><p>Redémarrer les containers webapp.</p></li>
-</ul>
-</li>
+<li><p>Pointer la webapp sur la nouvelle instance : <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> est construite par la stack <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code> depuis les sorties de la stack <code class="docutils literal notranslate"><span class="pre">database</span></code>. Mettre la stack <code class="docutils literal notranslate"><span class="pre">database</span></code> à jour, puis ré-appliquer <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code>, ce qui redéploie la webapp et le worker.</p></li>
 <li><p>Vérifier l’application :</p>
 <ul class="simple">
 <li><p>Healthcheck (<code class="docutils literal notranslate"><span class="pre">HEALTHCHECK_URLS</span></code>).</p></li>
@@ -556,15 +551,13 @@
 </table>
 </div>
 </section>
-<section id="scenario-4-indisponibilite-prolongee-de-scalingo">
-<h3>Scénario 4 — Indisponibilité prolongée de Scalingo<a class="headerlink" href="#scenario-4-indisponibilite-prolongee-de-scalingo" title="Lien vers cette rubrique">¶</a></h3>
-<p><strong>Procédure</strong> (basculement d’urgence)</p>
+<section id="scenario-4-version-de-la-webapp-defectueuse-en-production">
+<h3>Scénario 4 — Version de la webapp défectueuse en production<a class="headerlink" href="#scenario-4-version-de-la-webapp-defectueuse-en-production" title="Lien vers cette rubrique">¶</a></h3>
+<p><strong>Procédure</strong></p>
 <ol class="arabic simple">
-<li><p>Provisionner une plateforme alternative compatible buildpacks (ou un container Docker classique) — l’application est packagée par les buildpacks <code class="docutils literal notranslate"><span class="pre">apt</span></code>, <code class="docutils literal notranslate"><span class="pre">node</span></code>, <code class="docutils literal notranslate"><span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">nginx</span></code> listés dans <code class="docutils literal notranslate"><span class="pre">.buildpacks</span></code> à la racine du monorepo.</p></li>
-<li><p>Déployer la dernière image de <code class="docutils literal notranslate"><span class="pre">main</span></code> (build à partir du repo GitHub).</p></li>
-<li><p>Configurer les variables d’environnement (cf. <a class="reference internal" href="secrets.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">secrets.md</span></code></span></a>) — récupération depuis le coffre interne.</p></li>
-<li><p>Pointer le DNS de la production vers la nouvelle plateforme (TTL court à anticiper en temps normal).</p></li>
-<li><p>Vérifier l’application : healthcheck, smoke tests, Sentry.</p></li>
+<li><p>Redéployer la release précédente avec le workflow <strong>🟣 Deploy webapp to Scaleway</strong> (voir <a class="reference internal" href="../../how-to/deployment/deployment.html#rollback-revenir-à-une-version-précédente-de-lapplication-déployée"><span class="std std-ref">rollback</span></a>).</p></li>
+<li><p>Défaire à part les migrations incompatibles avec cette version : <code class="docutils literal notranslate"><span class="pre">bin/post_deploy</span></code> ne les annule pas.</p></li>
+<li><p>Vérifier l’application : smoke tests, Sentry.</p></li>
 </ol>
 </section>
 <section id="scenario-5-indisponibilite-prolongee-de-scaleway-fr-par">
@@ -573,9 +566,9 @@
 <ol class="arabic simple">
 <li><p>Provisionner de nouvelles bases RDB dans une <strong>autre région Scaleway</strong> à partir des copies cross-region (dumps quotidiens 7 j).</p></li>
 <li><p>Adapter <code class="docutils literal notranslate"><span class="pre">infrastructure/environments/root.hcl</span></code> (région, endpoints) et appliquer Terragrunt.</p></li>
-<li><p>Re-pousser les images Airflow vers un nouveau Container Registry de la région de secours.</p></li>
+<li><p>Re-pousser les images (webapp, gateway, Airflow) vers un nouveau Container Registry de la région de secours.</p></li>
 <li><p>Reprovisionner les buckets S3 et restaurer les contenus depuis le dernier export disponible (snapshots horodatés pour <code class="docutils literal notranslate"><span class="pre">lvao-opendata</span></code>).</p></li>
-<li><p>Mettre à jour <code class="docutils literal notranslate"><span class="pre">DATABASE_URL</span></code> et <code class="docutils literal notranslate"><span class="pre">AWS_*</span></code> côté Scalingo + secrets Airflow.</p></li>
+<li><p>Mettre à jour les secrets des stacks (<code class="docutils literal notranslate"><span class="pre">AWS_*</span></code>…) dans Secret Manager et ré-appliquer les stacks webapp, gateway et Airflow.</p></li>
 <li><p>Reprise de service après healthcheck.</p></li>
 </ol>
 <blockquote>
@@ -586,14 +579,12 @@
 <h3>Scénario 6 — Compromission de secrets<a class="headerlink" href="#scenario-6-compromission-de-secrets" title="Lien vers cette rubrique">¶</a></h3>
 <p>Procédure de rotation détaillée dans <a class="reference internal" href="secrets.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">secrets.md</span></code></span></a>. Pour les mots de passe PostgreSQL, suivre <a class="reference internal" href="../../how-to/infrastructure/rotate_db_passwords.html"><span class="std std-doc">Rotating database passwords</span></a>. À effectuer dans l’ordre :</p>
 <ol class="arabic simple">
-<li><p>Révoquer le secret compromis chez l’émetteur (Scaleway, Scalingo, GitHub, PostHog, Notion, Mattermost…).</p></li>
+<li><p>Révoquer le secret compromis chez l’émetteur (Scaleway, GitHub, PostHog, Notion, Mattermost…).</p></li>
 <li><p>Générer un nouveau secret.</p></li>
 <li><p>Mettre à jour :</p>
 <ul class="simple">
-<li><p>Variables Scalingo (webapp).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">secret_environment_variables</span></code> Terragrunt + <code class="docutils literal notranslate"><span class="pre">terragrunt</span> <span class="pre">apply</span></code> (Airflow).</p></li>
+<li><p>Secrets des stacks dans Scaleway Secret Manager (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-C</span> <span class="pre">infrastructure</span> <span class="pre">secrets-push</span></code>) : webapp, Airflow, Metabase.</p></li>
 <li><p>GitHub Environments <code class="docutils literal notranslate"><span class="pre">preprod</span></code> / <code class="docutils literal notranslate"><span class="pre">prod</span></code> (CI/CD).</p></li>
-<li><p>Secrets des stacks dans Scaleway Secret Manager (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-C</span> <span class="pre">infrastructure</span> <span class="pre">secrets-push</span></code>).</p></li>
 </ul>
 </li>
 <li><p>Redéployer la webapp et les containers Airflow.</p></li>
@@ -606,11 +597,11 @@
 <p>Tout le socle peut être ré-instancié à partir du seul repo Git + sauvegardes :</p>
 <ol class="arabic simple">
 <li><p><strong>Infra</strong> : <code class="docutils literal notranslate"><span class="pre">cd</span> <span class="pre">infrastructure/environments/prod</span> <span class="pre">&amp;&amp;</span> <span class="pre">terragrunt</span> <span class="pre">apply</span> <span class="pre">--all</span></code> (l’état est dans <code class="docutils literal notranslate"><span class="pre">lvao-terraform-state</span></code>).</p></li>
-<li><p><strong>Images Airflow</strong> : workflow CI/CD <code class="docutils literal notranslate"><span class="pre">cd.yml</span></code> ré-exécuté → build &amp; push sur <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code> → déploiement Scaleway CaaS.</p></li>
-<li><p><strong>Webapp</strong> : <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">push</span></code> sur <code class="docutils literal notranslate"><span class="pre">main</span></code> → déploiement Scalingo via <code class="docutils literal notranslate"><span class="pre">kolok/deploy-to-scalingo</span></code>.</p></li>
+<li><p><strong>Images</strong> : workflow CI/CD <code class="docutils literal notranslate"><span class="pre">cd.yml</span></code> (preprod) ou <code class="docutils literal notranslate"><span class="pre">deploy.yml</span></code> (prod) → build &amp; push sur <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code> → déploiement Scaleway CaaS (webapp et worker, gateway, Airflow).</p></li>
+<li><p><strong>Webapp</strong> : <code class="docutils literal notranslate"><span class="pre">bin/post_deploy</span></code> (migrations) est lancé par ce déploiement.</p></li>
 <li><p><strong>Données</strong> : restaurer DB Webapp depuis dump (cf. scénario 1) et reposter contenus S3.</p></li>
 <li><p><strong>Secrets</strong> : ré-injection depuis le coffre interne (<a class="reference internal" href="secrets.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">secrets.md</span></code></span></a>).</p></li>
-<li><p><strong>DNS</strong> : vérification des enregistrements pointant vers Scalingo / Scaleway.</p></li>
+<li><p><strong>DNS</strong> : vérification des enregistrements pointant vers le WAF de l’incubateur ou le gateway Scaleway.</p></li>
 </ol>
 </section>
 </section>
@@ -642,23 +633,19 @@
 <td><p>Scripts et automatisation</p></td>
 <td><p>Équipe dev</p></td>
 </tr>
-<tr class="row-even"><td><p>Console <strong>Scalingo</strong></p></td>
-<td><p>Redémarrage, scale, variables d’environnement webapp</p></td>
-<td><p>Équipe dev (token + clé SSH)</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>OpenTofu / Terragrunt</strong></p></td>
+<tr class="row-even"><td><p><strong>OpenTofu / Terragrunt</strong></p></td>
 <td><p>Re-provisionnement infrastructure</p></td>
 <td><p>Équipe dev (Secret Manager)</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>GitHub</strong></p></td>
+<tr class="row-odd"><td><p><strong>GitHub</strong></p></td>
 <td><p>Code, Actions CI/CD, gestion des Environments</p></td>
 <td><p>Équipe dev</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Mattermost</strong> <code class="docutils literal notranslate"><span class="pre">lvao-tour-de-controle</span></code></p></td>
+<tr class="row-even"><td><p><strong>Mattermost</strong> <code class="docutils literal notranslate"><span class="pre">lvao-tour-de-controle</span></code></p></td>
 <td><p>Communication incident</p></td>
 <td><p>Équipe</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Sentry</strong></p></td>
+<tr class="row-odd"><td><p><strong>Sentry</strong></p></td>
 <td><p>Diagnostic erreurs applicatives</p></td>
 <td><p>Équipe dev</p></td>
 </tr>
@@ -820,7 +807,7 @@
 <li><a class="reference internal" href="#scenario-1-corruption-perte-de-la-db-webapp-prod">Scénario 1 — Corruption / perte de la DB Webapp prod</a></li>
 <li><a class="reference internal" href="#scenario-2-perte-d-une-base-secondaire-warehouse-ou-airflow">Scénario 2 — Perte d’une base secondaire (Warehouse ou Airflow)</a></li>
 <li><a class="reference internal" href="#scenario-3-suppression-corruption-d-un-objet-s3">Scénario 3 — Suppression / corruption d’un objet S3</a></li>
-<li><a class="reference internal" href="#scenario-4-indisponibilite-prolongee-de-scalingo">Scénario 4 — Indisponibilité prolongée de Scalingo</a></li>
+<li><a class="reference internal" href="#scenario-4-version-de-la-webapp-defectueuse-en-production">Scénario 4 — Version de la webapp défectueuse en production</a></li>
 <li><a class="reference internal" href="#scenario-5-indisponibilite-prolongee-de-scaleway-fr-par">Scénario 5 — Indisponibilité prolongée de Scaleway <code class="docutils literal notranslate"><span class="pre">fr-par</span></code></a></li>
 <li><a class="reference internal" href="#scenario-6-compromission-de-secrets">Scénario 6 — Compromission de secrets</a></li>
 <li><a class="reference internal" href="#scenario-7-reconstruction-complete-depuis-zero">Scénario 7 — Reconstruction complète depuis zéro</a></li>

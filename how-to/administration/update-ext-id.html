@@ -381,14 +381,19 @@ Cette action n’est pas disponible via l’interface, ce « how-to » expliqu
 <span class="p">}</span>
 </pre></div>
 </div>
-<p>Créer un conteneur « one-off » avec ce fichier</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>scalingo<span class="w"> </span>--region<span class="w"> </span>osc-fr1<span class="w"> </span>--app<span class="w"> </span>quefairedemesobjets<span class="w"> </span>run<span class="w"> </span>--file<span class="w"> </span>&lt;MY-FILE&gt;.json<span class="w"> </span>bash
+<p>Ouvrir un shell dans l’image webapp de production, depuis un terminal (voir <a class="reference internal" href="../deployment/deployment.html#lancer-une-commande-sur-un-environnement"><span class="std std-ref">Lancer une commande sur un environnement</span></a>) :</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>infrastructure/environments/prod/webapp_container
+../../../../scripts/infrastructure/webapp_run.sh<span class="w"> </span>bash
 </pre></div>
 </div>
-<p>Le fichier est stocké dans le dossier <code class="docutils literal notranslate"><span class="pre">/tmp/uploads/</span></code> du conteneur</p>
-<p>Lancer la commande de conversion des identifiants externes</p>
-<p>/tmp/uploads/my-file.json</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>update_external_ids<span class="w"> </span>--source-code<span class="w"> </span>&lt;SOURCE_CODE&gt;<span class="w"> </span>--mapping-file<span class="w"> </span>/tmp/uploads/&lt;MY-FILE&gt;.json
+<p>Le container ne voit pas les fichiers de la machine : y écrire le fichier de mapping, par exemple en collant son contenu</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cat<span class="w"> </span>&gt;<span class="w"> </span>/tmp/&lt;MY-FILE&gt;.json
+<span class="c1"># coller le JSON, puis Ctrl-D</span>
+</pre></div>
+</div>
+<p>Lancer la commande de conversion des identifiants externes, d’abord avec <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code>, puis sans</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>update_external_ids<span class="w"> </span>--source-code<span class="w"> </span>&lt;SOURCE_CODE&gt;<span class="w"> </span>--mapping-file<span class="w"> </span>/tmp/&lt;MY-FILE&gt;.json<span class="w"> </span>--dry-run
+python<span class="w"> </span>manage.py<span class="w"> </span>update_external_ids<span class="w"> </span>--source-code<span class="w"> </span>&lt;SOURCE_CODE&gt;<span class="w"> </span>--mapping-file<span class="w"> </span>/tmp/&lt;MY-FILE&gt;.json
 </pre></div>
 </div>
 </section>

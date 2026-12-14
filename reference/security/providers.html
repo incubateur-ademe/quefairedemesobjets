@@ -391,13 +391,13 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>Périmètre</strong></p></td>
-<td><p>Bases RDB PostgreSQL HA (<code class="docutils literal notranslate"><span class="pre">lvao-{env}-webapp</span></code>, <code class="docutils literal notranslate"><span class="pre">-warehouse</span></code> ; Airflow et Metabase y sont des bases supplémentaires), Serverless Containers Airflow, Container Registry <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code>, Object Storage (5 buckets), tfstate OpenTofu.</p></td>
+<td><p>Bases RDB PostgreSQL HA (<code class="docutils literal notranslate"><span class="pre">lvao-{env}-webapp</span></code>, <code class="docutils literal notranslate"><span class="pre">-warehouse</span></code> ; Airflow et Metabase y sont des bases supplémentaires), Serverless Containers (webapp et worker, gateway nginx, Airflow), Container Registry <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code>, Object Storage (5 buckets), tfstate OpenTofu.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Région utilisée</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">fr-par</span></code> (Paris) — non SecNumCloud à ce jour.</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Criticité</strong></p></td>
-<td><p><strong>Élevée</strong> — porte les données métier et la plateforme data.</p></td>
+<td><p><strong>Élevée</strong> — porte la webapp publique (carte, assistant, API, iframes), les données métier et la plateforme data.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>SLA contractuel</strong></p></td>
 <td><p>Voir <a class="reference external" href="https://www.scaleway.com/en/sla/">SLA officiel par produit</a> (RDB HA, Object Storage 99,99 % de disponibilité, Serverless Containers).</p></td>
@@ -416,47 +416,6 @@
 </tr>
 <tr class="row-even"><td><p><strong>Status page</strong></p></td>
 <td><p><a class="reference external" href="https://status.scaleway.com/">status.scaleway.com</a></p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</section>
-<section id="scalingo">
-<h3>Scalingo<a class="headerlink" href="#scalingo" title="Lien vers cette rubrique">¶</a></h3>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Aspect</p></th>
-<th class="head"><p>Détail</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><strong>Périmètre</strong></p></td>
-<td><p>Webapp Django (gunicorn + nginx + WhiteNoise), routage public, déploiement continu via <code class="docutils literal notranslate"><span class="pre">kolok/deploy-to-scalingo</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Région utilisée</strong></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code> (Outscale, France) — non SecNumCloud. Une région <code class="docutils literal notranslate"><span class="pre">osc-secnum-fr1</span></code> SecNumCloud 3.2 existe chez Scalingo mais n’est pas utilisée à ce jour par le projet.</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Criticité</strong></p></td>
-<td><p><strong>Élevée</strong> — porte la webapp publique (carte, assistant, API, iframes).</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>SLA contractuel</strong></p></td>
-<td><p>Voir <a class="reference external" href="https://scalingo.com/sla">SLA officiel</a> (varie selon le plan).</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Certifications</strong></p></td>
-<td><p><strong>ISO/IEC 27001:2022</strong> (depuis 2022), <strong>HDS</strong> (certificat n°38436 valide jusqu’à septembre 2028). Pas de qualification SecNumCloud du PaaS (en cours), mais accès possible à un IaaS SecNumCloud via la région <code class="docutils literal notranslate"><span class="pre">osc-secnum-fr1</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>RGPD / DPA</strong></p></td>
-<td><p>DPA disponible. Hébergement souverain France (Outscale 3DS).</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Documentation compliance</strong></p></td>
-<td><p><a class="reference external" href="https://doc.scalingo.com/security/overview/compliance">doc.scalingo.com/security/overview/compliance</a></p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>Page sécurité</strong></p></td>
-<td><p><a class="reference external" href="https://scalingo.com/security">scalingo.com/security</a></p></td>
-</tr>
-<tr class="row-even"><td><p><strong>Status page</strong></p></td>
-<td><p><a class="reference external" href="https://scalingostatus.com/">status.scalingo.com</a></p></td>
 </tr>
 </tbody>
 </table>
@@ -529,11 +488,15 @@
 <td><p>Statistiques d’audience.</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">stats.beta.gouv.fr</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Mattermost ADEME</strong></p></td>
+<tr class="row-even"><td><p><strong>WAF de l’incubateur</strong></p></td>
+<td><p>Pare-feu applicatif devant le gateway nginx (prod).</p></td>
+<td><p><a class="reference internal" href="waf.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">waf.md</span></code></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Mattermost ADEME</strong></p></td>
 <td><p>Notifications de déploiement (canal <code class="docutils literal notranslate"><span class="pre">lvao-tour-de-controle</span></code>).</p></td>
 <td><p>Plateforme interne ADEME.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Dashlord ADEME</strong></p></td>
+<tr class="row-even"><td><p><strong>Dashlord ADEME</strong></p></td>
 <td><p>Audit sécurité externe continu.</p></td>
 <td><p><a class="reference external" href="https://dashlord.incubateur.ademe.fr/">dashlord.incubateur.ademe.fr</a></p></td>
 </tr>
@@ -544,11 +507,11 @@
 <section id="sensibilite-des-donnees-hebergees">
 <h2>Sensibilité des données hébergées<a class="headerlink" href="#sensibilite-des-donnees-hebergees" title="Lien vers cette rubrique">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Aucune donnée de santé</strong> n’est traitée par la plateforme : la certification HDS de Scaleway et Scalingo n’est pas un prérequis pour ce projet, mais constitue un signal positif de maturité sécurité.</p></li>
+<li><p><strong>Aucune donnée de santé</strong> n’est traitée par la plateforme : la certification HDS de Scaleway n’est pas un prérequis pour ce projet, mais constitue un signal positif de maturité sécurité.</p></li>
 <li><p><strong>Pas de données sensibles au sens RGPD</strong> (origine raciale, opinions, santé, etc.) — la plateforme manipule essentiellement des données ouvertes (acteurs, propositions de service) et des comptes administrateurs internes.</p></li>
 <li><p><strong>Données personnelles limitées</strong> : comptes Django/Wagtail (admins), formulaires de contact (transmis à Notion / Tally), analytics anonymisés (PostHog / Matomo).</p></li>
 </ul>
-<p>À ce titre, le périmètre actuel <strong>ne justifie pas le passage à des prestataires SecNumCloud</strong>, mais cette possibilité reste ouverte (région <code class="docutils literal notranslate"><span class="pre">osc-secnum-fr1</span></code> chez Scalingo, qualification SecNumCloud en cours chez Scaleway).</p>
+<p>À ce titre, le périmètre actuel <strong>ne justifie pas le passage à des prestataires SecNumCloud</strong>, mais cette possibilité reste ouverte (qualification SecNumCloud en cours chez Scaleway).</p>
 </section>
 <section id="procedure-de-revue-annuelle">
 <h2>Procédure de revue annuelle<a class="headerlink" href="#procedure-de-revue-annuelle" title="Lien vers cette rubrique">¶</a></h2>
@@ -623,7 +586,6 @@
 <li><a class="reference internal" href="#principe">Principe</a></li>
 <li><a class="reference internal" href="#hebergeurs-critiques-infrastructure">Hébergeurs critiques (infrastructure)</a><ul>
 <li><a class="reference internal" href="#scaleway">Scaleway</a></li>
-<li><a class="reference internal" href="#scalingo">Scalingo</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#services-applicatifs-critiques">Services applicatifs critiques</a></li>

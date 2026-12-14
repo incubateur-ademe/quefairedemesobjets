@@ -383,15 +383,14 @@
         sync[&quot;Sync DB prod → preprod&quot;]
     end
 
-    subgraph Scalingo[&quot;☁️ Scalingo (region osc-fr1)&quot;]
-        nginx_scalingo[&quot;nginx (cache + proxy /ph/)&quot;]
-        webapp[&quot;🌐 Webapp Django\n(gunicorn, WhiteNoise)&quot;]
-        django_worker[&quot;⚙️ Worker django-tasks\n(db_worker)&quot;]
-    end
+    waf[&quot;🛡️ WAF de l'incubateur\n(waf-base, prod)&quot;]
 
     subgraph Scaleway[&quot;☁️ Scaleway (region fr-par, projet longuevieauxobjets)&quot;]
         direction TB
         subgraph CaaS[&quot;Container as a Service&quot;]
+            gateway[&quot;nginx gateway\n(cache + proxy /ph/)&quot;]
+            webapp[&quot;🌐 Webapp Django\n(gunicorn, WhiteNoise)&quot;]
+            django_worker[&quot;⚙️ Worker django-tasks\n(db_worker)&quot;]
             airflow_webserver[&quot;🖥️ Airflow Webserver\n(api-server :8080)&quot;]
             airflow_scheduler[&quot;⏰ Airflow Scheduler\n+ dbt&quot;]
             airflow_dag_processor[&quot;📁 Airflow DAG Processor\n(+ nginx healthcheck)&quot;]
@@ -434,11 +433,13 @@
         tally[&quot;Tally.so&quot;]
     end
 
-    user --&gt;|&quot;HTTPS&quot;| nginx_scalingo
-    integrateur --&gt;|&quot;iframe carte/assistant/infotri&quot;| nginx_scalingo
-    admin --&gt;|&quot;/admin/, /cms/&quot;| nginx_scalingo
-    nginx_scalingo --&gt; webapp
-    nginx_scalingo --&gt;|&quot;/ph/*&quot;| posthog
+    user --&gt;|&quot;HTTPS&quot;| waf
+    integrateur --&gt;|&quot;iframe carte/assistant/infotri&quot;| waf
+    admin --&gt;|&quot;/admin/, /cms/&quot;| waf
+    waf --&gt;|&quot;X-Forwarded-Host&quot;| gateway
+    gateway --&gt; webapp
+    gateway --&gt;|&quot;/ph/*&quot;| posthog
+    gateway --&gt;|&quot;airflow.&quot;| airflow_webserver
 
     webapp --&gt; db_webapp
     webapp --&gt;|&quot;enqueue tâches&quot;| django_worker
@@ -462,7 +463,6 @@
     airflow_webserver -.-&gt;|&quot;état tâches&quot;| airflow_scheduler
     CaaS -.-&gt;|&quot;remote logs&quot;| s3_logs
 
-    cd --&gt;|&quot;git push SSH&quot;| Scalingo
     cd --&gt;|&quot;build &amp; push&quot;| ns_qfdmo
     ns_qfdmo --&gt;|&quot;pull&quot;| CaaS
     sync --&gt;|&quot;restore&quot;| db_webapp
@@ -485,17 +485,25 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Webapp Django</strong> (Gunicorn + WhiteNoise + nginx local)</p></td>
-<td><p>Scalingo (<code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code>)</p></td>
+<tr class="row-even"><td><p><strong>Webapp Django</strong> (Gunicorn + WhiteNoise)</p></td>
+<td><p>Scaleway Container as a Service (<code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</p></td>
 <td><p><a class="reference internal" href="../infrastructure/provisioning.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">infrastructure/provisioning.md</span></code></span></a>, <a class="reference internal" href="../webapp/README.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">webapp/README.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Worker django-tasks</strong> (<code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">db_worker</span></code>)</p></td>
-<td><p>Scalingo (<code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code>, container <code class="docutils literal notranslate"><span class="pre">worker</span></code>)</p></td>
+<td><p>Scaleway Container as a Service (<code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</p></td>
 <td><p><a class="reference internal" href="../webapp/django.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">webapp/django.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Airflow</strong> : webserver, scheduler (avec dbt), DAG processor</p></td>
 <td><p>Scaleway Container as a Service (<code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</p></td>
 <td><p><a class="reference internal" href="../infrastructure/provisioning.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">infrastructure/provisioning.md</span></code></span></a>, <a class="reference internal" href="../data-platform/airflow.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">data-platform/airflow.md</span></code></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Gateway nginx</strong> (cache, statiques, proxies PostHog / IGN)</p></td>
+<td><p>Scaleway Container as a Service (<code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</p></td>
+<td><p><a class="reference internal" href="../infrastructure/provisioning.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">infrastructure/provisioning.md</span></code></span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>WAF</strong> (waf-base, VMs Coolify), devant le gateway en prod</p></td>
+<td><p>Incubateur ADEME</p></td>
+<td><p><a class="reference internal" href="../security/waf.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">security/waf.md</span></code></span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Container Registry</strong> privé <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code></p></td>
 <td><p>Scaleway</p></td>

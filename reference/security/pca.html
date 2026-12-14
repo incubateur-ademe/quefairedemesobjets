@@ -401,8 +401,8 @@
 </section>
 <section id="haute-disponibilite-native">
 <h2>Haute disponibilité native<a class="headerlink" href="#haute-disponibilite-native" title="Lien vers cette rubrique">¶</a></h2>
-<section id="webapp-django-scalingo-osc-fr1">
-<h3>Webapp Django (Scalingo <code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code>)<a class="headerlink" href="#webapp-django-scalingo-osc-fr1" title="Lien vers cette rubrique">¶</a></h3>
+<section id="webapp-django-scaleway-serverless-containers-fr-par">
+<h3>Webapp Django (Scaleway Serverless Containers <code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)<a class="headerlink" href="#webapp-django-scaleway-serverless-containers-fr-par" title="Lien vers cette rubrique">¶</a></h3>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -411,14 +411,14 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Gunicorn multi-workers</strong></p></td>
-<td><p>Plusieurs workers servent les requêtes en parallèle derrière nginx local (<code class="docutils literal notranslate"><span class="pre">bin/start</span></code>).</p></td>
+<tr class="row-even"><td><p><strong>Plusieurs containers webapp</strong></p></td>
+<td><p>En prod, 2 à 4 containers (<code class="docutils literal notranslate"><span class="pre">min_scale</span></code> / <code class="docutils literal notranslate"><span class="pre">max_scale</span></code> de la stack <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code>), chacun avec Gunicorn multi-workers.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Worker django-tasks</strong></p></td>
-<td><p>Container Scalingo <code class="docutils literal notranslate"><span class="pre">worker</span></code> (<code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">db_worker</span></code>) traite les actions admin lourdes enqueueées en base. Indépendant du trafic HTTP.</p></td>
+<td><p>Container <code class="docutils literal notranslate"><span class="pre">lvao-{env}-worker</span></code> (<code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">db_worker</span></code>) traite les actions admin lourdes enqueueées en base. Indépendant du trafic HTTP.</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>nginx Scalingo (cache)</strong></p></td>
-<td><p>Couche de cache devant Gunicorn (<code class="docutils literal notranslate"><span class="pre">servers.conf.erb</span></code>) absorbe les pics de trafic anonymes. Bypass via cookie <code class="docutils literal notranslate"><span class="pre">logged_in</span></code>.</p></td>
+<tr class="row-even"><td><p><strong>Gateway nginx (cache)</strong></p></td>
+<td><p>Couche de cache devant la webapp (<code class="docutils literal notranslate"><span class="pre">servers.conf.erb</span></code>), absorbe les pics de trafic anonymes. Bypass via cookie <code class="docutils literal notranslate"><span class="pre">logged_in</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>WhiteNoise + <code class="docutils literal notranslate"><span class="pre">CompressedManifestStaticFilesStorage</span></code></strong></p></td>
 <td><p>Statiques servis directement par l’app, indépendants d’un CDN tiers.</p></td>
@@ -426,8 +426,8 @@
 <tr class="row-even"><td><p><strong>Cache applicatif en base</strong></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DatabaseCache</span></code> (table <code class="docutils literal notranslate"><span class="pre">qf_django_cache</span></code>) — pas de dépendance Redis à maintenir.</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Scalabilité horizontale Scalingo</strong></p></td>
-<td><p>Possibilité d’augmenter le nombre de containers <code class="docutils literal notranslate"><span class="pre">web</span></code> à la demande depuis l’interface Scalingo.</p></td>
+<tr class="row-odd"><td><p><strong>Déploiement sans coupure</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bin/post_deploy</span></code> tourne avant le déploiement de la nouvelle image : s’il échoue, la version en service reste en place (<a class="reference internal" href="../infrastructure/ci-cd.html#webapp-on-scaleway"><span class="std std-ref">CI/CD</span></a>).</p></td>
 </tr>
 </tbody>
 </table>
@@ -670,12 +670,9 @@
 <td><p>Surveillance Mattermost / Sentry, déclenchement d’un rollback ou d’un re-run de DAG, communication interne.</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Scaleway</strong></p></td>
-<td><p>SLA infra (RDB HA, S3, Container Registry, CaaS).</p></td>
+<td><p>SLA infra (RDB HA, S3, Container Registry, CaaS : webapp, gateway, Airflow).</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Scalingo</strong></p></td>
-<td><p>SLA hébergement webapp.</p></td>
-</tr>
-<tr class="row-odd"><td><p><strong>GitHub</strong></p></td>
+<tr class="row-even"><td><p><strong>GitHub</strong></p></td>
 <td><p>Disponibilité du code, des Actions CI/CD et de la documentation.</p></td>
 </tr>
 </tbody>
@@ -687,7 +684,7 @@
 <ul class="simple">
 <li><p><strong>Pas de VPC</strong> : exposition publique des bases et containers, mitigée par <code class="docutils literal notranslate"><span class="pre">sslmode=require</span></code> et credentials forts (<a class="reference internal" href="network.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">network.md</span></code></span></a>).</p></li>
 <li><p><strong>Pas de Redis</strong> : le cache applicatif est en base — saturation possible de <code class="docutils literal notranslate"><span class="pre">qf_django_cache</span></code> à surveiller via Cockpit.</p></li>
-<li><p><strong>Dépendance région unique</strong> : prod et preprod sont toutes deux en région <code class="docutils literal notranslate"><span class="pre">fr-par</span></code> / <code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code>. Les sauvegardes cross-region offrent une couverture en cas de sinistre régional (voir <a class="reference internal" href="pra.html"><span class="std std-doc">PRA</span></a>), mais pas de bascule chaud automatique.</p></li>
+<li><p><strong>Dépendance région unique</strong> : prod et preprod sont toutes deux en région <code class="docutils literal notranslate"><span class="pre">fr-par</span></code>. Les sauvegardes cross-region offrent une couverture en cas de sinistre régional (voir <a class="reference internal" href="pra.html"><span class="std std-doc">PRA</span></a>), mais pas de bascule chaud automatique.</p></li>
 <li><p><strong>RTO/RPO formels non contractualisés</strong> : objectifs cibles documentés dans le <a class="reference internal" href="pra.html"><span class="std std-doc">PRA</span></a>.</p></li>
 </ul>
 </section>
@@ -751,7 +748,7 @@
 <li><a class="reference internal" href="#">Plan de continuité d’activité (PCA)</a><ul>
 <li><a class="reference internal" href="#perimetre">Périmètre</a></li>
 <li><a class="reference internal" href="#haute-disponibilite-native">Haute disponibilité native</a><ul>
-<li><a class="reference internal" href="#webapp-django-scalingo-osc-fr1">Webapp Django (Scalingo <code class="docutils literal notranslate"><span class="pre">osc-fr1</span></code>)</a></li>
+<li><a class="reference internal" href="#webapp-django-scaleway-serverless-containers-fr-par">Webapp Django (Scaleway Serverless Containers <code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</a></li>
 <li><a class="reference internal" href="#bases-de-donnees-scaleway-rdb-postgresql-16">Bases de données (Scaleway RDB PostgreSQL 16)</a></li>
 <li><a class="reference internal" href="#object-storage-scaleway-s3-fr-par">Object Storage (Scaleway S3 <code class="docutils literal notranslate"><span class="pre">fr-par</span></code>)</a></li>
 <li><a class="reference internal" href="#airflow-scaleway-container-as-a-service">Airflow (Scaleway Container as a Service)</a></li>

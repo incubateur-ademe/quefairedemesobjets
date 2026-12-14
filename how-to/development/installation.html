@@ -376,7 +376,6 @@
 <li><p>node 24 sur la machine, pour lancer les tests end-to-end Playwright (<code class="docutils literal notranslate"><span class="pre">mise</span></code> ou <code class="docutils literal notranslate"><span class="pre">asdf</span></code> lisent <code class="docutils literal notranslate"><span class="pre">.tool-versions</span></code>)</p></li>
 <li><p><a class="reference external" href="https://docs.astral.sh/uv/">uv</a> sur la machine, pour les hooks de pre-commit et l’autocomplétion de l’éditeur</p></li>
 <li><p>Le client Scaleway, en suivant <a class="reference external" href="https://www.scaleway.com/en/docs/scaleway-cli/quickstart/">les instructions de Scaleway</a>, pour copier la base de production</p></li>
-<li><p>Le client Scalingo, en suivant <a class="reference external" href="https://doc.scalingo.com/platform/cli/start">les instructions de Scalingo</a></p></li>
 <li><p><a class="reference external" href="https://opentofu.org/docs/intro/install/">OpenTofu</a> et <a class="reference external" href="https://terragrunt.gruntwork.io/docs/getting-started/install/">Terragrunt</a>, pour l’infrastructure</p></li>
 </ul>
 </section>
@@ -407,7 +406,6 @@
 </ul>
 <p>Administration:</p>
 <ul class="simple">
-<li><p>Scalingo</p></li>
 <li><p>Scaleway</p></li>
 <li><p>Sentry</p></li>
 </ul>
@@ -489,7 +487,7 @@ make<span class="w"> </span>-C<span class="w"> </span>webapp<span class="w"> </s
 <section id="versions-de-python-node-et-uv">
 <h3>Versions de Python, Node et uv<a class="headerlink" href="#versions-de-python-node-et-uv" title="Lien vers cette rubrique">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">.tool-versions</span></code>, à la racine, est le seul endroit où elles sont écrites. <code class="docutils literal notranslate"><span class="pre">make</span></code> les lit et les passe à la construction des images, la CI fait de même. Les images se construisent donc avec <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">up</span></code>, pas avec <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">compose</span> <span class="pre">build</span></code> seul.</p>
-<p>Pour changer de version : modifier <code class="docutils literal notranslate"><span class="pre">.tool-versions</span></code> (et <code class="docutils literal notranslate"><span class="pre">.python-version</span></code> tant que Scalingo, seul à le lire encore, est en service), puis <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">up</span></code>.</p>
+<p>Pour changer de version : modifier <code class="docutils literal notranslate"><span class="pre">.tool-versions</span></code>, puis <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">up</span></code>.</p>
 </section>
 <section id="dependances-a-jour">
 <h3>Dépendances à jour<a class="headerlink" href="#dependances-a-jour" title="Lien vers cette rubrique">¶</a></h3>
