@@ -6,7 +6,7 @@ import willow
 from django.conf import settings
 from django.core.files.images import ImageFile
 from django.core.management.base import BaseCommand
-from wagtail.images.models import Image
+from wagtail.images import get_image_model
 
 from qfdmd.models import Produit
 
@@ -24,7 +24,7 @@ class Command(BaseCommand):
             img_file = ImageFile(BytesIO(img_bytes), name=filename)
             im = willow.Image.open(f)
             width, height = im.get_size()
-            img_obj = Image(
+            img_obj = get_image_model()(
                 title=f"Infotri pour {produit.nom}",
                 file=img_file,
                 width=width,
