@@ -103,5 +103,7 @@ SELECT
         AS url,
     NULLIF(tags ->> 'ref:fr:SIRET', '')
         AS siret,
+    NULLIF(tags ->> 'ref:FR:SINOE', '')
+        AS id_sinoe,
     geom
 FROM osm_pois
