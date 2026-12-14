@@ -88,7 +88,7 @@ PARAMS = {
 
 @dag(
     dag_id=DAG_ID,
-    dag_display_name="Appairage - SINOE × OSM",
+    dag_display_name="Clustering - Déchèteries SINOE × Déchèteries OSM",
     schedule=None,
     start_date=START_DATES.DEFAULT,
     is_paused_upon_creation=False,
