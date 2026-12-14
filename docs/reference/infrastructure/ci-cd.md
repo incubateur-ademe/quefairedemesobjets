@@ -67,7 +67,7 @@ graph TD
 
 When a Pull Request is merged into the `main` branch, the **🌚 Main to preprod** workflow ([cd.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/cd.yml)) is triggered.
 
-Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and the Airflow and nginx gateway deployments succeeded.
+Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and both deployments succeeded.
 
 A new commit on `main` cancels only the checks of the previous one. Deployments are never cancelled: they queue per target, and a newer pending one replaces an older pending one, so the last commit gets deployed.
 
@@ -77,11 +77,7 @@ The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the p
 
 ### Webapp on Scaleway
 
-During the migration away from Scalingo, `cd.yml` and `deploy.yml` do not deploy the webapp: it is deployed by hand, on `preprod` or `prod`.
-
-The Scalingo app is deployed from Scalingo directly.
-
-The Scaleway containers (stack `webapp_container`: the webapp and its django-tasks worker) are deployed with the **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)):
+The webapp is still served by Scalingo. Its Scaleway containers (stack `webapp_container`: the webapp and its django-tasks worker) are deployed by hand, on `preprod` or `prod`, with the **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)), until `cd.yml` and `deploy.yml` are switched over:
 
 1. the webapp image is built and pushed;
 2. the stack is planned with the new image tag;
@@ -95,12 +91,12 @@ The Scaleway containers (stack `webapp_container`: the webapp and its django-tas
 graph TD
     A[Push on main] --> C[CI of each app]
     A --> W{Confirm deployment to preprod?}
+    W -->|Yes| F[Webapp deployment]
     W -->|Yes| G[Build Airflow images and apply the airflow_containers stack]
-    W -->|Yes| N[Build the gateway image and apply the nginx_containers stack]
     A --> E[E2E tests]
     C --> H[Update of the draft release]
+    F --> H
     G --> H
-    N --> H
 ```
 
 ### Hotfix
