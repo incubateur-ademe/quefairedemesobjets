@@ -416,15 +416,13 @@
 <section id="merging-a-pr-into-main">
 <h2>Merging a PR into main<a class="headerlink" href="#merging-a-pr-into-main" title="Lien vers cette rubrique">¶</a></h2>
 <p>When a Pull Request is merged into the <code class="docutils literal notranslate"><span class="pre">main</span></code> branch, the <strong>🌚 Main to preprod</strong> workflow (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/cd.yml">cd.yml</a>) is triggered.</p>
-<p>Deployment to <code class="docutils literal notranslate"><span class="pre">preprod</span></code> does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and the Airflow and nginx gateway deployments succeeded.</p>
+<p>Deployment to <code class="docutils literal notranslate"><span class="pre">preprod</span></code> does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and both deployments succeeded.</p>
 <p>A new commit on <code class="docutils literal notranslate"><span class="pre">main</span></code> cancels only the checks of the previous one. Deployments are never cancelled: they queue per target, and a newer pending one replaces an older pending one, so the last commit gets deployed.</p>
 <p>Airflow and the nginx gateway are deployed by applying their Terragrunt stack (<code class="docutils literal notranslate"><span class="pre">airflow_containers</span></code>, <code class="docutils literal notranslate"><span class="pre">nginx_containers</span></code>) with the new image tag, through <a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_terragrunt-apply-stack.yml">_terragrunt-apply-stack.yml</a>: the stack is planned, the plan is applied, then the workflow waits for the containers to be <code class="docutils literal notranslate"><span class="pre">ready</span></code>. A deployment therefore also ships any change merged in the stack (environment variables, sizing, probes), and no container is updated outside of OpenTofu. The secrets of the stack are read from Scaleway Secret Manager, see <a class="reference internal" href="provisioning.html#configuration"><span class="std std-ref">Provisioning</span></a>.</p>
 <p>The Scaleway key of the <code class="docutils literal notranslate"><span class="pre">preprod</span></code> and <code class="docutils literal notranslate"><span class="pre">prod</span></code> GitHub environments needs, on the project: read and write on the <code class="docutils literal notranslate"><span class="pre">lvao-terraform-state</span></code> bucket, <code class="docutils literal notranslate"><span class="pre">SecretManagerReadOnly</span></code> and <code class="docutils literal notranslate"><span class="pre">SecretManagerSecretAccess</span></code>, and the rights to manage the containers. The Terraform state has no lock: the workflows queue the applies of a stack, and a manual apply must not run during a deployment.</p>
 <section id="webapp-on-scaleway">
 <h3>Webapp on Scaleway<a class="headerlink" href="#webapp-on-scaleway" title="Lien vers cette rubrique">¶</a></h3>
-<p>During the migration away from Scalingo, <code class="docutils literal notranslate"><span class="pre">cd.yml</span></code> and <code class="docutils literal notranslate"><span class="pre">deploy.yml</span></code> do not deploy the webapp: it is deployed by hand, on <code class="docutils literal notranslate"><span class="pre">preprod</span></code> or <code class="docutils literal notranslate"><span class="pre">prod</span></code>.</p>
-<p>The Scalingo app is deployed from Scalingo directly.</p>
-<p>The Scaleway containers (stack <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code>: the webapp and its django-tasks worker) are deployed with the <strong>🟣 Deploy webapp to Scaleway</strong> workflow (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml">deploy-webapp-scaleway.yml</a>):</p>
+<p>The webapp is still served by Scalingo. Its Scaleway containers (stack <code class="docutils literal notranslate"><span class="pre">webapp_container</span></code>: the webapp and its django-tasks worker) are deployed by hand, on <code class="docutils literal notranslate"><span class="pre">preprod</span></code> or <code class="docutils literal notranslate"><span class="pre">prod</span></code>, with the <strong>🟣 Deploy webapp to Scaleway</strong> workflow (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml">deploy-webapp-scaleway.yml</a>), until <code class="docutils literal notranslate"><span class="pre">cd.yml</span></code> and <code class="docutils literal notranslate"><span class="pre">deploy.yml</span></code> are switched over:</p>
 <ol class="arabic simple">
 <li><p>the webapp image is built and pushed;</p></li>
 <li><p>the stack is planned with the new image tag;</p></li>
@@ -439,12 +437,12 @@
         graph TD
     A[Push on main] --&gt; C[CI of each app]
     A --&gt; W{Confirm deployment to preprod?}
+    W --&gt;|Yes| F[Webapp deployment]
     W --&gt;|Yes| G[Build Airflow images and apply the airflow_containers stack]
-    W --&gt;|Yes| N[Build the gateway image and apply the nginx_containers stack]
     A --&gt; E[E2E tests]
     C --&gt; H[Update of the draft release]
+    F --&gt; H
     G --&gt; H
-    N --&gt; H
     </pre></section>
 <section id="hotfix">
 <h3>Hotfix<a class="headerlink" href="#hotfix" title="Lien vers cette rubrique">¶</a></h3>
