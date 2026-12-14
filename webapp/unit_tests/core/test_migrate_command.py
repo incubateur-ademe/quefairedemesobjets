@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -8,12 +9,13 @@ from django.db.migrations.recorder import MigrationRecorder
 from sites_conformes.customimages.models import CustomImage
 from taggit.models import Tag, TaggedItem
 from wagtail.images.models import Image
-from wagtail.models import Collection
+from wagtail.models import Collection, Page, Revision
 
 from core.management.commands.migrate import (
     APP_LABEL,
     LEGACY_APP_LABEL,
     copy_wagtail_images,
+    move_centered_image_alt,
     rename_legacy_content_manager,
 )
 
@@ -89,3 +91,59 @@ def test_wagtail_images_are_copied_with_their_ids_columns_and_tags():
         ).id
         > 4242
     )
+
+
+def _revision(body):
+    page_type = ContentType.objects.get_for_model(Page)
+    return Revision.objects.create(
+        content_type=page_type,
+        base_content_type=page_type,
+        object_id="1",
+        content={"pk": 1, "title": "Vélo", "body": json.dumps(body)},
+    )
+
+
+@pytest.mark.django_db
+def test_legacy_centered_images_of_revisions_take_an_image_block():
+    # Arrange
+    legacy = _revision(
+        [
+            {
+                "type": "image",
+                "id": "a",
+                "value": {
+                    "image": 12,
+                    "alt": "Un vélo",
+                    "width": "",
+                    "image_ratio": "h-16-9",
+                },
+            }
+        ]
+    )
+    converted_body = [
+        {
+            "type": "card",
+            "id": "b",
+            "value": {
+                "image": {"image": 7, "alt_text": "", "decorative": True},
+                "image_ratio": "",
+            },
+        }
+    ]
+    converted = _revision(converted_body)
+
+    # Act
+    with connection.schema_editor() as schema_editor:
+        move_centered_image_alt(apps, schema_editor)
+
+    # Assert
+    legacy.refresh_from_db()
+    (block,) = json.loads(legacy.content["body"])
+    assert block["value"] == {
+        "image": {"image": 12, "decorative": False, "alt_text": "Un vélo"},
+        "width": "",
+        "image_ratio": "h-16-9",
+    }
+    assert legacy.content["title"] == "Vélo"
+    converted.refresh_from_db()
+    assert json.loads(converted.content["body"]) == converted_body
