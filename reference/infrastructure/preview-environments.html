@@ -422,7 +422,7 @@ re-seeded from the other source whenever the label is added or removed
 </tr>
 <tr class="row-even"><td><p>Hostname</p></td>
 <td><p><strong>Scaleway generated domain</strong></p></td>
-<td><p>No DNS to manage. The hostname is unknown before apply, so the container runs with <code class="docutils literal notranslate"><span class="pre">ALLOWED_HOSTS</span></code> relaxed to <code class="docutils literal notranslate"><span class="pre">.functions.fnc.fr-par.scw.cloud</span></code>.</p></td>
+<td><p>No DNS to manage. The hostname derives from the PR number and is the only <code class="docutils literal notranslate"><span class="pre">ALLOWED_HOSTS</span></code> entry; the probes are answered before the host check.</p></td>
 </tr>
 <tr class="row-odd"><td><p>Container namespace</p></td>
 <td><p><strong>Dedicated <code class="docutils literal notranslate"><span class="pre">qfdmod-preview</span></code> namespace</strong></p></td>
@@ -456,9 +456,11 @@ re-seeded from the other source whenever the label is added or removed
 ┌─ preview-up.yml ─────────────────────────────────────────────┐
 │ 1. build webapp image  → rg.fr-par.scw.cloud/ns-qfdmo/       │
 │                          webapp:pr-123-&lt;shortsha&gt;            │
-│ 2. terragrunt run-all apply                                  │
+│ 2. terragrunt apply of                                       │
 │      infrastructure/environments/preview/pr-123/             │
-│      (materialised from _template at runtime)                │
+│      (materialised from _template at runtime):               │
+│      database and bucket, bin/post_deploy from the new       │
+│      image, then the container                               │
 │ 3. sticky PR comment with the URL                            │
 └──────────────────────────────────────────────────────────────┘
 
@@ -471,7 +473,9 @@ Per-PR resources (state: lvao-terraform-state/preview/pr-&lt;n&gt;/…):
 │                   project-wide SCW key (no bucket-scoped IAM key,
 │                   see Limitations)
 └── container       serverless container in the shared
-                    qfdmod-preview namespace, min_scale=0,
+                    qfdmod-preview namespace, described by
+                    _envcommon/webapp_container.hcl like preprod
+                    and prod, min_scale=0,
                     tagged preview / preview-pr-&lt;n&gt;
                     (isoprod: min_scale=1, 2 vCPU, extra tag
                     preview-isoprod)
@@ -512,18 +516,22 @@ credentials exported in your shell (or in the repo root <code class="docutils li
 <span class="nb">export</span><span class="w"> </span><span class="nv">SCW_DEFAULT_PROJECT_ID</span><span class="o">=</span>…
 <span class="nb">export</span><span class="w"> </span><span class="nv">SCW_DEFAULT_ORGANIZATION_ID</span><span class="o">=</span>…
 <span class="nb">export</span><span class="w"> </span><span class="nv">SCALEWAY_DOCKER_SECRET</span><span class="o">=</span>…<span class="w">      </span><span class="c1"># registry push credential</span>
-<span class="nb">export</span><span class="w"> </span><span class="nv">SAMPLE_DB_URI</span><span class="o">=</span>…<span class="w">               </span><span class="c1"># postgres URI of the preprod sample DB</span>
-<span class="w">                                     </span><span class="c1"># (pg_dump source), reachable from CI</span>
 
 make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class="w"> </span>preview-bootstrap
 </pre></div>
 </div>
-<p>This runs three idempotent steps, also callable individually:</p>
+<p>The previews read their own secrets (Django <code class="docutils literal notranslate"><span class="pre">SECRET_KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">NOTION_TOKEN</span></code>)
+from Scaleway Secret Manager like the other stacks, one secret shared by
+every preview:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class="w"> </span>secrets-push<span class="w"> </span><span class="nv">ENV</span><span class="o">=</span>preview<span class="w"> </span><span class="nv">STACK</span><span class="o">=</span>container<span class="w"> </span><span class="nv">FILE</span><span class="o">=</span>path/to/secrets.json
+</pre></div>
+</div>
+<p>The seed source is derived from the outputs of the preprod <code class="docutils literal notranslate"><span class="pre">database</span></code> and
+<code class="docutils literal notranslate"><span class="pre">database_sample</span></code> stacks.</p>
+<p><code class="docutils literal notranslate"><span class="pre">preview-bootstrap</span></code> runs three idempotent steps, also callable individually:</p>
 <ol class="arabic simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">preview-github-env</span></code> — creates the GitHub <code class="docutils literal notranslate"><span class="pre">preview</span></code> environment and
-pushes the secrets above, plus <code class="docutils literal notranslate"><span class="pre">PREVIEW_SECRET_KEY</span></code> (the shared Django
-<code class="docutils literal notranslate"><span class="pre">SECRET_KEY</span></code> for previews, generated with <code class="docutils literal notranslate"><span class="pre">openssl</span> <span class="pre">rand</span></code> unless already
-set in your shell).</p></li>
+pushes the secrets above.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">preview-namespace</span></code> — <code class="docutils literal notranslate"><span class="pre">terragrunt</span> <span class="pre">apply</span></code> of the shared <code class="docutils literal notranslate"><span class="pre">qfdmod-preview</span></code>
 container namespace (interactive: review the plan before approving).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">preview-label</span></code> — creates the <code class="docutils literal notranslate"><span class="pre">preview</span></code> and <code class="docutils literal notranslate"><span class="pre">preview:isoprod</span></code> labels
@@ -555,10 +563,13 @@ included (accounts and sessions at least), behind a public URL. Nothing is scrub
 instance (20 GB volume, shared with the preprod and sample databases):
 check the free space before labeling a second one.</p></li>
 <li><p>Webapp only: no Airflow/data-platform previews, no warehouse database
-(the entrypoint skips <code class="docutils literal notranslate"><span class="pre">create_remote_db_server</span></code> when <code class="docutils literal notranslate"><span class="pre">DB_WAREHOUSE</span></code> is
-unset).</p></li>
-<li><p>Production deployment is unchanged (Scalingo); the Docker image is
-used by previews only for now.</p></li>
+(<code class="docutils literal notranslate"><span class="pre">bin/post_deploy</span></code> skips <code class="docutils literal notranslate"><span class="pre">create_remote_db_server</span></code> when <code class="docutils literal notranslate"><span class="pre">DB_WAREHOUSE</span></code>
+is unset).</p></li>
+<li><p>The image runs gunicorn only, without nginx: no cache, no PostHog or IGN
+proxy. <code class="docutils literal notranslate"><span class="pre">BLOCK_ROBOTS=true</span></code> sets the noindex meta tag. No django-tasks
+worker.</p></li>
+<li><p>Production is still served by Scalingo; the same image runs the Scaleway
+containers of preprod and prod, see <a class="reference internal" href="ci-cd.html#webapp-on-scaleway"><span class="std std-ref">CI/CD</span></a>.</p></li>
 <li><p>Served on the Scaleway-generated domain; no custom URLs.</p></li>
 <li><p>No bucket-scoped IAM key for the media bucket: the CI Terraform credentials
 (<code class="docutils literal notranslate"><span class="pre">SCW_ACCESS_KEY</span></code>/<code class="docutils literal notranslate"><span class="pre">SCW_SECRET_KEY</span></code>) lack IAM write permission, so the
