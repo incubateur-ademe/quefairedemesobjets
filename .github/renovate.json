@@ -22,11 +22,16 @@
   "constraints": {
     "npm": ">=11.10.0"
   },
-  "enabledManagers": ["pep621", "npm", "github-actions", "terraform"],
+  "enabledManagers": [
+    "pep621",
+    "npm",
+    "github-actions",
+    "terraform",
+    "dockerfile"
+  ],
   "ignorePaths": [
     "**/node_modules/**",
     "docs/**",
-    "ml_deduplication/**",
     "data-platform/notebooks/**"
   ],
   "packageRules": [
@@ -135,6 +140,30 @@
     {
       "matchManagers": ["terraform"],
       "groupName": "terraform-all"
+    },
+    {
+      "description": "ml_deduplication: only its base image is followed, its Python dependencies are updated by hand.",
+      "matchFileNames": ["ml_deduplication/**"],
+      "matchManagers": ["pep621", "npm", "github-actions", "terraform"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["dockerfile"],
+      "groupName": "docker-all"
+    },
+    {
+      "description": "The Python minor follows requires-python: bumped by hand.",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "Node stays on its LTS line: majors are bumped by hand.",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     },
     {
       "description": "TypeScript 7 (native compiler) has no JS compiler API: ts-jest and typescript-eslint require typescript <7. Drop once they support it.",
