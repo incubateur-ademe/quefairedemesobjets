@@ -52,7 +52,7 @@ jobs:
       - name: Versions from .tool-versions
         run: make -s versions >> "$GITHUB_ENV"
 
-      - name: "[🟣 Scaleway] Build and push webapp Docker image"
+      - name: "[🟣 Scaleway] Build webapp Docker image"
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
@@ -65,9 +65,13 @@ jobs:
           platforms: linux/amd64
           cache-from: type=gha,scope=webapp
           cache-to: type=gha,scope=webapp,mode=max
-          # No Trivy scan: this image only runs in previews
-          push: true
+          load: true
           tags: ${{ env.SCALEWAY_REGISTRY }}/${{ env.SCALEWAY_NAMESPACE }}/webapp:${{ inputs.image_tag }}
+
+      - name: 🔍 Trivy scan and push (webapp)
+        uses: ./.github/actions/trivy-scan-and-push
+        with:
+          repository: ${{ env.SCALEWAY_REGISTRY }}/${{ env.SCALEWAY_NAMESPACE }}/webapp
 
 permissions:
   contents: read

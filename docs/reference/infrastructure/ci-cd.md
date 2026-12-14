@@ -40,7 +40,7 @@ The required check is `✅ CI`: it fails if a CI job failed or was cancelled, an
 Trivy looks for `HIGH` and `CRITICAL` vulnerabilities that have a fix, in two places:
 
 - **Lockfiles**, on a pull request that changes one (`🔍 Trivy lockfiles` in `review.yml`). The job fails when it finds one, but it is not part of `✅ CI`: the pull request shows it in red and can still be merged.
-- **Docker images**, before their push, for Airflow and ML inference ([trivy-scan-and-push](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/actions/trivy-scan-and-push/action.yml)). This one blocks: an image with a vulnerability is not pushed, so it is not deployed. The webapp image of previews is not scanned.
+- **Docker images**, before their push, for the webapp, Airflow and ML inference ([trivy-scan-and-push](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/actions/trivy-scan-and-push/action.yml)). This one blocks: an image with a vulnerability is not pushed, so it is not deployed.
 
 An accepted vulnerability goes in [.trivyignore](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.trivyignore), with an expiry date.
 
