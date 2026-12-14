@@ -29,6 +29,9 @@ dependencies = [
 # Full app graph (qfdmo → qfdmd, Wagtail CMS, etc.): required for migrate in django_db tests.
 # Airflow continues to use settings.airflow via django_setup_full() / env outside pytest.
 DJANGO_SETTINGS_MODULE = "settings.test"
+# --ds outranks the DJANGO_SETTINGS_MODULE env var (settings.dev in the Compose
+# webapp service), which would otherwise override the ini setting above.
+addopts = "--ds=settings.test"
 
 [tool.ruff]
 exclude = [

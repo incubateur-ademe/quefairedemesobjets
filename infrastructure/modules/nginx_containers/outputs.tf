@@ -10,7 +10,10 @@ output "domain_name" {
 
 output "hostnames" {
   description = "Hostnames publics attachés au gateway"
-  value       = [for route in var.routes : route.hostname]
+  value = concat(
+    [for route in var.routes : route.hostname],
+    var.webapp == null ? [] : var.webapp.domains,
+  )
 }
 
 output "public_endpoints" {
