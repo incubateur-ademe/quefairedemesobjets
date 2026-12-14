@@ -12,13 +12,19 @@ them to its own menus. That deletion is turned into a no-op: our menus are
 converted afterwards by `convert_wagtailmenus`, and the top part of the footer
 still renders a wagtailmenus flat menu.
 
-TODO: remove the renaming once every environment has been upgraded, and the
-menu part once the top of the footer no longer uses wagtailmenus.
+Its copy of the Wagtail images to its CustomImage runs a dozen queries per
+image: about 25 minutes for the 1,131 images of preprod, while the live
+containers cannot serve the renamed tables. It is replaced by two statements.
+
+TODO: remove the renaming and the image copy once every environment has been
+upgraded, and the menu part once the top of the footer no longer uses
+wagtailmenus.
 """
 
 from importlib import import_module
 
 from bernard.management.commands.migrate import Command as BernardMigrate
+from django.core.management.color import no_style
 from django.db import connections, migrations, transaction
 
 LEGACY_APP_LABEL = "sites_conformes_content_manager"
@@ -57,9 +63,64 @@ def keep_wagtailmenus_entries() -> None:
     operation.code = migrations.RunPython.noop
 
 
+def copy_wagtail_images(apps, schema_editor) -> None:
+    """What sites-conformes' copy does, in bulk: same ids, every column, tags.
+
+    Existing copies are updated and existing tags kept, as its
+    update_or_create calls do. Unlike them, created_at keeps its value instead
+    of auto_now_add's.
+    """
+    old_image = apps.get_model("wagtailimages", "Image")
+    new_image = apps.get_model("sites_conformes_customimages", "CustomImage")
+    content_type = apps.get_model("contenttypes", "ContentType")
+    tagged_item = apps.get_model("taggit", "TaggedItem")
+
+    connection = schema_editor.connection
+    quote = connection.ops.quote_name
+    columns = [
+        quote(field.column)
+        for field in old_image._meta.concrete_fields
+        if field.column in {f.column for f in new_image._meta.concrete_fields}
+    ]
+    updates = ", ".join(f"{c} = EXCLUDED.{c}" for c in columns if c != quote("id"))
+    old_type = content_type.objects.get_for_model(old_image)
+    new_type = content_type.objects.get_for_model(new_image)
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {quote(new_image._meta.db_table)} ({', '.join(columns)}) "
+            f"SELECT {', '.join(columns)} FROM {quote(old_image._meta.db_table)} "
+            f"ON CONFLICT (id) DO UPDATE SET {updates}"
+        )
+        cursor.execute(
+            f"INSERT INTO {quote(tagged_item._meta.db_table)} "
+            "(object_id, content_type_id, tag_id) "
+            "SELECT DISTINCT src.object_id, %(new)s, src.tag_id "
+            f"FROM {quote(tagged_item._meta.db_table)} src "
+            "WHERE src.content_type_id = %(old)s AND NOT EXISTS ("
+            f"  SELECT 1 FROM {quote(tagged_item._meta.db_table)} dst"
+            "   WHERE dst.content_type_id = %(new)s"
+            "   AND dst.object_id = src.object_id AND dst.tag_id = src.tag_id)",
+            {"old": old_type.id, "new": new_type.id},
+        )
+        # Images keep their ids: the sequence moves past the highest one.
+        for sql in connection.ops.sequence_reset_sql(no_style(), [new_image]):
+            cursor.execute(sql)
+
+
+def copy_wagtail_images_in_bulk() -> None:
+    """Swap the per-image copy of sites-conformes for copy_wagtail_images."""
+    module = import_module(
+        "sites_conformes.customimages.migrations.0002_copy_wagtail_images"
+    )
+    (operation,) = module.Migration.operations
+    operation.code = copy_wagtail_images
+
+
 class Command(BernardMigrate):
     def handle(self, *args, **options):
         keep_wagtailmenus_entries()
+        copy_wagtail_images_in_bulk()
         renamed = rename_legacy_content_manager(connections[options["database"]])
         if renamed:
             self.stdout.write(
