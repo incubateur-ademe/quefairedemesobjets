@@ -89,7 +89,6 @@ Entrée de l'inventaire waf-base :
 qfdmod:
   repo: incubateur-ademe/quefairedemesobjets
   platform: scalingo
-  branch: feat/waf-incubateur
   hosts: [quefairedemesdechets.ademe.fr, lvao.ademe.fr, quefairedemesobjets.ademe.fr]
   host_header: visitor
   edge: cloudflare
@@ -164,7 +163,7 @@ Entre la bascule DNS (point 2) et la fin du déploiement (point 3), Cloudflare r
 3. **Apply et déploiement** :
 
    - relancer la commande du point 1 avec `--apply` à la fin. Attendu : `écritures faites ; idempotence vérifiée : le second calcul ne prévoit aucun changement` ;
-   - dans Coolify, ouvrir `waf-qfdmod-1`, cliquer sur **Deploy** et attendre `Running` ;
+   - dans Coolify, ouvrir `waf-qfdmod-1`, cliquer sur **Redeploy** et attendre `Running`. Si HTTPS sert encore le certificat par défaut de Traefik, relancer **Redeploy** sur l'app (constaté en préprod), jamais un redémarrage du proxy ;
    - supprimer les deux jetons.
 
 4. **Vérifications** :
@@ -193,5 +192,4 @@ Ceux de la préprod (liste dans [`preprod.md`](preprod.md)), sur `https://quefai
 ### Plus tard
 
 - [ ] Exclusions dans `waf/coraza/` selon les blocages constatés.
-- [ ] Merger `feat/waf-incubateur` dans `main`, puis retirer `branch:` des entrées `qfdmod` et `qfdmod-preprod` et relancer `provision --apply` pour les deux.
 - [ ] Verrouillage de l'origine Scalingo (non décidé ; demande que waf-ops surveille waf-1).

@@ -527,7 +527,6 @@
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">qfdmod</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">repo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">incubateur-ademe/quefairedemesobjets</span>
 <span class="w">  </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scalingo</span>
-<span class="w">  </span><span class="nt">branch</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">feat/waf-incubateur</span>
 <span class="w">  </span><span class="nt">hosts</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">quefairedemesdechets.ademe.fr</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lvao.ademe.fr</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">quefairedemesobjets.ademe.fr</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">host_header</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">visitor</span>
 <span class="w">  </span><span class="nt">edge</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudflare</span>
@@ -603,7 +602,7 @@
 <li><p><strong>Apply et déploiement</strong> :</p>
 <ul class="simple">
 <li><p>relancer la commande du point 1 avec <code class="docutils literal notranslate"><span class="pre">--apply</span></code> à la fin. Attendu : <code class="docutils literal notranslate"><span class="pre">écritures</span> <span class="pre">faites</span> <span class="pre">;</span> <span class="pre">idempotence</span> <span class="pre">vérifiée</span> <span class="pre">:</span> <span class="pre">le</span> <span class="pre">second</span> <span class="pre">calcul</span> <span class="pre">ne</span> <span class="pre">prévoit</span> <span class="pre">aucun</span> <span class="pre">changement</span></code> ;</p></li>
-<li><p>dans Coolify, ouvrir <code class="docutils literal notranslate"><span class="pre">waf-qfdmod-1</span></code>, cliquer sur <strong>Deploy</strong> et attendre <code class="docutils literal notranslate"><span class="pre">Running</span></code> ;</p></li>
+<li><p>dans Coolify, ouvrir <code class="docutils literal notranslate"><span class="pre">waf-qfdmod-1</span></code>, cliquer sur <strong>Redeploy</strong> et attendre <code class="docutils literal notranslate"><span class="pre">Running</span></code>. Si HTTPS sert encore le certificat par défaut de Traefik, relancer <strong>Redeploy</strong> sur l’app (constaté en préprod), jamais un redémarrage du proxy ;</p></li>
 <li><p>supprimer les deux jetons.</p></li>
 </ul>
 </li>
@@ -635,7 +634,6 @@ curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>
 <h3>Plus tard<a class="headerlink" href="#plus-tard" title="Lien vers cette rubrique">¶</a></h3>
 <ul class="simple">
 <li><p>[ ] Exclusions dans <code class="docutils literal notranslate"><span class="pre">waf/coraza/</span></code> selon les blocages constatés.</p></li>
-<li><p>[ ] Merger <code class="docutils literal notranslate"><span class="pre">feat/waf-incubateur</span></code> dans <code class="docutils literal notranslate"><span class="pre">main</span></code>, puis retirer <code class="docutils literal notranslate"><span class="pre">branch:</span></code> des entrées <code class="docutils literal notranslate"><span class="pre">qfdmod</span></code> et <code class="docutils literal notranslate"><span class="pre">qfdmod-preprod</span></code> et relancer <code class="docutils literal notranslate"><span class="pre">provision</span> <span class="pre">--apply</span></code> pour les deux.</p></li>
 <li><p>[ ] Verrouillage de l’origine Scalingo (non décidé ; demande que waf-ops surveille waf-1).</p></li>
 </ul>
 </section>

@@ -370,17 +370,17 @@
 </div></blockquote>
 <ul class="simple">
 <li><p>Seule la <strong>préprod</strong> est concernée. La prod continue d’aller directement à Scalingo ; son passage derrière le WAF est décrit dans <a class="reference internal" href="prod.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">prod.md</span></code></span></a>.</p></li>
-<li><p>Après la bascule, la préprod <strong>reste</strong> derrière le WAF, en mode blocage : elle sert à tester le site dans les conditions de la future prod.</p></li>
+<li><p>La préprod est derrière le WAF depuis le <strong>11/12/2026</strong>, en mode blocage, et y reste : elle sert à tester le site dans les conditions de la future prod.</p></li>
 <li><p>Ce montage n’a pas de secret d’edge. Le seul secret en jeu, le jeton d’API Coolify de <code class="docutils literal notranslate"><span class="pre">wafgen</span> <span class="pre">provision</span></code>, n’est écrit nulle part.</p></li>
 </ul>
 <section id="le-chemin-d-une-requete">
 <h2>1. Le chemin d’une requête<a class="headerlink" href="#le-chemin-d-une-requete" title="Lien vers cette rubrique">¶</a></h2>
-<p>Aujourd’hui :</p>
+<p>Avant le 11/12/2026 :</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Visiteur → quefairedemesdechets.incubateur.ademe.dev → quefairedemesobjets-preprod.osc-fr1.scalingo.io
            (CNAME vers Scalingo)                       (app Scalingo : routeur, nginx, gunicorn)
 </pre></div>
 </div>
-<p>Après la bascule :</p>
+<p>Depuis le 11/12/2026 :</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Visiteur → quefairedemesdechets.incubateur.ademe.dev → waf-1 (78.232.54.148) → quefairedemesobjets-preprod.osc-fr1.scalingo.io
            (A vers waf-1)                              (Traefik, puis WAF)      (app Scalingo)
 </pre></div>
@@ -416,8 +416,8 @@
 <section id="dns-zone-incubateur-ademe-dev-chez-ovh">
 <h3>DNS (zone <code class="docutils literal notranslate"><span class="pre">incubateur.ademe.dev</span></code>, chez OVH)<a class="headerlink" href="#dns-zone-incubateur-ademe-dev-chez-ovh" title="Lien vers cette rubrique">¶</a></h3>
 <ul class="simple">
-<li><p>Aujourd’hui, les deux domaines sont des CNAME vers <code class="docutils literal notranslate"><span class="pre">quefairedemesobjets-preprod.osc-fr1.scalingo.io</span></code>, avec un TTL de 60 s (relevé le 08/12/2026). Il n’y a pas de TTL à baisser la veille.</p></li>
-<li><p>Après la bascule : un enregistrement A vers 78.232.54.148, sans AAAA.</p></li>
+<li><p>Avant la bascule, les deux domaines étaient des CNAME vers <code class="docutils literal notranslate"><span class="pre">quefairedemesobjets-preprod.osc-fr1.scalingo.io</span></code>, avec un TTL de 60 s.</p></li>
+<li><p>Depuis le 11/12/2026 : un enregistrement A vers 78.232.54.148, sans AAAA, TTL 60 s.</p></li>
 <li><p>Rien ne se place devant le WAF (pas d”<code class="docutils literal notranslate"><span class="pre">edge</span></code>) : ni Cloudflare, ni proxy, ni secret d’edge.</p></li>
 </ul>
 </section>
@@ -433,10 +433,10 @@
 <li><p><strong>Mode blocage</strong> dès le départ, sans mode détection : le but est de tester la préprod en conditions réelles.</p></li>
 <li><p><strong>Débit</strong> : 1000 requêtes par IP sur 10 s (<code class="docutils literal notranslate"><span class="pre">waf/waf.yaml</span></code>), le plafond de l’inventaire.</p></li>
 <li><p><strong>Sévérité</strong> : niveau de paranoïa 1, seuil d’anomalie 5 (<code class="docutils literal notranslate"><span class="pre">waf/coraza/config.conf</span></code>), les valeurs par défaut écrites explicitement.</p></li>
-<li><p><strong>Réglages du site</strong> : <code class="docutils literal notranslate"><span class="pre">PUT</span></code> et <code class="docutils literal notranslate"><span class="pre">DELETE</span></code> admis (écran de revue des suggestions), corps <code class="docutils literal notranslate"><span class="pre">text/plain</span></code> admis sous <code class="docutils literal notranslate"><span class="pre">/ph/</span></code> (relais PostHog), cookies PostHog exclus de l’inspection.</p></li>
+<li><p><strong>Réglages du site</strong> : <code class="docutils literal notranslate"><span class="pre">PUT</span></code> et <code class="docutils literal notranslate"><span class="pre">DELETE</span></code> admis (écran de revue des suggestions), corps <code class="docutils literal notranslate"><span class="pre">text/plain</span></code> admis sous <code class="docutils literal notranslate"><span class="pre">/ph/</span></code> (relais PostHog), cookies PostHog exclus de l’inspection, corps des <code class="docutils literal notranslate"><span class="pre">POST</span></code> sous <code class="docutils literal notranslate"><span class="pre">/ph/</span></code> non inspecté (variable d’équipe, section 3).</p></li>
 <li><p><strong>Taille des requêtes</strong> : 12,5 Mio au plus. Le sujet se traite le jour J avec un dev (section 6).</p></li>
 </ul>
-<p>L’image de l’app est construite par Coolify depuis le dossier <a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/tree/feat/waf-incubateur/waf"><code class="docutils literal notranslate"><span class="pre">waf/</span></code></a> de la branche <code class="docutils literal notranslate"><span class="pre">feat/waf-incubateur</span></code>. Un commit qui touche <code class="docutils literal notranslate"><span class="pre">waf/</span></code> sur cette branche la reconstruit et la redéploie.</p>
+<p>L’image de l’app est construite par Coolify depuis le dossier <a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/tree/main/waf"><code class="docutils literal notranslate"><span class="pre">waf/</span></code></a> de la branche <code class="docutils literal notranslate"><span class="pre">main</span></code>. Un commit qui touche <code class="docutils literal notranslate"><span class="pre">waf/</span></code> sur <code class="docutils literal notranslate"><span class="pre">main</span></code> la reconstruit et la redéploie : vérifier dans Coolify que chaque déploiement va au bout, un build refusé par <code class="docutils literal notranslate"><span class="pre">wafgen</span> <span class="pre">check</span></code> laissant l’ancienne version en place.</p>
 <p><strong>Pourquoi waf-1</strong> et pas la VM <code class="docutils literal notranslate"><span class="pre">preprod</span></code> : c’est la VM des préprods de tacct et de Nos Gestes Climat, et la préprod est ainsi testée sur la VM de la future prod. Conséquence : waf-ops ne surveille pas l’app (section 4).</p>
 </section>
 <section id="app-scalingo-quefairedemesobjets-preprod-region-osc-fr1">
@@ -465,7 +465,7 @@
 <tbody>
 <tr class="row-even"><td><p>DNS <code class="docutils literal notranslate"><span class="pre">incubateur.ademe.dev</span></code> (OVH)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">quefairedemesdechets</span></code> et <code class="docutils literal notranslate"><span class="pre">lvao</span></code></p></td>
-<td><p>jour J : CNAME vers Scalingo remplacé par un A vers 78.232.54.148, sans AAAA</p></td>
+<td><p>A vers 78.232.54.148, sans AAAA (depuis le 11/12/2026)</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference external" href="https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml"><code class="docutils literal notranslate"><span class="pre">inventaire.yaml</span></code></a> de waf-base</p></td>
 <td><p>entrée <code class="docutils literal notranslate"><span class="pre">qfdmod-preprod</span></code></p></td>
@@ -502,14 +502,14 @@
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">qfdmod-preprod</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">repo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">incubateur-ademe/quefairedemesobjets</span>
 <span class="w">  </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">scalingo</span>
-<span class="w">  </span><span class="nt">branch</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">feat/waf-incubateur</span>
 <span class="w">  </span><span class="nt">hosts</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">quefairedemesdechets.incubateur.ademe.dev</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lvao.incubateur.ademe.dev</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="nt">host_header</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">visitor</span>
 <span class="w">  </span><span class="nt">crs_plugins</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
 <span class="w">  </span><span class="nt">live</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </pre></div>
 </div>
-<p>Sans ligne <code class="docutils literal notranslate"><span class="pre">stage</span></code>, l’app tourne sur waf-1. <code class="docutils literal notranslate"><span class="pre">live:</span> <span class="pre">true</span></code> est dans l’inventaire depuis le 10/12/2026 (<a class="reference external" href="https://github.com/incubateur-ademe/waf-base/pull/36">waf-base#36</a>), mais n’a d’effet qu’au lancement de <code class="docutils literal notranslate"><span class="pre">wafgen</span> <span class="pre">provision</span> <span class="pre">--apply</span></code> : c’est lui qui passe les domaines de l’app de <code class="docutils literal notranslate"><span class="pre">http://</span></code> à <code class="docutils literal notranslate"><span class="pre">https://</span></code>, et Traefik demande alors les certificats. <code class="docutils literal notranslate"><span class="pre">--apply</span></code> se lance donc le jour J, après la bascule DNS : avant, Let’s Encrypt ne peut pas valider les domaines.</p>
+<p>Sans ligne <code class="docutils literal notranslate"><span class="pre">stage</span></code>, l’app tourne sur waf-1 ; sans ligne <code class="docutils literal notranslate"><span class="pre">branch</span></code>, elle suit <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="reference external" href="https://github.com/incubateur-ademe/waf-base/pull/49">waf-base#49</a>, 11/12/2026). <code class="docutils literal notranslate"><span class="pre">live:</span> <span class="pre">true</span></code> (<a class="reference external" href="https://github.com/incubateur-ademe/waf-base/pull/36">waf-base#36</a>) n’a d’effet qu’au lancement de <code class="docutils literal notranslate"><span class="pre">wafgen</span> <span class="pre">provision</span> <span class="pre">--apply</span></code> : c’est lui qui passe les domaines de l’app de <code class="docutils literal notranslate"><span class="pre">http://</span></code> à <code class="docutils literal notranslate"><span class="pre">https://</span></code>, et Traefik demande alors les certificats. <code class="docutils literal notranslate"><span class="pre">--apply</span></code> se lance donc après la bascule DNS : avant, Let’s Encrypt ne peut pas valider les domaines.</p>
+<p><code class="docutils literal notranslate"><span class="pre">provision</span></code> lit l’inventaire sur <code class="docutils literal notranslate"><span class="pre">raw.githubusercontent.com</span></code>, mis en cache quelques minutes après un merge : un plan « conforme » juste après un merge peut venir d’une copie périmée. Relancer le plan quelques minutes plus tard.</p>
 </section>
 <section id="surveillance-par-waf-ops">
 <h2>4. Surveillance par waf-ops<a class="headerlink" href="#surveillance-par-waf-ops" title="Lien vers cette rubrique">¶</a></h2>
@@ -534,20 +534,24 @@
 <section id="faites">
 <h3>Faites<a class="headerlink" href="#faites" title="Lien vers cette rubrique">¶</a></h3>
 <ul class="simple">
-<li><p>[x] Dossier <code class="docutils literal notranslate"><span class="pre">waf/</span></code> sur la branche <code class="docutils literal notranslate"><span class="pre">feat/waf-incubateur</span></code> : limite par IP, paranoïa et seuil, <code class="docutils literal notranslate"><span class="pre">PUT</span></code> et <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>, PostHog. Documenté dans la <a class="reference internal" href="../../reference/security/waf.html"><span class="std std-doc">référence du WAF</span></a>.</p></li>
+<li><p>[x] Dossier <code class="docutils literal notranslate"><span class="pre">waf/</span></code> : limite par IP, paranoïa et seuil, <code class="docutils literal notranslate"><span class="pre">PUT</span></code> et <code class="docutils literal notranslate"><span class="pre">DELETE</span></code>, PostHog. Documenté dans la <a class="reference internal" href="../../reference/security/waf.html"><span class="std std-doc">référence du WAF</span></a>.</p></li>
 <li><p>[x] Choix arrêtés (08/12/2026) : VM waf-1, entrée <code class="docutils literal notranslate"><span class="pre">qfdmod-preprod</span></code>, pas d’edge, <code class="docutils literal notranslate"><span class="pre">host_header:</span> <span class="pre">visitor</span></code>, mode blocage, aucun contact dans <code class="docutils literal notranslate"><span class="pre">waf.yaml</span></code>.</p></li>
 <li><p>[x] Entrée <code class="docutils literal notranslate"><span class="pre">qfdmod-preprod</span></code> ajoutée à l’inventaire de waf-base, sans <code class="docutils literal notranslate"><span class="pre">live</span></code> (<a class="reference external" href="https://github.com/incubateur-ademe/waf-base/pull/35">waf-base#35</a>, 07/12/2026).</p></li>
 <li><p>[x] Variable d’équipe <code class="docutils literal notranslate"><span class="pre">UPSTREAM_QFDMOD_PREPROD</span></code> créée dans Coolify.</p></li>
 <li><p>[x] <code class="docutils literal notranslate"><span class="pre">wafgen</span> <span class="pre">provision</span></code> : app <code class="docutils literal notranslate"><span class="pre">waf-qfdmod-preprod-1</span></code> créée.</p></li>
 <li><p>[x] Premier déploiement : app <code class="docutils literal notranslate"><span class="pre">Running</span></code>, domaines en <code class="docutils literal notranslate"><span class="pre">http://</span></code>. Elle ne reçoit aucun trafic tant que le DNS pointe vers Scalingo.</p></li>
 <li><p>[x] <code class="docutils literal notranslate"><span class="pre">live:</span> <span class="pre">true</span></code> dans l’inventaire (<a class="reference external" href="https://github.com/incubateur-ademe/waf-base/pull/36">waf-base#36</a>, mergée le 10/12/2026). Sans effet tant que <code class="docutils literal notranslate"><span class="pre">provision</span> <span class="pre">--apply</span></code> n’est pas lancé.</p></li>
-<li><p>[x] Retrait de <code class="docutils literal notranslate"><span class="pre">contacts</span></code> dans <code class="docutils literal notranslate"><span class="pre">waf/waf.yaml</span></code>, poussé sur <code class="docutils literal notranslate"><span class="pre">feat/waf-incubateur</span></code> (08/12/2026).</p></li>
+<li><p>[x] Retrait de <code class="docutils literal notranslate"><span class="pre">contacts</span></code> dans <code class="docutils literal notranslate"><span class="pre">waf/waf.yaml</span></code> (08/12/2026).</p></li>
 <li><p>[x] App en waf-base v2.2.0 (10/12/2026).</p></li>
+<li><p>[x] <strong>Jour J, le 11/12/2026</strong> : bascule DNS, <code class="docutils literal notranslate"><span class="pre">provision</span> <span class="pre">--apply</span></code>, déploiement, vérifications du point 4 au vert. Coupure mesurée : <strong>7 min 25 s</strong> (de 10:17:38 à 10:25:01), dont 1 min sans résolution DNS (entre la suppression des CNAME et la création des A) et 6 min de certificat invalide, surtout dues à un premier Deploy qui n’avait pas pris la nouvelle configuration.</p></li>
+<li><p>[x] Script de test du WAF (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/test-waf-preprod.sh"><code class="docutils literal notranslate"><span class="pre">scripts/test-waf-preprod.sh</span></code></a>) : tous les tests au vert, limite par IP comprise (20 réponses 429 sur 1020 requêtes ; les 503 de la rafale viennent de l’app saturée).</p></li>
+<li><p>[x] PostHog : les événements, compressés en gzip, étaient bloqués (403). Variable d’équipe <code class="docutils literal notranslate"><span class="pre">UNINSPECTED_PATHS_QFDMOD_PREPROD</span></code> = <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/ph/</span> <span class="pre">10MiB</span></code>, puis <code class="docutils literal notranslate"><span class="pre">provision</span> <span class="pre">--apply</span></code> et Redeploy (11/12/2026).</p></li>
+<li><p>[x] Dossier <code class="docutils literal notranslate"><span class="pre">waf/</span></code> sur <code class="docutils literal notranslate"><span class="pre">main</span></code> (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/pull/3837">#3837</a>), ligne <code class="docutils literal notranslate"><span class="pre">branch:</span></code> retirée de l’inventaire (<a class="reference external" href="https://github.com/incubateur-ademe/waf-base/pull/49">waf-base#49</a>), <code class="docutils literal notranslate"><span class="pre">provision</span> <span class="pre">--apply</span></code> et Redeploy : l’app suit <code class="docutils literal notranslate"><span class="pre">main</span></code> (11/12/2026).</p></li>
 </ul>
 </section>
-<section id="jour-j-avec-un-dev-de-l-equipe">
-<h3>Jour J, avec un dev de l’équipe<a class="headerlink" href="#jour-j-avec-un-dev-de-l-equipe" title="Lien vers cette rubrique">¶</a></h3>
-<p>Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod sert en HTTPS un certificat invalide : Traefik n’a pas encore de certificat pour les domaines. Enchaîner les points 2 et 3 sans attendre.</p>
+<section id="jour-j-fait-le-11-12-2026">
+<h3>Jour J (fait le 11/12/2026)<a class="headerlink" href="#jour-j-fait-le-11-12-2026" title="Lien vers cette rubrique">¶</a></h3>
+<p>Entre la bascule DNS (point 2) et la fin du déploiement (point 3), la préprod sert en HTTPS un certificat invalide : Traefik n’a pas encore de certificat pour les domaines. Enchaîner les points 2 et 3 sans attendre, et créer les A juste après avoir supprimé les CNAME.</p>
 <ol class="arabic">
 <li><p><strong>Plan de <code class="docutils literal notranslate"><span class="pre">provision</span></code></strong>, avant de toucher au DNS. Il ne modifie rien.</p>
 <ul>
@@ -590,7 +594,7 @@ nslookup<span class="w"> </span>lvao.incubateur.ademe.dev<span class="w"> </span
 <li><p><strong>Apply et déploiement</strong> :</p>
 <ul class="simple">
 <li><p>relancer la commande du point 1 avec <code class="docutils literal notranslate"><span class="pre">--apply</span></code> à la fin. Attendu : <code class="docutils literal notranslate"><span class="pre">écritures</span> <span class="pre">faites</span> <span class="pre">;</span> <span class="pre">idempotence</span> <span class="pre">vérifiée</span> <span class="pre">:</span> <span class="pre">le</span> <span class="pre">second</span> <span class="pre">calcul</span> <span class="pre">ne</span> <span class="pre">prévoit</span> <span class="pre">aucun</span> <span class="pre">changement</span></code> ;</p></li>
-<li><p>dans Coolify, ouvrir <code class="docutils literal notranslate"><span class="pre">waf-qfdmod-preprod-1</span></code>, cliquer sur <strong>Deploy</strong> et attendre <code class="docutils literal notranslate"><span class="pre">Running</span></code> ;</p></li>
+<li><p>dans Coolify, ouvrir <code class="docutils literal notranslate"><span class="pre">waf-qfdmod-preprod-1</span></code>, cliquer sur <strong>Redeploy</strong> et attendre <code class="docutils literal notranslate"><span class="pre">Running</span></code>. Si HTTPS sert encore le certificat par défaut de Traefik (page « Site not available » de Coolify), le conteneur tourne avec l’ancienne configuration : relancer <strong>Redeploy</strong> sur l’app, jamais un redémarrage du proxy, qui couperait les autres apps de waf-1 ;</p></li>
 <li><p>supprimer le jeton d’API.</p></li>
 </ul>
 </li>
@@ -606,7 +610,7 @@ curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>
 <li><p><strong>Tests fonctionnels</strong> (liste ci-dessous).</p></li>
 <li><p><strong>Deux sujets à voir avec le dev</strong> :</p>
 <ul class="simple">
-<li><p><strong>taille des envois</strong> : un import de l’admin Django ou un document Wagtail peut-il dépasser 12,5 Mio ? Si oui, SecOps pose la variable d’équipe <code class="docutils literal notranslate"><span class="pre">UNINSPECTED_PATHS_QFDMOD_PREPROD</span></code> sur les seuls chemins authentifiés concernés (par exemple <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/admin/qfdmo/revisionacteur/import/</span> <span class="pre">50MiB</span></code>). Coraza n’inspecte plus le corps des requêtes sur ces chemins ;</p></li>
+<li><p><strong>taille des envois</strong> : un import de l’admin Django ou un document Wagtail peut-il dépasser 12,5 Mio ? Si oui, SecOps ajoute à la variable d’équipe <code class="docutils literal notranslate"><span class="pre">UNINSPECTED_PATHS_QFDMOD_PREPROD</span></code> les seuls chemins authentifiés concernés, séparés par des virgules, 5 chemins au plus (par exemple <code class="docutils literal notranslate"><span class="pre">POST</span> <span class="pre">/ph/</span> <span class="pre">10MiB,</span> <span class="pre">POST</span> <span class="pre">/admin/qfdmo/revisionacteur/import/</span> <span class="pre">50MiB</span></code>), puis redéploie l’app. Coraza n’inspecte plus le corps des requêtes sur ces chemins ;</p></li>
 <li><p><strong>appelants directs</strong> : lister ce qui appelle <code class="docutils literal notranslate"><span class="pre">quefairedemesobjets-preprod.osc-fr1.scalingo.io</span></code> sans passer par les domaines (supervision, scripts, partenaires). Rien ne casse aujourd’hui, mais tout cela cassera au verrouillage de l’origine. Dans le dépôt, Airflow (<code class="docutils literal notranslate"><span class="pre">WEBAPP_URL</span></code>) et le healthcheck de déploiement (<code class="docutils literal notranslate"><span class="pre">HEALTHCHECK_URLS</span></code>) passent déjà par le domaine.</p></li>
 </ul>
 </li>
@@ -631,15 +635,6 @@ curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>
 <li><p>Airflow de préprod : les DAG se chargent sans erreur (ils lisent <code class="docutils literal notranslate"><span class="pre">/api/qfdmo/…</span></code> au chargement).</p></li>
 <li><p>Healthcheck de déploiement : le prochain déploiement de la préprod le passe.</p></li>
 </ol>
-</section>
-<section id="plus-tard">
-<h3>Plus tard<a class="headerlink" href="#plus-tard" title="Lien vers cette rubrique">¶</a></h3>
-<ul class="simple">
-<li><p>[ ] Exclusions dans <code class="docutils literal notranslate"><span class="pre">waf/coraza/</span></code> selon les blocages constatés.</p></li>
-<li><p>[ ] Merger <code class="docutils literal notranslate"><span class="pre">feat/waf-incubateur</span></code> dans <code class="docutils literal notranslate"><span class="pre">main</span></code>, puis retirer <code class="docutils literal notranslate"><span class="pre">branch:</span></code> de l’entrée d’inventaire et relancer <code class="docutils literal notranslate"><span class="pre">provision</span> <span class="pre">--apply</span></code>.</p></li>
-<li><p>[ ] Verrouillage de l’origine Scalingo (non décidé ; demande que waf-ops surveille waf-1, section 4).</p></li>
-<li><p>[ ] Prod (<a class="reference internal" href="prod.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">prod.md</span></code></span></a>).</p></li>
-</ul>
 </section>
 </section>
 </section>
@@ -712,9 +707,8 @@ curl<span class="w"> </span>-s<span class="w"> </span>-o<span class="w"> </span>
 <li><a class="reference internal" href="#retour-arriere">5. Retour arrière</a></li>
 <li><a class="reference internal" href="#etapes">6. Étapes</a><ul>
 <li><a class="reference internal" href="#faites">Faites</a></li>
-<li><a class="reference internal" href="#jour-j-avec-un-dev-de-l-equipe">Jour J, avec un dev de l’équipe</a></li>
+<li><a class="reference internal" href="#jour-j-fait-le-11-12-2026">Jour J (fait le 11/12/2026)</a></li>
 <li><a class="reference internal" href="#tests-fonctionnels-du-jour-j">Tests fonctionnels du jour J</a></li>
-<li><a class="reference internal" href="#plus-tard">Plus tard</a></li>
 </ul>
 </li>
 </ul>
