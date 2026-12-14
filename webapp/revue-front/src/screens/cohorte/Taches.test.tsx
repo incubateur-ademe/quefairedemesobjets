@@ -11,9 +11,10 @@ function tache(id: string, patch: Partial<Tache> = {}): Tache {
     id,
     statut: "done",
     action: "report_correction",
-    groupes: 1200,
+    elements: 1200,
+    unite: "groupes",
     affected: 1150,
-    par: "admin",
+    by: "admin",
     lancee_le: "2026-10-09T10:00:00Z",
     debut: "2026-10-09T10:00:01Z",
     fin: "2026-10-09T10:02:00Z",
@@ -62,6 +63,7 @@ describe("TachesDrawer", () => {
           tache("a", { statut: "running", fin: null, affected: null }),
           tache("b", { action: "report_parent" }),
           tache("c", { statut: "error", erreur: "OperationalError" }),
+          tache("d", { action: "validate", unite: "lignes", affected: 300 }),
         ]}
         onClose={jest.fn()}
       />,
@@ -73,6 +75,8 @@ describe("TachesDrawer", () => {
     expect(within(rows[1]).getByText("Report vers le parent")).toBeInTheDocument()
     expect(within(rows[1]).getByText("1 150 groupes modifiés")).toBeInTheDocument()
     expect(within(rows[2]).getByText("OperationalError")).toBeInTheDocument()
+    expect(within(rows[3]).getByText("Validation")).toBeInTheDocument()
+    expect(within(rows[3]).getByText("300 lignes modifiées")).toBeInTheDocument()
   })
 })
 
