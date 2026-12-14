@@ -200,6 +200,7 @@ DSFR_MARK_OPTIONAL_FIELDS = True
 
 MIDDLEWARE = [
     "core.middleware.HealthzMiddleware",
+    "core.middleware.AnonymousPageCacheMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
