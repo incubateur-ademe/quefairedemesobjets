@@ -10,15 +10,11 @@ defaults:
     shell: bash
 
 jobs:
-  webapp:
-    # A rule protection has been set on this environment
-    # so that it only triggers when ran on main branch
-    # See https://github.com/incubateur-ademe/quefairedemesobjets/settings/environments/4163451271/edit
-    name: 🔴 Deploy webapp
-    uses: ./.github/workflows/_deploy-webapp.yml
-    secrets: inherit # pragma: allowlist secret`
-    with:
-      environment: prod
+  # The webapp is not deployed here during the migration away from Scalingo:
+  # it is deployed from Scalingo directly, or with 🟣 Deploy webapp to Scaleway.
+  # A rule protection has been set on the prod environment
+  # so that it only triggers when ran on main branch
+  # See https://github.com/incubateur-ademe/quefairedemesobjets/settings/environments/4163451271/edit
   airflow:
     name: 🔴 Deploy Airflow
     uses: ./.github/workflows/_deploy-airflow.yml

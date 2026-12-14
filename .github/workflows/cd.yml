@@ -70,12 +70,8 @@ jobs:
       group: ${{ github.workflow }}-${{ github.ref }}-ci_infrastructure
       cancel-in-progress: ${{ github.run_attempt == '1' }}
 
-  webapp:
-    name: 🟠 Deploy webapp
-    uses: ./.github/workflows/_deploy-webapp.yml
-    secrets: inherit # pragma: allowlist secret`
-    with:
-      environment: preprod
+  # The webapp is not deployed here during the migration away from Scalingo:
+  # it is deployed from Scalingo directly, or with 🟣 Deploy webapp to Scaleway.
 
   airflow:
     name: 🟠 Deploy Airflow
@@ -112,7 +108,6 @@ jobs:
         ci_data_platform,
         ci_revue,
         ci_infrastructure,
-        webapp,
         airflow,
         nginx,
       ]
