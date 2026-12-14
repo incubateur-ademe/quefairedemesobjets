@@ -44,7 +44,7 @@ def task_info_get(label: str, command: str) -> str:
     ============================================================
     💡 quoi: {label.lower()} DBT de la normalisation OSM.
 
-    🎯 pourquoi: disposer de candidats frais (base_osm, int_osm, int_osm_ban).
+    🎯 pourquoi: disposer de candidats frais (base_osm, int_osm).
 
     🏗️ comment: via commande: {command}
     """

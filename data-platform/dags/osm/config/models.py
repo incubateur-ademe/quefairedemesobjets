@@ -85,7 +85,7 @@ class OSMSourceConfig(SourceConfig):
     """Configuration de la source OSM (candidats acteurs INACTIF).
 
     Contrairement aux sources classiques (pointsapport / S3), le DAG OSM ne
-    normalise pas un fichier téléchargé : ``int_osm_ban`` (dbt) fournit déjà
+    normalise pas un fichier téléchargé : ``int_osm`` (dbt) fournit déjà
     les colonnes attendues. ``endpoint`` / ``product_mapping`` ne sont requis
     que par le parent et restent inutilisés ici.
     """

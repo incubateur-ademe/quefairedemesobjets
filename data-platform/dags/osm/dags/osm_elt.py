@@ -1,6 +1,6 @@
 """DAG that extract OSM data from https://download.geofabrik.de/europe/france/
 and load a subset of the dataset into the datawarehouse, then normalize it with
-dbt (int_osm / int_osm_ban) and create the candidates as suggestions.
+dbt (int_osm) and create the candidates as suggestions.
 """
 
 from airflow.sdk import Param, dag
@@ -83,7 +83,7 @@ def osm_extract_load():
     """Define the OSM extract & load DAG instance.
 
     Orchestrates the download of the OSM dataset, its loading into the
-    datawarehouse, the dbt normalization (``int_osm`` / ``int_osm_ban``) and
+    datawarehouse, the dbt normalization (``int_osm``) and
     the creation of the candidate acteurs as suggestions. The cleanup task
     only depends on the loading (ALL_DONE) so that the temporary file is
     always removed, even when a downstream task fails.

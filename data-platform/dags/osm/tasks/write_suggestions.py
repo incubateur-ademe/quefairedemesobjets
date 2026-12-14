@@ -1,8 +1,12 @@
 """Tâche Airflow de création des acteurs OSM en suggestions.
 
-Les candidats ``int_osm_ban`` (dbt) sont transformés en acteurs candidats
+Les candidats ``int_osm`` (dbt) sont transformés en acteurs candidats
 (sans mapping gestes / sous-catégories, donc ``INACTIF``) puis écrits comme
 suggestions SOURCE_AJOUT à valider dans le backoffice (Data Admin).
+
+Les adresses ne sont volontairement pas complétées par le reverse-geocoding
+BAN (``int_osm_ban``) : seules les adresses portées par les tags OSM sont
+conservées.
 
 On réutilise le pipeline métier des sources (``db_read_acteur``,
 ``keep_acteur_changed``, ``db_data_prepare``, ``db_write_type_action_suggestions``).
@@ -93,8 +97,8 @@ def task_info_get() -> str:
     """
 
 
-def _read_int_osm_ban() -> pd.DataFrame:
-    """Read the ``int_osm_ban`` candidates from the datawarehouse.
+def _read_int_osm() -> pd.DataFrame:
+    """Read the ``int_osm`` candidates from the datawarehouse.
 
     Missing columns of ``CANDIDATE_COLUMNS`` are filled with ``None`` so the
     returned dataframe always exposes the expected candidate columns.
@@ -102,18 +106,18 @@ def _read_int_osm_ban() -> pd.DataFrame:
     Returns
     -------
     pd.DataFrame
-        The ``int_osm_ban`` table restricted to ``CANDIDATE_COLUMNS``.
+        The ``int_osm`` table restricted to ``CANDIDATE_COLUMNS``.
     """
     warehouse_con_url = make_url(os.environ["DB_WAREHOUSE"]).set(
         drivername="postgresql+psycopg2"
     )
     engine = create_engine(warehouse_con_url)
-    df = pd.read_sql_table(table_name="int_osm_ban", con=engine).replace({np.nan: None})
+    df = pd.read_sql_table(table_name="int_osm", con=engine).replace({np.nan: None})
     for col in CANDIDATE_COLUMNS:
         if col not in df.columns:
             df[col] = None
 
-    log.preview("df_int_osm_ban", df)
+    log.preview("df_int_osm", df)
     return df[CANDIDATE_COLUMNS]
 
 
@@ -136,23 +140,29 @@ def _clean_osm_horaires(row: pd.Series) -> str:
         return ""
 
 
-def _build_candidate_df(df_int_osm_ban: pd.DataFrame) -> pd.DataFrame:
-    """Transform the ``int_osm_ban`` rows into a candidate acteur dataframe.
+def _build_candidate_df(df_int_osm: pd.DataFrame) -> pd.DataFrame:
+    """Transform the ``int_osm`` rows into a candidate acteur dataframe.
 
     Computes the ``identifiant_unique``, sets the status to ``INACTIF`` and
     fills the empty business / text columns with their defaults.
 
     Parameters
     ----------
-    df_int_osm_ban : pd.DataFrame
-        Candidates read by :func:`_read_int_osm_ban`.
+    df_int_osm : pd.DataFrame
+        Candidates read by :func:`_read_int_osm`.
 
     Returns
     -------
     pd.DataFrame
         The candidate acteurs dataframe, restricted to ``CANDIDATE_COLUMNS``.
     """
-    df = df_int_osm_ban.copy()
+    df = df_int_osm.copy()
+
+    # L'identifiant externe est ``bigint`` dans l'entrepôt mais ``varchar``
+    # dans la base webapp : normalisé en str pour que la comparaison
+    # ``keep_acteur_changed`` avec les acteurs en base ne produise pas de
+    # fausses différences MODIF (int != str) sur tous les candidats.
+    df["identifiant_externe"] = df["identifiant_externe"].fillna("").astype(str)
 
     df["identifiant_unique"] = df.apply(
         lambda row: compute_identifiant_unique(
@@ -179,14 +189,14 @@ def _build_candidate_df(df_int_osm_ban: pd.DataFrame) -> pd.DataFrame:
 def osm_write_acteurs_task() -> None:
     """Create the OSM candidate acteurs as backoffice suggestions.
 
-    Reads ``int_osm_ban``, builds the candidate acteurs (``INACTIF``) and
+    Reads ``int_osm``, builds the candidate acteurs (``INACTIF``) and
     reuses the sources business pipeline (``db_read_acteur``,
     ``keep_acteur_changed``, ``db_data_prepare``,
     ``db_write_type_action_suggestions``) so that the OSM acteurs are created
     through SOURCE_AJOUT suggestions validated in Data Admin.
 
     The task is skipped when ``generate_acteurs`` is False, when ``dry_run``
-    is active, when ``int_osm_ban`` is empty, or when no suggestion has to be
+    is active, when ``int_osm`` is empty, or when no suggestion has to be
     written.
 
     Returns
@@ -209,11 +219,11 @@ def osm_write_acteurs_task() -> None:
 
     config = OSMSourceConfig()
 
-    df_int_osm_ban = _read_int_osm_ban()
-    if df_int_osm_ban.empty:
-        raise AirflowSkipException("🚫 Aucun candidat OSM (int_osm_ban vide)")
+    df_int_osm = _read_int_osm()
+    if df_int_osm.empty:
+        raise AirflowSkipException("🚫 Aucun candidat OSM (int_osm vide)")
 
-    df_acteur = _build_candidate_df(df_int_osm_ban)
+    df_acteur = _build_candidate_df(df_int_osm)
 
     df_acteur_from_db = db_read_acteur(df_acteur, config)
     df_acteur, df_acteur_from_db, metadata = keep_acteur_changed(

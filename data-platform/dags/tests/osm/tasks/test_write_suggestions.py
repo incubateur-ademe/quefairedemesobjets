@@ -26,7 +26,7 @@ def fake_compute_identifiant(monkeypatch):
 
 
 def _candidate_row_df(**overrides):
-    """A single int_osm_ban row exposing every CANDIDATE_COLUMNS column."""
+    """A single int_osm row exposing every CANDIDATE_COLUMNS column."""
     columns = set(CANDIDATE_COLUMNS) | set(CANDIDATE_TEXT_COLUMNS)
     row = {
         # CANDIDATE_TEXT_COLUMNS
@@ -77,6 +77,22 @@ class TestBuildCandidateDf:
         df_out = _build_candidate_df(_candidate_row_df(identifiant_externe=123456))
 
         assert df_out.iloc[0]["identifiant_unique"] == "osm::123456"
+
+    def test_identifiant_externe_normalized_to_str(self, fake_compute_identifiant):
+        """l'entrepôt stocke l'identifiant en bigint, la base webapp en varchar :
+        le candidat doit être normalisé en str pour éviter des MODIF fortuits
+        dans keep_acteur_changed (int != str)."""
+        df_out = _build_candidate_df(_candidate_row_df(identifiant_externe=123456))
+
+        assert df_out.iloc[0]["identifiant_externe"] == "123456"
+        assert isinstance(df_out.iloc[0]["identifiant_externe"], str)
+
+    def test_identifiant_externe_none_becomes_empty_string(
+        self, fake_compute_identifiant
+    ):
+        df_out = _build_candidate_df(_candidate_row_df(identifiant_externe=None))
+
+        assert df_out.iloc[0]["identifiant_externe"] == ""
 
     def test_fills_empty_business_columns(self, fake_compute_identifiant):
         df_out = _build_candidate_df(_candidate_row_df())
