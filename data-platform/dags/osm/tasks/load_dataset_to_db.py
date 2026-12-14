@@ -1,4 +1,4 @@
-"""Tâche Airflow qui télécharge dans un dossier temporaire le dataset OSM"""
+"""Airflow task that loads the OSM dataset into the datawarehouse (osm2pgsql)."""
 
 import os
 from pathlib import Path

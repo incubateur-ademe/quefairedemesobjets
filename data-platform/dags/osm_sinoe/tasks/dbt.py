@@ -1,8 +1,8 @@
-"""Tâches Airflow DBT de normalisation (run + test) pour le DAG SINOE × OSM.
+"""DBT Airflow tasks for normalization (run + test) for the SINOE × OSM DAG.
 
-Les commandes DBT complètes sont exposées comme paramètres éditable dans
-l'UI Airflow (run + test). Les tâches se mettent en skip si la normalisation
-est désactivée, si le dry_run est actif, ou si la commande est vide.
+The full DBT commands are exposed as editable parameters in the Airflow
+UI (run + test). The tasks are skipped when normalization is disabled,
+when dry_run is active, or when the command is empty.
 """
 
 import logging
@@ -19,9 +19,9 @@ PARAM_RUN_DBT = "run_dbt"
 PARAM_DBT_RUN_COMMAND = "dbt_run_command"
 PARAM_DBT_TEST_COMMAND = "dbt_test_command"
 
-# Sélecteur DBT : la chaîne intermédiaire OSM (dont le nouveau modèle
-# int_osm_sinoe) et tous les modèles en aval. Les bases amont (base_acteur,
-# int_acteur, ...) sont déjà présentes / rafraîchies par les DAGs d'ingestion.
+# DBT selector: the OSM intermediate chain (including the new int_osm_sinoe
+# model) and all downstream models. The upstream bases (base_acteur,
+# int_acteur, ...) are already present / refreshed by the ingestion DAGs.
 OSM_SINOE_DBT_SELECT = "intermediate.osm+"
 
 

@@ -1,14 +1,13 @@
-"""Tâche Airflow de création des acteurs OSM en suggestions.
+"""Airflow task that creates the OSM acteurs as suggestions.
 
-Les candidats ``int_osm`` (dbt) sont transformés en acteurs candidats
-(sans mapping gestes / sous-catégories, donc ``INACTIF``) puis écrits comme
-suggestions SOURCE_AJOUT à valider dans le backoffice (Data Admin).
+The ``int_osm`` candidates (dbt) are transformed into candidate acteurs
+(without gesture / sub-category mapping, hence ``INACTIF``) and then written
+as SOURCE_AJOUT suggestions to be validated in the backoffice (Data Admin).
 
-Les adresses ne sont volontairement pas complétées par le reverse-geocoding
-BAN (``int_osm_ban``) : seules les adresses portées par les tags OSM sont
-conservées.
+Addresses are intentionally not completed by the BAN reverse-geocoding
+(``int_osm_ban``): only the addresses carried by the OSM tags are kept.
 
-On réutilise le pipeline métier des sources (``db_read_acteur``,
+The sources business pipeline is reused (``db_read_acteur``,
 ``keep_acteur_changed``, ``db_data_prepare``, ``db_write_type_action_suggestions``).
 """
 
@@ -34,8 +33,8 @@ from utils import logging_utils as log
 
 logger = logging.getLogger(__name__)
 
-# Colonnes "métier" requises par la data prep des sources. Toujours vides en
-# v1 OSM (pas de gestes / sous-catégories ni de labels / services associés).
+# "Business" columns required by the sources data prep. Always empty in
+# OSM v1 (no gestures / sub-categories nor associated labels / services).
 CANDIDATE_EXTRA_COLUMNS = {
     "proposition_service_codes": [],
     "label_codes": [],
@@ -43,10 +42,10 @@ CANDIDATE_EXTRA_COLUMNS = {
     "perimetre_adomicile_codes": [],
 }
 
-# Colonnes texte du scope v1 : les valeurs OSM manquantes (None) sont ramenées
-# à "" pour correspondre aux défauts Django (CharField default="") et éviter
-# des différences MODIF/SUP fortuites lors de la comparaison avec les acteurs
-# déjà en base (db_read_acteur).
+# Text columns of the v1 scope: missing OSM values (None) are normalized to
+# "" to match the Django defaults (CharField default="") and avoid accidental
+# MODIF/DEL differences when comparing with the acteurs already in the
+# database (db_read_acteur).
 CANDIDATE_TEXT_COLUMNS = [
     "nom",
     "adresse",
@@ -59,7 +58,7 @@ CANDIDATE_TEXT_COLUMNS = [
     "siret",
 ]
 
-# Ordre des colonnes du dataframe candidat (source + colonnes métier).
+# Column order of the candidate dataframe (source + business columns).
 CANDIDATE_COLUMNS = [
     "identifiant_unique",
     "identifiant_externe",
@@ -158,10 +157,11 @@ def _build_candidate_df(df_int_osm: pd.DataFrame) -> pd.DataFrame:
     """
     df = df_int_osm.copy()
 
-    # L'identifiant externe est ``bigint`` dans l'entrepôt mais ``varchar``
-    # dans la base webapp : normalisé en str pour que la comparaison
-    # ``keep_acteur_changed`` avec les acteurs en base ne produise pas de
-    # fausses différences MODIF (int != str) sur tous les candidats.
+    # The external identifier is ``bigint`` in the warehouse but ``varchar``
+    # in the webapp database: normalized to str so that the
+    # ``keep_acteur_changed`` comparison with the acteurs in the database
+    # does not produce false MODIF differences (int != str) on all
+    # candidates.
     df["identifiant_externe"] = df["identifiant_externe"].fillna("").astype(str)
 
     df["identifiant_unique"] = df.apply(
@@ -241,8 +241,8 @@ def osm_write_acteurs_task() -> None:
     dag_name = ctx["dag"].dag_display_name or ctx["dag"].dag_id  # type: ignore
     run_id = ctx["ti"].run_id  # type: ignore
 
-    # Aucune erreur / valeur ignorée en v1 : dataframes vides mais avec la
-    # colonne exigée par _build_suggestion_logs.
+    # No error / ignored value in v1: empty dataframes but with the column
+    # required by _build_suggestion_logs.
     df_log_error = pd.DataFrame(columns=["identifiant_unique"])
     df_log_warning = pd.DataFrame(columns=["identifiant_unique"])
 

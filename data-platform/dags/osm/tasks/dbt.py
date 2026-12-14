@@ -1,8 +1,8 @@
-"""Tâches Airflow DBT de normalisation (run + test) pour le DAG OSM.
+"""DBT Airflow tasks for normalization (run + test) for the OSM DAG.
 
-Les commandes DBT complètes sont exposées comme paramètres éditable dans
-l'UI Airflow (run + test). Les tâches se mettent en skip si la normalisation
-est désactivée, si le dry_run est actif, ou si la commande est vide.
+The full DBT commands are exposed as editable parameters in the Airflow
+UI (run + test). The tasks are skipped when normalization is disabled,
+when dry_run is active, or when the command is empty.
 """
 
 import logging
@@ -19,7 +19,7 @@ PARAM_RUN_DBT = "run_dbt"
 PARAM_DBT_RUN_COMMAND = "dbt_run_command"
 PARAM_DBT_TEST_COMMAND = "dbt_test_command"
 
-# Selector DBT : le modèle de départ est int_osm
+# DBT selector: the starting model is int_osm
 OSM_DBT_SELECT = "intermediate.osm+"
 
 

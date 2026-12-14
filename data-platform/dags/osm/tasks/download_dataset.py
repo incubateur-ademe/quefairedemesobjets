@@ -1,4 +1,4 @@
-"""Tâche Airflow qui télécharge dans un dossier temporaire le dataset OSM"""
+"""Airflow task that downloads the OSM dataset into a temporary folder."""
 
 import math
 import time

@@ -17,7 +17,7 @@ class OSMExtractLoadConfig(BaseModel):
     # ---------------------------------------
     # Validation
     # ---------------------------------------
-    # Champs isolés
+    # Isolated fields
     @field_validator("dry_run", mode="before")
     def check_dry_run(cls, v):
         """Validate the ``dry_run`` field of :class:`OSMExtractLoadConfig`.
@@ -47,7 +47,7 @@ class OSMExtractLoadConfig(BaseModel):
         return v
 
 
-# Code source OSM utilisé pour les acteurs candidats.
+# OSM source code used for the candidate acteurs.
 OSM_SOURCE_CODE = "osm"
 
 

@@ -1,4 +1,4 @@
-"""Tâche Airflow pour créer la configuration OSM Extract and load"""
+"""Airflow task to create the OSM extract & load configuration."""
 
 from airflow.sdk import get_current_context, task
 from osm.config.models import OSMExtractLoadConfig

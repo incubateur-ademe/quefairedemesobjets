@@ -1,4 +1,4 @@
-"""Tâche Airflow pour supprimer le fichier temporaire en fin de DAG"""
+"""Airflow task to delete the temporary file at the end of the DAG."""
 
 from pathlib import Path
 from shutil import rmtree

@@ -1,22 +1,22 @@
-"""Tâche Airflow de création des suggestions d'appairage SINOE × OSM.
+"""Airflow task that creates the SINOE × OSM pairing suggestions.
 
-Les paires ``int_osm_sinoe`` (dbt) ne fournissent que les identifiants des
-déchèteries OSM déjà présentes en base et des déchèteries SINOE
-correspondantes (tag ref:FR:SINOE). Les valeurs des acteurs et l'état de
-leurs parents sont lus dans la base webapp (source de vérité) au moment de
-l'écriture. Chaque paire est écrite comme 1 SuggestionGroupe de type action
-CLUSTERING :
+The ``int_osm_sinoe`` pairs (dbt) only provide the identifiers of the OSM
+waste facilities already present in the database and of the corresponding
+SINOE waste facilities (``ref:FR:SINOE`` tag). The acteurs values and the
+state of their parents are read from the webapp database (source of truth)
+at write time. Each pair is written as 1 SuggestionGroupe of CLUSTERING
+action type:
 
-- l'acteur OSM a déjà un parent en base (``osm_parent_id``) : la paire est
-  ignorée (le DAG reste idempotent d'une exécution à l'autre) ;
-- le parent du SINOE existe (``sinoe_parent_id``) : les attributs OSM listés
-  dans ``osm_attributes_to_propagate`` sont propagés à ce parent
-  (ChangeActeurKeepAsParent) et l'acteur OSM y est rattaché
-  (ChangeActeurUpdateParentId) ;
-- sinon : un nouveau parent (ChangeActeurCreateAsParent) est créé, avec par
-  défaut les valeurs SINOE, puis les attributs OSM listés dans
-  ``osm_attributes_to_propagate`` sont propagés ; les deux acteurs sont
-  rattachés à ce nouveau parent.
+- the OSM acteur already has a parent in the database (``osm_parent_id``):
+  the pair is ignored (the DAG stays idempotent from one run to the other);
+- the SINOE parent exists (``sinoe_parent_id``): the OSM attributes listed
+  in ``osm_attributes_to_propagate`` are propagated to this parent
+  (ChangeActeurKeepAsParent) and the OSM acteur is attached to it
+  (ChangeActeurUpdateParentId);
+- otherwise: a new parent (ChangeActeurCreateAsParent) is created, with the
+  SINOE values by default, then the OSM attributes listed in
+  ``osm_attributes_to_propagate`` are propagated; both acteurs are attached
+  to this new parent.
 """
 
 import json
@@ -46,8 +46,8 @@ CHANGE_VERIFY_REVISION = "acteur_verify_presence_in_revision"
 SOURCE_CODE_OSM = "osm"
 SOURCE_CODE_SINOE = "ademesinoedecheteries"
 
-# Ordre des SuggestionUnitaires au sein du groupe (celui de l'application :
-# le parent est traité avant les enfants).
+# Order of the SuggestionUnitaires within the group (the order used by the
+# application: the parent is processed before the children).
 ORDRE_PARENT = 1
 ORDRE_ENFANT = 2
 
@@ -57,9 +57,9 @@ RAISON_ENFANT_RATTACHE_EXISTANT = "Déchèterie OSM rattachée au parent SINOE e
 RAISON_PARENT_MAJ = "Attributs OSM propagés au parent SINOE existant"
 RAISON_ENFANT_DEJA_LIE = "🟰 Déjà enfant du parent (rattachement de la déchèterie OSM)"
 
-# Champs dont la valeur OSM est propagée au parent par défaut (s'il y en a
-# une), sinon la valeur SINOE est conservée. Configurable au lancement du DAG
-# via le param ``osm_attributes_to_propagate``.
+# Fields whose OSM value is propagated to the parent by default (if there is
+# one), otherwise the SINOE value is kept. Configurable at DAG launch time
+# via the ``osm_attributes_to_propagate`` param.
 OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT = [
     "nom",
     "nom_commercial",
@@ -75,12 +75,12 @@ OSM_ATTRIBUTES_TO_PROPAGATE_DEFAULT = [
     "longitude",
 ]
 
-# Champs candidats du parent à créer, fusionnés depuis la paire SINOE × OSM.
-# Pour chaque champ, la valeur OSM est propagée s'il est listé dans
-# ``osm_attributes_to_propagate`` et que la valeur OSM est non vide ; sinon
-# c'est la valeur SINOE qui est conservée (lorsqu'elle est non vide). Un
-# champ non listé ne reprend donc jamais l'OSM. ``public_accueilli`` n'existe
-# que côté SINOE (l'OSM ne le porte jamais).
+# Candidate fields of the parent to create, merged from the SINOE × OSM pair.
+# For each field, the OSM value is propagated if it is listed in
+# ``osm_attributes_to_propagate`` and the OSM value is not empty; otherwise
+# the SINOE value is kept (when it is not empty). A field that is not listed
+# therefore never takes the OSM value. ``public_accueilli`` only exists on
+# the SINOE side (OSM never carries it).
 PARENT_FIELDS = [
     "nom",
     "nom_commercial",
@@ -99,9 +99,9 @@ PARENT_FIELDS = [
 
 ACTEUR_TYPE_DECHETERIE = "decheterie"
 
-# Colonnes du dataframe de paires utilisées par la préparation des groupes.
-# Le modèle dbt ne fournit que les identifiants : les valeurs des acteurs et
-# l'état de leurs parents sont lus dans la base webapp par :func:`_with_db`.
+# Columns of the pairs dataframe used by the group preparation. The dbt model
+# only provides the identifiers: the acteurs values and the state of their
+# parents are read from the webapp database by :func:`_with_db`.
 READ_COLUMNS = [
     "cluster_id",
     "osm_identifiant_externe",
@@ -109,10 +109,10 @@ READ_COLUMNS = [
     "sinoe_identifiant_unique",
 ]
 
-# Champs d'acteur relus depuis la base webapp pour reconstituer les colonnes
-# ``osm_*`` / ``sinoe_*`` utilisées par la préparation des groupes (fusion
-# des attributs du parent et snapshots du contexte). ``latitude`` /
-# ``longitude`` sont des propriétés de l'acteur (PointField ``location``).
+# Acteur fields re-read from the webapp database to rebuild the ``osm_*`` /
+# ``sinoe_*`` columns used by the group preparation (merging the parent
+# attributes and context snapshots). ``latitude`` / ``longitude`` are actor
+# properties (PointField ``location``).
 SINOE_VALUE_FIELDS = [
     "nom",
     "adresse",
@@ -380,9 +380,9 @@ def _with_db(df: pd.DataFrame) -> pd.DataFrame:
     df["osm_parent_id"] = [parents.get(iu) for iu in df["osm_identifiant_unique"]]
     df["is_already_linked"] = df["osm_parent_id"].notna()
 
-    # Seuls les parents déjà existants (cas « parent SINOE existant ») sont
-    # concernés : les nouveaux parents n'existent pas encore en base à cet
-    # instant.
+    # Only already-existing parents are concerned (the "existing SINOE
+    # parent" case): the new parents do not exist in the database yet at
+    # this point.
     target_parents = set(df.loc[~df["is_already_linked"], "sinoe_parent_id"].dropna())
     children_counts = _parents_children_counts_get(target_parents)
     df["parent_children"] = [
@@ -637,8 +637,8 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
     titre = f"SINOE × OSM : {row['sinoe_nom']} / {row['osm_nom']}"
 
     if not _value_is_empty(row.get("sinoe_parent_id")):
-        # (a) Le SINOE a déjà un parent : les attributs OSM choisis sont
-        # propagés à ce parent (KeepAsParent) et l'OSM y est rattaché.
+        # (a) The SINOE already has a parent: the chosen OSM attributes are
+        # propagated to this parent (KeepAsParent) and the OSM is attached.
         parent_id = str(row.get("sinoe_parent_id"))
         unitaires = _unitaires_parent_data(
             parent_id=parent_id,
@@ -688,15 +688,15 @@ def _prepare_groupe(row: pd.Series, attributes_to_propagate: list[str]) -> dict 
             },
         ]
         metadata_groupe = {
-            # Enfants déjà rattachés au parent (le SINOE en fait partie) + l'OSM
+            # Children already attached to the parent (SINOE included) + the OSM
             "nombre_acteurs": int(row.get("parent_children", 0)) + 1,
             "nombre_parents_a_creer": 0,
             "nombre_enfants_a_rattacher": 1,
         }
     else:
-        # (b) Le SINOE n'a pas de parent : création d'un nouveau parent réunissant
-        # les deux acteurs, par défaut avec les valeurs SINOE puis propagation des
-        # attributs OSM choisis.
+        # (b) The SINOE has no parent: creation of a new parent bringing the
+        # two acteurs together, with the SINOE values by default then
+        # propagation of the chosen OSM attributes.
         parent_id = parent_id_generate([sinoe_iu, osm_iu])
         unitaires = _unitaires_parent_data(
             parent_id=parent_id,

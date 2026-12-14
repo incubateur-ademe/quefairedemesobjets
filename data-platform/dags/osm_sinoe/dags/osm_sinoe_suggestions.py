@@ -1,21 +1,21 @@
-"""DAG of suggestions SINOE × OSM.
+"""DAG of the SINOE × OSM suggestions.
 
-Clusterise les déchèteries OSM déjà présentes en base (objets OSM avec le
-tag ``ref:FR:SINOE``) aux acteurs déchèteries SINOE correspondantes, via le
-modèle dbt ``int_osm_sinoe`` (jointure sur l'identifiant SINOE ; le modèle
-ne fournit que les identifiants des paires), puis écrit 1 SuggestionGroupe
-CLUSTERING par paire à valider dans le backoffice. Les valeurs des acteurs
-et leurs parents sont lus dans la base webapp à l'écriture. Trois cas par
-paire :
-- l'acteur OSM a déjà un parent en base : paire ignorée, le DAG reste
-  idempotent d'une exécution à l'autre ;
-- le SINOE a un parent : les attributs OSM choisis (param
-  ``osm_attributes_to_propagate``) sont propagés à ce parent, puis l'OSM y
-  est rattaché ;
-- sinon : un nouveau parent est créé (valeurs SINOE par défaut), puis les
-  attributs OSM choisis y sont propagés.
-À déclencher après le DAG d'ingestion OSM (``osm_extract_load``) pour
-disposer de candidats à jour.
+Clusters the OSM waste facilities already present in the database (OSM
+objects with the ``ref:FR:SINOE`` tag) with the corresponding SINOE waste
+facility acteurs, via the dbt model ``int_osm_sinoe`` (joined on the SINOE
+identifier; the model only provides the identifiers of the pairs), then
+writes 1 CLUSTERING SuggestionGroupe per pair to be validated in the
+backoffice. The acteurs values and their parents are read from the webapp
+database at write time. Three cases per pair:
+- the OSM acteur already has a parent in the database: the pair is ignored,
+  the DAG stays idempotent from one run to the other;
+- the SINOE has a parent: the chosen OSM attributes (param
+  ``osm_attributes_to_propagate``) are propagated to this parent, then the
+  OSM acteur is attached to it;
+- otherwise: a new parent is created (SINOE values by default), then the
+  chosen OSM attributes are propagated to it.
+To be triggered after the OSM ingestion DAG (``osm_extract_load``) to have
+up-to-date candidates.
 """
 
 from airflow.sdk import Param, dag

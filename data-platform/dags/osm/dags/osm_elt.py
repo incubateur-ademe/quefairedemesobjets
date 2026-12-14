@@ -94,9 +94,9 @@ def osm_extract_load():
 
     load = load_dataset_to_db_task(osm_dataset_filepath)  # type: ignore
 
-    # La normalisation DBT et la création des suggestions attendent le
-    # chargement ; le cleanup ne dépend que du chargement (ALL_DONE) pour
-    # toujours supprimer le fichier temporaire, même en cas d'échec en aval.
+    # DBT normalization and suggestion creation wait for the loading; the
+    # cleanup only depends on the loading (ALL_DONE) so that the temporary
+    # file is always removed, even when a downstream task fails.
     (load >> osm_dbt_run_task() >> osm_dbt_test_task() >> osm_write_acteurs_task())
     load >> osm_dataset_cleanup_task(osm_dataset_filepath)
 
