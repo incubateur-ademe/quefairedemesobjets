@@ -436,6 +436,7 @@
 </table>
 </div>
 <p>Le seuil est défini par la constante <code class="docutils literal notranslate"><span class="pre">SUGGESTION_TASK_ASYNC_THRESHOLD</span></code> dans <code class="docutils literal notranslate"><span class="pre">webapp/data/admin.py</span></code>.</p>
+<p>L’écran de revue des cohortes a son propre seuil (<code class="docutils literal notranslate"><span class="pre">SUGGESTION_TASK_ASYNC_THRESHOLD</span></code> dans <code class="docutils literal notranslate"><span class="pre">webapp/data/revue/masse.py</span></code>, 100 éléments). Il s’applique à toutes les actions de masse : validation, refus, remise à valider, reports et restauration. Les éléments sont comptés dans l’unité de la vue (groupes ou lignes). Au-delà du seuil, l’action passe par django-tasks (<code class="docutils literal notranslate"><span class="pre">decide_task</span></code> ou <code class="docutils literal notranslate"><span class="pre">report_task</span></code>) et se suit dans le panneau « Tâches ».</p>
 </section>
 <section id="developpement-local">
 <h3>Développement local<a class="headerlink" href="#developpement-local" title="Lien vers cette rubrique">¶</a></h3>
