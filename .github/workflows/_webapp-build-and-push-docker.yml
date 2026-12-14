@@ -22,6 +22,11 @@ on:
         required: false
         type: string
         default: ""
+      base_url:
+        description: "Origin the embed scripts open their iframes on (defaults to production)"
+        required: false
+        type: string
+        default: ""
 
 env:
   SCALEWAY_REGISTRY: rg.fr-par.scw.cloud
@@ -61,6 +66,7 @@ jobs:
             NODE_VERSION=${{ env.NODE_VERSION }}
             PYTHON_VERSION=${{ env.PYTHON_VERSION }}
             UV_VERSION=${{ env.UV_VERSION }}
+            BASE_URL=${{ inputs.base_url }}
           # Scaleway Serverless Containers only run amd64
           platforms: linux/amd64
           cache-from: type=gha,scope=webapp
