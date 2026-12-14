@@ -36,7 +36,7 @@ test.describe("♿ RGAA 6.1 — Intitulés de liens explicites", () => {
     const link = figure.locator("figcaption a")
     await expect(link).toContainText("Voir sur le site")
     await expect(link).toHaveAccessibleName(
-      new RegExp(videoTitle.replace(/[?]/g, "\\?")),
+      new RegExp(videoTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
     )
   })
 })
