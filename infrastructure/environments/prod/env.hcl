@@ -7,7 +7,7 @@ locals {
   # The gateway serves the webapp from servers.conf.erb. Set this to true only
   # once webapp_container has been applied: the gateway stack reads its
   # outputs, and every release applies the gateway.
-  webapp_enabled = false
+  webapp_enabled = true
 
   # Set it to "private" once the DNS of every host of the gateway (webapp,
   # airflow, metabase) points to the incubator WAF (docs/how-to/waf): the WAF

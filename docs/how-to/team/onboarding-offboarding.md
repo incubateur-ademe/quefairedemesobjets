@@ -30,7 +30,6 @@ Légende :
 | **GitHub** — org `incubateur-ademe`, repo `quefairedemesobjets`                                       | Read                   | Write/Maintain         | Read                   | —      | —      |
 | **GitHub** — Environments `preprod` / `prod` (secrets CI)                                             | —                      | Admin                  | —                      | —      | —      |
 | **GitHub** — Discussions / Issues                                                                     | Write                  | Write                  | Write                  | Write  | Write  |
-| **Scalingo** — applications webapp (`preprod`, `prod`)                                                | —                      | Collaborator           | —                      | —      | —      |
 | **Scaleway** — projet `longuevieauxobjets` (IAM)                                                      | Read (Warehouse)       | Admin                  | —                      | —      | —      |
 | **Django Admin** (`/admin/`)                                                                          | Superuser              | Superuser              | —                      | —      | —      |
 | **Wagtail CMS** (`/cms/`)                                                                             | —                      | Superuser              | Editor                 | —      | Editor |
@@ -40,6 +39,7 @@ Légende :
 | **OpenTofu / Terragrunt** (Secret Manager `/terraform`, bucket `lvao-terraform-state`)                | —                      | Admin                  | —                      | —      | —      |
 | **Sentry** (beta.gouv — projet `que-faire-de-mes-objets`)                                             | Read                   | Admin                  | Read                   | —      | —      |
 | **PostHog EU**                                                                                        | Read                   | Admin                  | Read                   | —      | Read   |
+| **Matomo** (`stats.beta.gouv.fr`)                                                                     | Read                   | Read                   | Read                   | Read   | Read   |
 | **Scaleway Cockpit (Grafana)**                                                                        | Read                   | Admin                  | —                      | —      | —      |
 | **Mattermost** — canal `lvao-tour-de-controle` (alertes deploy)                                       | Membre                 | Membre                 | Membre                 | —      | —      |
 | **Mattermost** — canal équipe / produit                                                               | Membre                 | Membre                 | Membre                 | Membre | Membre |
@@ -64,12 +64,12 @@ Légende :
 Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Admin` :
 
 - [ ] **GitHub** : inviter l'utilisateur dans l'organisation `incubateur-ademe` et au repo `quefairedemesobjets` avec le niveau approprié.
-- [ ] **Scalingo** (DEV uniquement) : ajouter comme collaborateur sur les apps `preprod` et `prod`.
 - [ ] **Scaleway** : créer un compte IAM dans le projet `longuevieauxobjets` avec le rôle adapté.
 - [ ] **Django Admin / Wagtail CMS / back-office `/data/`** : créer l'utilisateur via Django Admin et lui assigner les groupes/permissions adaptés.
 - [ ] **Airflow** : créer l'utilisateur FAB avec le rôle adapté (`Viewer`, `User`, `Admin`).
 - [ ] **Sentry** : inviter dans l'organisation beta.gouv (projet `que-faire-de-mes-objets`).
 - [ ] **PostHog EU** : inviter dans le workspace.
+- [ ] **Matomo** : ajouter dans `stats.beta.gouv.fr` (procédure beta.gouv).
 - [ ] **Cockpit Scaleway (Grafana)** : ajouter au dashboard.
 - [ ] **Mattermost** : inviter dans les canaux concernés.
 - [ ] **Notion** : inviter dans le workspace, attribuer le rôle adapté.
@@ -93,7 +93,7 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 
 À réaliser par un **administrateur de la plateforme** **dans les 48 h** suivant le départ effectif.
 
-> ⚠️ **Priorité** : révoquer en premier les accès aux ressources critiques (GitHub, Scaleway, Scalingo, bases de données, coffre de secrets).
+> ⚠️ **Priorité** : révoquer en premier les accès aux ressources critiques (GitHub, Scaleway, bases de données, coffre de secrets).
 
 ### 1. Inventorier les accès du membre sortant
 
@@ -106,12 +106,12 @@ Pour chaque ligne de la matrice où le rôle avait un accès :
 
 - [ ] **GitHub** : retirer de l'organisation `incubateur-ademe`. Vérifier qu'aucune branche / PR ouverte ne dépend exclusivement du membre.
 - [ ] **GitHub Environments** : retirer des reviewers / approbateurs `preprod`, `prod`.
-- [ ] **Scalingo** : retirer comme collaborateur.
 - [ ] **Scaleway** : supprimer le compte IAM et révoquer les clés API actives.
 - [ ] **Django Admin / Wagtail CMS / `/data/`** : désactiver l'utilisateur (`is_active = False`) — préférer la désactivation à la suppression pour conserver l'historique d'audit.
 - [ ] **Airflow** : désactiver l'utilisateur FAB.
 - [ ] **Sentry** : retirer du projet.
 - [ ] **PostHog** : retirer du workspace.
+- [ ] **Matomo** : retirer.
 - [ ] **Cockpit Scaleway** : retirer.
 - [ ] **Mattermost** : retirer des canaux internes (le canal `lvao-tour-de-controle` doit être nettoyé même si la personne reste sur l'instance).
 - [ ] **Notion** : retirer du workspace, transférer la propriété des pages partagées.
@@ -123,8 +123,8 @@ Pour chaque ligne de la matrice où le rôle avait un accès :
 Pour tout secret auquel le membre avait accès :
 
 - [ ] **Rotation immédiate** des secrets qu'il avait pu manipuler en clair (selon procédure de [`secrets.md`](../../reference/security/secrets.md)) :
-  - `DATABASE_URL`, `SENTRY_DSN`, clés API Scaleway / Scalingo, tokens Mattermost / Notion / PostHog…
-  - Mettre à jour les variables Scalingo, Terragrunt (`secret_environment_variables` Airflow) et GitHub Environments.
+  - mots de passe des bases (voir [rotation des mots de passe](../infrastructure/rotate_db_passwords.md)), `SECRET_KEY`, `SENTRY_DSN`, clés API Scaleway, tokens Mattermost / Notion / PostHog…
+  - Mettre à jour les secrets des stacks dans Scaleway Secret Manager (voir [Provisioning](../../reference/infrastructure/provisioning.md#configuration)) et les GitHub Environments.
   - Redéployer la webapp et les containers Airflow.
 - [ ] Vérifier l'absence d'activité suspecte post-départ via Sentry / logs Scaleway / journaux GitHub.
 

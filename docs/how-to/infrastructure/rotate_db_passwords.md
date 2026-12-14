@@ -2,11 +2,11 @@
 
 Operational procedure to rotate the PostgreSQL passwords of an environment (`preprod` or `prod`).
 
-The two managed RDB instances (`lvao-{env}-webapp`, `lvao-{env}-warehouse`) store their passwords in OpenTofu variables. Airflow (and optionally Metabase) are extra databases on the warehouse instance. Changing passwords requires a coordinated update of **every consumer**: Terragrunt, Scalingo, GitHub, and the password vault.
+The two managed RDB instances (`lvao-{env}-webapp`, `lvao-{env}-warehouse`) store their passwords in OpenTofu variables. Airflow (and optionally Metabase) are extra databases on the warehouse instance. Every consumer is a Terragrunt stack that reads the passwords from the `database` stack outputs: rotating means applying `database`, then those stacks. Outside OpenTofu, only one GitHub secret and the password vault need a manual update.
 
 > **See also**: [Provisioning](../../reference/infrastructure/provisioning.md), [Secrets](../../reference/security/secrets.md), [Database organisation](../../reference/db/db_organisation.md), [PRA — secret compromise](../../reference/security/pra.md).
 
-⚠️ **Expect a short outage.** As soon as the database stack is applied, the old passwords stop working. Update Airflow and Scalingo immediately afterwards. Prefer a maintenance window and announce it on Mattermost (`lvao-tour-de-controle`).
+⚠️ **Expect a short outage.** As soon as the database stack is applied, the old passwords stop working. Apply the consumer stacks immediately afterwards. Prefer a maintenance window and announce it on Mattermost (`lvao-tour-de-controle`).
 
 ⚠️ The passwords live in the OpenTofu state of the `database` stack, nowhere else. After the rotation, copy the updated values into [Vaultwarden](https://vaultwarden.incubateur.net) (see [Save the new secrets](#4-save-the-new-secrets)).
 
@@ -16,10 +16,9 @@ Confirm you can log in to every system involved **before** changing any password
 
 | Access                                         | Why it is needed                                                |
 | ---------------------------------------------- | --------------------------------------------------------------- |
-| **Scaleway** (console + CLI)                   | Apply OpenTofu, inspect RDB instances, check Airflow containers |
-| **OpenTofu / Terragrunt**                      | Apply the `database` stack, read its outputs                    |
-| **Scalingo** (console + CLI)                   | Update webapp environment variables and restart the app         |
-| **GitHub**                                     | Update repository / environment secrets used by CI              |
+| **Scaleway** (console + CLI)                   | Apply OpenTofu, inspect RDB instances and containers            |
+| **OpenTofu / Terragrunt**                      | Apply the `database` stack and its consumers                    |
+| **GitHub**                                     | Update the secret of the prod → preprod sync (preprod only)     |
 | **Airflow UI**                                 | Smoke-test the metadata database after the rotation             |
 | **Vaultwarden** (`vaultwarden.incubateur.net`) | Keep a copy of the new values outside Scaleway                  |
 
@@ -41,9 +40,7 @@ The read-only Metabase users (`webapp_metabase`, `warehouse_metabase`) and the M
 
 A generated password only holds characters that need no encoding in a DSN (`postgres://user:password@host:port/db`). <!-- # pragma: allowlist secret -->
 
-### 2.2. Apply the database stack, then Airflow
-
-Apply **in this order**. The Airflow containers read the new passwords from the database module outputs.
+### 2.2. Apply the database stack
 
 From the repository root:
 
@@ -55,72 +52,40 @@ terragrunt apply \
   -replace='random_password.db["airflow"]'
 ```
 
-Read a new password, for the consumers that are not managed by OpenTofu, with `terragrunt output -raw webapp_db_password` (`warehouse_db_password`, `airflow_db_password`).
+This updates the RDB users on Scaleway and re-applies the `postgres_fdw` user mappings between `webapp` and `warehouse` (those mappings embed the same passwords). From now on, the consumers below fail to connect until they are applied.
 
-This updates the RDB users on Scaleway and re-applies the `postgres_fdw` user mappings between `webapp` and `warehouse` (those mappings embed the same passwords).
+### 2.3. Apply the consumer stacks
 
-Then:
+Each stack reads the new passwords from the `database` outputs. Review each plan: only secret environment variables change, no container is recreated.
 
-```sh
-cd ../airflow_containers
-terragrunt plan
-terragrunt apply
-```
-
-This refreshes the secret environment variables of the three Airflow containers (`webserver`, `scheduler`, `dag-processor`):
-
-| Variable                              | Password it carries     |
-| ------------------------------------- | ----------------------- |
-| `AIRFLOW__DATABASE__SQL_ALCHEMY_CONN` | `airflow_db_password`   |
-| `AIRFLOW_METADATA_DB_URL`             | `airflow_db_password`   |
-| `AIRFLOW_CONN_WEBAPP_DB`              | `webapp_db_password`    |
-| `DATABASE_URL`                        | `webapp_db_password`    |
-| `DB_WAREHOUSE`                        | `warehouse_db_password` |
-| `POSTGRES_PASSWORD`                   | `warehouse_db_password` |
-
-Review the plan before applying: you should see password / secret-env changes only, not instance recreation.
-
-### 2.3. Update Scalingo and restart
-
-The Django webapp (and its `worker`) still use the **old** passwords until Scalingo is updated.
-
-On the Scalingo app of the target environment (production app: `quefairedemesobjets`; preprod app: `quefairedemesobjets-preprod`):
-
-| Variable       | Points to              | Password                |
-| -------------- | ---------------------- | ----------------------- |
-| `DATABASE_URL` | `lvao-{env}-webapp`    | `webapp_db_password`    |
-| `DB_WAREHOUSE` | `lvao-{env}-warehouse` | `warehouse_db_password` |
-
-Example with the CLI (percent-encode the password inside the URL):
+| Stack                 | Environments | Variables that carry a password                                                                                                               |
+| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `airflow_containers`  | both         | `AIRFLOW__DATABASE__SQL_ALCHEMY_CONN`, `AIRFLOW_METADATA_DB_URL`, `AIRFLOW_CONN_WEBAPP_DB`, `DATABASE_URL`, `DB_WAREHOUSE`, `POSTGRES_PASSWORD` |
+| `webapp_container`    | both         | `DATABASE_URL`, `DB_WAREHOUSE` (webapp and worker)                                                                                            |
+| `metabase_containers` | prod         | `MB_DB_CONNECTION_URI`                                                                                                                        |
 
 ```sh
-scalingo --app <SCALINGO_APP> env-set \
-  DATABASE_URL='postgres://webapp:<ENCODED_PASSWORD>@<HOST>:<PORT>/webapp?sslmode=require' \
-  DB_WAREHOUSE='postgres://warehouse:<ENCODED_PASSWORD>@<HOST>:<PORT>/warehouse?sslmode=require'
+cd ../airflow_containers && terragrunt apply
 
-scalingo --app <SCALINGO_APP> restart
+# The webapp stack takes its image from IMAGE_TAG: keep the running one
+cd ../webapp_container
+IMAGE=$(terragrunt output -raw registry_image) && IMAGE_TAG="${IMAGE##*:}" terragrunt apply
+
+# prod only
+cd ../metabase_containers && terragrunt apply
 ```
 
-Keep host, port, user, and database name unchanged; only the password part of the URL changes. Restart is required so Gunicorn and the worker pick up the new values.
+The containers restart with the new values: no restart by hand.
 
-### 2.4. Update GitHub secrets
+### 2.4. Update the GitHub secret (preprod)
 
-These secrets are used by CI to talk to the preprod webapp database (weekly prod → preprod sync and related restore scripts).
+`.github/workflows/sync_databases.yml` (weekly prod → preprod sync) restores into the preprod webapp database with the secret `PREPROD_DB_WEBAPP_DSN`. After a **preprod** rotation, set it to the new preprod `webapp` DSN (`postgres://webapp:<PASSWORD>@<HOST>:<PORT>/webapp?sslmode=require`, the host and port from `terragrunt output` in `database`).
 
-| Secret                  | Used by                                |
-| ----------------------- | -------------------------------------- |
-| `PREPROD_DATABASE_URL`  | `scripts/restore_prod_to_preprod.sh`   |
-| `PREPROD_DB_WEBAPP_DSN` | `.github/workflows/sync_databases.yml` |
-
-Update both with the new preprod `webapp` DSN (same value as Scalingo `DATABASE_URL` for preprod).
-
-Location: GitHub → repository **Settings** → **Secrets and variables** → **Actions** (and the `preprod` environment if the secret lives there).
-
-When rotating **production**, check the `prod` GitHub environment for any equivalent DSN secret before leaving the procedure.
+Location: GitHub → repository **Settings** → **Secrets and variables** → **Actions**.
 
 ## 3. Test
 
-After restart, confirm that every surface that opens a database connection still works.
+Once the stacks are applied, confirm that every surface that opens a database connection still works.
 
 | Surface    | What to check                                                            |
 | ---------- | ------------------------------------------------------------------------ |
@@ -131,9 +96,10 @@ After restart, confirm that every surface that opens a database connection still
 Recommended extras:
 
 - Airflow UI loads and DAGs are visible (validates `airflow_db_password`).
-- Sentry / Scaleway Cockpit: no burst of connection-authentication errors after the restart.
+- Sentry / Scaleway Cockpit: no burst of connection-authentication errors after the applies.
+- Metabase (prod) opens a question.
 
-If a check fails, the usual cause is a consumer still using the old password, or a DSN that was not percent-encoded.
+If a check fails, the usual cause is a consumer stack that was not applied yet.
 
 ## 4. Save the new secrets
 

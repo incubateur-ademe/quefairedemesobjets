@@ -18,7 +18,7 @@ When a Pull Request is created, updated or marked as ready for review (events `o
 
 One reusable workflow runs per app: **🌐 Webapp** ([ci-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-webapp.yml)), **📊 Data platform** ([ci-data-platform.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-data-platform.yml)), **🧐 Revue** ([ci-revue.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-revue.yml)) and **🏗️ Infrastructure** ([ci-infrastructure.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-infrastructure.yml)). They run in parallel and always to the end, so a pull request shows all its failures at once, and `✅ CI` fails if one of them fails.
 
-**🏗️ Infrastructure** also covers the nginx configuration: `make nginx-check` renders `servers.conf.erb` in each mode it serves (Scalingo, local, gateway) and runs `nginx -t` on each rendering. `make nginx-gateway-test` builds the gateway image and tests it serving the webapp against a fake Scaleway edge (`nginx/tests/compose.yml`).
+**🏗️ Infrastructure** also covers the nginx configuration: `make nginx-check` renders `servers.conf.erb` in each mode it serves (local, gateway) and runs `nginx -t` on each rendering. `make nginx-gateway-test` builds the gateway image and tests it serving the webapp against a fake Scaleway edge (`nginx/tests/compose.yml`).
 
 A Pull Request does not deploy to `preprod`. The optional preview ([preview-up.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/preview-up.yml)) is triggered by the `preview` label. It is a separate workflow: it does not wait for CI, and a CI failure does not stop it.
 
@@ -67,7 +67,7 @@ graph TD
 
 When a Pull Request is merged into the `main` branch, the **🌚 Main to preprod** workflow ([cd.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/cd.yml)) is triggered.
 
-Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and both deployments succeeded.
+Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and the Airflow and nginx gateway deployments succeeded.
 
 A new commit on `main` cancels only the checks of the previous one. Deployments are never cancelled: they queue per target, and a newer pending one replaces an older pending one, so the last commit gets deployed.
 
@@ -77,7 +77,7 @@ The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the p
 
 ### Webapp on Scaleway
 
-The webapp is still served by Scalingo. Its Scaleway containers (stack `webapp_container`: the webapp and its django-tasks worker) are deployed by hand, on `preprod` or `prod`, with the **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)), until `cd.yml` and `deploy.yml` are switched over:
+The webapp and its django-tasks worker run as Scaleway containers (stack `webapp_container`). `cd.yml` (on `preprod`) and `deploy.yml` (on `prod`) deploy them through [\_deploy-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_deploy-webapp.yml). The **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)) does the same by hand, on `preprod` or `prod`:
 
 1. the webapp image is built and pushed;
 2. the stack is planned with the new image tag;
@@ -91,12 +91,12 @@ The webapp is still served by Scalingo. Its Scaleway containers (stack `webapp_c
 graph TD
     A[Push on main] --> C[CI of each app]
     A --> W{Confirm deployment to preprod?}
-    W -->|Yes| F[Webapp deployment]
     W -->|Yes| G[Build Airflow images and apply the airflow_containers stack]
+    W -->|Yes| N[Build the gateway image and apply the nginx_containers stack]
     A --> E[E2E tests]
     C --> H[Update of the draft release]
-    F --> H
     G --> H
+    N --> H
 ```
 
 ### Hotfix
@@ -145,7 +145,7 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 **Actions performed**:
 
 - Restore the production database to preproduction
-- Run migrations in a one-off container
+- Run migrations, through [webapp_run.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/webapp_run.sh) against preprod
 - Reset the suggestions table
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)

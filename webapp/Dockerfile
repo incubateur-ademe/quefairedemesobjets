@@ -43,7 +43,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV="/app/.venv" \
     PATH="/app/.venv/bin:${PATH}"
 
-# GDAL for GeoDjango, libpq5 for psycopg (mirrors the Scalingo Aptfile)
+# GDAL for GeoDjango, libpq5 for psycopg
 # upgrade: the base image lags behind Debian security fixes
 RUN apt-get update \
     && apt-get upgrade -y \

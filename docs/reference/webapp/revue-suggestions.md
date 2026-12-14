@@ -153,11 +153,10 @@ The screen works on the cohortes of the local database. The command
 
 ## Build and deployment
 
-| Command                      | Effect                                                        |
-| ---------------------------- | ------------------------------------------------------------- |
-| `npm run build`              | Builds the webapp assets (unchanged)                          |
-| `npm run build:revue`        | Builds the review screen into `webapp/static/compiled/revue/` |
-| `npm run scalingo-postbuild` | Both, run by Scalingo instead of `build`                      |
+| Command               | Effect                                                        |
+| --------------------- | ------------------------------------------------------------- |
+| `npm run build`       | Builds the webapp assets (unchanged)                          |
+| `npm run build:revue` | Builds the review screen into `webapp/static/compiled/revue/` |
 
 The Dockerfile and the `setup-node` CI action also build the review screen.
 There is no code splitting: whitenoise only keeps hashed files, which would break
