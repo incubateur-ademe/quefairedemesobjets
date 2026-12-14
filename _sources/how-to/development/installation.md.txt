@@ -190,9 +190,12 @@ accéder à l'interface d'Airflow en local [http://localhost:8080](http://localh
 
 ### Tester la plateforme Data
 
-Tests Python des DAGs (pytest), depuis la racine du repo :
+Tests Python des DAGs (pytest), depuis la racine du repo. Comme pour la webapp, ils tournent dans le service `webapp` :
 
 ```sh
-uv sync --all-packages --group dev
 make -C data-platform dags-test
 ```
+
+Le lint SQL (`make -C data-platform check-format`) démarre l'entrepôt `warehouse-db` : le templater dbt de SqlFluff s'y connecte. Il faut aussi avoir installé les paquets dbt une fois (`docker compose run --rm -w /app/data-platform/dbt webapp uv run dbt deps`).
+
+Pour tout lancer sur la machine plutôt que dans Docker : `uv sync --all-packages --group dev`, puis `make -C data-platform DOCKER= SQLFLUFF_DOCKER= dags-test`.

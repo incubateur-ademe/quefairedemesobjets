@@ -553,11 +553,12 @@ uv<span class="w"> </span>run<span class="w"> </span>pre-commit<span class="w"> 
 <p>accéder à l’interface d’Airflow en local <a class="reference external" href="http://localhost:8080">http://localhost:8080</a> ; identifiant/mot de passe : airflow / airflow</p>
 <section id="tester-la-plateforme-data">
 <h3>Tester la plateforme Data<a class="headerlink" href="#tester-la-plateforme-data" title="Lien vers cette rubrique">¶</a></h3>
-<p>Tests Python des DAGs (pytest), depuis la racine du repo :</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>sync<span class="w"> </span>--all-packages<span class="w"> </span>--group<span class="w"> </span>dev
-make<span class="w"> </span>-C<span class="w"> </span>data-platform<span class="w"> </span>dags-test
+<p>Tests Python des DAGs (pytest), depuis la racine du repo. Comme pour la webapp, ils tournent dans le service <code class="docutils literal notranslate"><span class="pre">webapp</span></code> :</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>-C<span class="w"> </span>data-platform<span class="w"> </span>dags-test
 </pre></div>
 </div>
+<p>Le lint SQL (<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-C</span> <span class="pre">data-platform</span> <span class="pre">check-format</span></code>) démarre l’entrepôt <code class="docutils literal notranslate"><span class="pre">warehouse-db</span></code> : le templater dbt de SqlFluff s’y connecte. Il faut aussi avoir installé les paquets dbt une fois (<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">compose</span> <span class="pre">run</span> <span class="pre">--rm</span> <span class="pre">-w</span> <span class="pre">/app/data-platform/dbt</span> <span class="pre">webapp</span> <span class="pre">uv</span> <span class="pre">run</span> <span class="pre">dbt</span> <span class="pre">deps</span></code>).</p>
+<p>Pour tout lancer sur la machine plutôt que dans Docker : <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--all-packages</span> <span class="pre">--group</span> <span class="pre">dev</span></code>, puis <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">-C</span> <span class="pre">data-platform</span> <span class="pre">DOCKER=</span> <span class="pre">SQLFLUFF_DOCKER=</span> <span class="pre">dags-test</span></code>.</p>
 </section>
 </section>
 </section>
