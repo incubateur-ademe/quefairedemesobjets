@@ -8,21 +8,24 @@ import {
 } from "./helpers"
 
 test.describe("🤖 Assistant et Recherche", () => {
-  test("L'adresse sélectionnée est stockée dans le localStorage", async ({ page }) => {
+  test("L'adresse sélectionnée est stockée dans le sessionStorage", async ({
+    page,
+  }) => {
+    // Navigate to the carte page
     await navigateTo(page, `/dechet/lave-linge`)
     await searchOnProduitPage(page, "Auray")
 
-    // autocomplete -> state controller -> localStorage
+    // Wait for sessionStorage to be updated after selecting the address
+    // The address selection triggers an event chain: autocomplete -> state controller -> sessionStorage
     await page.waitForFunction(
-      () => window.localStorage.getItem("adresse") === "Auray",
-      {
-        timeout: TIMEOUT.DEFAULT,
-      },
+      () => window.sessionStorage.getItem("adresse") === "Auray",
+      { timeout: TIMEOUT.DEFAULT },
     )
 
-    const localStorage = await page.evaluate(() => ({ ...window.localStorage }))
-    expect(localStorage.latitude).toContain("47.6")
-    expect(localStorage.longitude).toContain("-2.9")
+    const sessionStorage = await getSessionStorage(page)
+    expect(sessionStorage.adresse).toBe("Auray")
+    expect(sessionStorage.latitude).toContain("47.6")
+    expect(sessionStorage.longitude).toContain("-2.9")
   })
 
   test("Le lien infotri pointe vers le bon URL", async ({ page }) => {
