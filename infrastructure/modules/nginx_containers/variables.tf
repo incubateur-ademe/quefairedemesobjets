@@ -107,3 +107,24 @@ variable "webapp" {
     error_message = "webapp: server_names are host names (*.<host> allowed) and include base_domain; domains are host names listed in server_names."
   }
 }
+
+variable "previews" {
+  description = <<-EOT
+    Previews served by the gateway at https://pr-<n>.<domain>, next to the webapp;
+    null serves none. domain: its wildcard CNAME must point at this container.
+    upstream: https address of the preview container of PR n, {pr} standing for n.
+  EOT
+  type = object({
+    domain   = string
+    upstream = string
+  })
+  default = null
+
+  validation {
+    condition = var.previews == null ? true : (
+      can(regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", var.previews.domain))
+      && can(regex("^https://[a-z0-9][a-z0-9.-]*\\{pr\\}[a-z0-9.-]*[a-z0-9]/?$", var.previews.upstream))
+    )
+    error_message = "previews: domain must be a host name, upstream https://<host> with {pr} in the host."
+  }
+}

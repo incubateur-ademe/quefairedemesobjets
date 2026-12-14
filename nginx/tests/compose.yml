@@ -1,5 +1,6 @@
 # The gateway in front of a fake Scaleway edge, without internet access.
-# Started by gateway_test.sh, which sets NATIVE and CERTS.
+# Started by gateway_test.sh, which sets NATIVE, PREVIEW, PREVIEW_UPSTREAM and
+# CERTS.
 services:
   edge:
     image: nginx:1.30-alpine
@@ -9,7 +10,7 @@ services:
       - ${CERTS}/edge.key:/certs/key.pem:ro
     networks:
       default:
-        aliases: ["${NATIVE}"]
+        aliases: ["${NATIVE}", "${PREVIEW}"]
     healthcheck:
       test: curl -sfk -o /dev/null https://127.0.0.1/
       interval: 1s
@@ -23,11 +24,13 @@ services:
         condition: service_healthy
     volumes:
       - ${CERTS}/edge.pem:/etc/ssl/certs/ca-certificates.crt:ro
-    environment:
+    environment: &gateway_env
       WEBAPP_UPSTREAM: https://${NATIVE}
       WEBAPP_BASE_DOMAIN: site.test
       WEBAPP_SERVER_NAMES: site.test alias.test
       WEBAPP_ENVIRONMENT: staging
+      WEBAPP_PREVIEW_DOMAIN: preview.site.test
+      WEBAPP_PREVIEW_UPSTREAM: ${PREVIEW_UPSTREAM}
       # Read by the gateway and by the template: must not reach the template
       NGINX_ALLOW_ALL_HOSTS: 1
       NGINX_DISABLE_CACHE: 1
@@ -36,11 +39,15 @@ services:
       test: curl -sf -o /dev/null http://127.0.0.1:8080/healthz
       interval: 1s
 
-  # Same gateway, which does not trust the certificate of the edge
+  # Same gateway, which does not trust the certificate of the edge and serves
+  # no previews
   badca:
     <<: *gateway
     volumes:
       - ${CERTS}/other.pem:/etc/ssl/certs/ca-certificates.crt:ro
+    environment:
+      <<: *gateway_env
+      WEBAPP_PREVIEW_DOMAIN: ""
 
 networks:
   default:

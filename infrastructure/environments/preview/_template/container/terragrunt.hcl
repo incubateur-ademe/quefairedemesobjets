@@ -72,8 +72,8 @@ inputs = {
   AWS_STORAGE_BUCKET_NAME = dependency.preview_object_storage.outputs.bucket_name
 
   extra_environment_variables = {
-    # No nginx in front of a preview: noindex by meta tag instead of
-    # X-Robots-Tag.
+    # Its Scaleway address has no nginx in front: noindex by meta tag, the
+    # gateway adds X-Robots-Tag.
     BLOCK_ROBOTS = "true"
   }
 
