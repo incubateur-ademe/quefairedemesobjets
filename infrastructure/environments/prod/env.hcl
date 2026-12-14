@@ -9,6 +9,11 @@ locals {
   # outputs, and every release applies the gateway.
   webapp_enabled = false
 
+  # Set it to "private" once the DNS of every host of the gateway (webapp,
+  # airflow, metabase) points to the incubator WAF (docs/how-to/waf): the WAF
+  # alone then calls it, with its IAM key. Before that, "private" cuts them.
+  gateway_privacy = "public"
+
   # ENVIRONMENT of the webapp, the exact value templates/admin/base.html and
   # servers.conf.erb test.
   webapp_environment = "production"

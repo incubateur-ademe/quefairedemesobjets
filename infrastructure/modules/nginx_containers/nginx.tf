@@ -37,7 +37,7 @@ resource "scaleway_container" "nginx" {
   max_scale      = var.nginx_max_scale
   timeout        = var.nginx_timeout
   deploy         = true
-  privacy        = "public"
+  privacy        = var.nginx_privacy
   protocol       = "http1"
   http_option    = "redirected"
 

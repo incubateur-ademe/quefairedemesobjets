@@ -57,6 +57,8 @@ inputs = {
   nginx_min_scale      = 1
   nginx_max_scale      = 2
   nginx_timeout        = 300
+  # Only prod sets it, see its env.hcl
+  nginx_privacy = try(local.env.locals.gateway_privacy, "public")
 
   # CNAME *.<domain> -> terragrunt output domain_name
   # must already resolve before apply (ACME HTTP-01 challenge per hostname).
