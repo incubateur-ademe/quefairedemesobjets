@@ -526,14 +526,29 @@ sentry_sdk.init(
     integrations=[
         DjangoIntegration(),
         LoggingIntegration(
-            level=logging.INFO,  # INFO+ log records attached as breadcrumbs
+            # Since sentry-sdk 3, `level` sends records as Sentry Logs (a
+            # separate, metered product): not wanted.
+            level=None,
+            breadcrumb_level=logging.INFO,  # INFO+ log records as breadcrumbs
             event_level=logging.ERROR,  # ERROR+ log records create Sentry events
         ),
     ],
     environment=ENVIRONMENT,
-    # If you wish to associate users to errors (assuming you are using
-    # django.contrib.auth) you may enable sending PII data.
-    send_default_pii=False,
+    # No personal data: no user or IP address, no cookies, no request bodies
+    # (the forms hold emails and addresses), no SQL parameters in breadcrumbs
+    # (session keys, emails) and no proxy headers that carry the client IP.
+    data_collection={
+        "user_info": False,
+        "cookies": {"mode": "off"},
+        "http_bodies": [],
+        "database_query_data": False,
+        "http_headers": {
+            "request": {
+                "mode": "denylist",
+                "terms": ["forwarded", "real-ip", "client-ip"],
+            }
+        },
+    },
     # trace only 1% of requests to get performance statistics
     traces_sample_rate=0.01,
     # By default the SDK will try to use the SENTRY_RELEASE
