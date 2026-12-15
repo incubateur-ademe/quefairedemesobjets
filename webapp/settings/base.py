@@ -333,11 +333,13 @@ LOGGING = {
             "format": "{levelname} {message}",
             "style": "{",
         },
+        "json": {"()": "core.logging.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "default",
+            # JSON in production, read in Grafana; plain text locally.
+            "formatter": "default" if DEBUG else "json",
             "filters": ["hide_staticfiles"] if DEBUG else [],
         }
     },
