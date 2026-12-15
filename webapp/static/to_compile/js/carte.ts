@@ -1,14 +1,14 @@
 import { Application } from "@hotwired/stimulus"
 import * as Turbo from "@hotwired/turbo"
 
-import AbTestController from "../controllers/shared/ab_test_controller"
+import { registerLazyControllers } from "./lazy_controllers"
+
 import CopyController from "../controllers/shared/copy_controller"
 import GenericAutocompleteController from "../controllers/shared/generic_autocomplete_controller"
 import ScrollController from "../controllers/shared/scroll_controller"
 
 import AddressAutocompleteController from "../controllers/carte/address_autocomplete_controller"
 import CarteAddressAutocompleteController from "../controllers/carte/carte_address_autocomplete_controller"
-import MapController from "../controllers/carte/map_controller"
 import SearchSolutionFormController from "../controllers/carte/search_solution_form_controller"
 import SsCatObjectAutocompleteController from "../controllers/formulaire/ss_cat_object_autocomplete_controller"
 import ActeurDetailsController from "../controllers/carte/acteur_details"
@@ -19,13 +19,10 @@ import PinpointController from "../controllers/carte/pinpoint_controller"
 // QFDMD
 import SearchController from "../controllers/assistant/search"
 import BlinkController from "../controllers/assistant/blink"
-import AnalyticsController from "../controllers/shared/analytics"
 import StateController from "../controllers/assistant/state"
 
 window.stimulus = Application.start()
 
-stimulus.register("ab-test", AbTestController)
-stimulus.register("map", MapController)
 stimulus.register("ss-cat-object-autocomplete", SsCatObjectAutocompleteController)
 stimulus.register("address-autocomplete", AddressAutocompleteController)
 stimulus.register("carte-address-autocomplete", CarteAddressAutocompleteController)
@@ -39,9 +36,15 @@ stimulus.register("pinpoint", PinpointController)
 
 stimulus.register("search", SearchController)
 stimulus.register("blink", BlinkController)
-stimulus.register("analytics", AnalyticsController)
 stimulus.register("state", StateController)
 stimulus.register("responsive", ResponsiveController)
+
+// Loaded only on the pages that use them: they bring maplibre, PostHog and Sentry.
+registerLazyControllers(stimulus, {
+  "ab-test": () => import("../controllers/shared/ab_test_controller"),
+  analytics: () => import("../controllers/shared/analytics"),
+  map: () => import("../controllers/carte/map_controller"),
+})
 
 Turbo.session.drive = false
 

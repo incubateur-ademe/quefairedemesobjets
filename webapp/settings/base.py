@@ -583,6 +583,23 @@ STORAGES = {
     },
 }
 
+# Opt-in, as in sites-conformes: image renditions are stored public-read and served
+# unsigned, so their URLs never expire and browsers can cache them. Original images
+# and documents stay private and signed.
+if AWS_ACCESS_KEY_ID and decouple.config(
+    "S3_PUBLIC_RENDITIONS", cast=bool, default=False
+):
+    STORAGES["renditions"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "default_acl": "public-read",
+            "querystring_auth": False,
+            # A rendition keeps its name when its image file is replaced: one day.
+            "object_parameters": {"CacheControl": "public, max-age=86400"},
+        },
+    }
+    WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
+
 # Import / export settings
 # ------------------------
 IMPORT_EXPORT_TMP_STORAGE_CLASS = "import_export.tmp_storages.MediaStorage"
