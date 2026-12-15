@@ -1,11 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright"
-import { expect, test, type Page } from "@playwright/test"
-import {
-  AURAY,
-  dragAssistantMap,
-  mockAssistantAddressServices,
-  navigateTo,
-} from "./helpers"
+import { expect, type Page } from "@playwright/test"
+import { test } from "./fixtures"
+import { AURAY, dragAssistantMap, navigateTo } from "./helpers"
 
 // Out at sea: no place within reach, in the sample database as in production.
 const OPEN_SEA = "longitude=-5.5&latitude=46"
@@ -25,8 +21,6 @@ test.describe("♿ Accessibilité de l'assistant", () => {
   test("Les écrans sont accessibles et la recherche se fait au clavier", async ({
     page,
   }) => {
-    await mockAssistantAddressServices(page)
-
     await test.step("Accueil, au clavier", async () => {
       await navigateTo(page, "/assistant/")
       await expectNoViolations(page)

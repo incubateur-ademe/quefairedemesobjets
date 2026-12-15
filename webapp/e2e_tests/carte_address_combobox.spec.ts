@@ -1,6 +1,6 @@
 import { expect, Page } from "@playwright/test"
 import { test } from "./fixtures"
-import { mockCarteAutocompleteAddress, navigateTo, TIMEOUT } from "./helpers"
+import { navigateTo, TIMEOUT } from "./helpers"
 
 /**
  * Covers the next-autocomplete carte combobox:
@@ -26,7 +26,7 @@ async function pickFirstAddress(page: Page, query: string): Promise<void> {
   await input.click()
   await input.fill(query)
 
-  // Wait for our mocked Turbo Frame response before reaching for the option.
+  // Wait for the Turbo Frame response before reaching for the option.
   await page.waitForResponse(
     (response) =>
       response.url().includes("/qfdmo/autocomplete/address") &&
@@ -41,12 +41,6 @@ async function pickFirstAddress(page: Page, query: string): Promise<void> {
 }
 
 test.describe("🗺️ Carte address combobox", () => {
-  test.beforeEach(async ({ page }) => {
-    // Always intercept the Turbo Frame autocomplete endpoint with deterministic
-    // results so the test never depends on data.geopf.fr being available.
-    await mockCarteAutocompleteAddress(page)
-  })
-
   test("typing renders BAN suggestions with role=option", async ({ page }) => {
     await navigateTo(page, "/carte")
     await page.locator(CARTE_INPUT).fill("Auray")
@@ -138,6 +132,13 @@ test.describe("🗺️ Carte address combobox", () => {
     // cleared.
     await navigateTo(page, "/carte")
     await pickFirstAddress(page, "Auray")
+    // The first pick reloads the carte frame: let it settle, or it would
+    // replace the form while the second pick is under way.
+    await expect(
+      page
+        .locator('.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)')
+        .first(),
+    ).toBeAttached({ timeout: TIMEOUT.LONG })
 
     // Simulate the map controller having written a bbox after a pan.
     await page.evaluate(() => {
@@ -232,11 +233,7 @@ test.describe("🗺️ Carte address combobox", () => {
  *   - Home/End act on the textbox (caret), not on the listbox.
  */
 test.describe("⌨️ Carte combobox — APG keyboard contract", () => {
-  test.beforeEach(async ({ page }) => {
-    await mockCarteAutocompleteAddress(page)
-  })
-
-  // Type "rue" to land on the multi-option fixture in mockCarteAutocompleteAddress.
+  // "rue" lands on the three-option fixture, fixtures/ban/search/rue.json.
   async function openListboxWithMultipleOptions(page: Page) {
     await navigateTo(page, "/carte")
     const input = page.locator(CARTE_INPUT)
