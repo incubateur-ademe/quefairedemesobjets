@@ -113,7 +113,7 @@ test.describe("🤖 Assistant et Recherche", () => {
     test.slow()
     // Check that homepage scores 1
     await navigateTo(page, `/`)
-    let sessionStorage = await getSessionStorage(page)
+    let sessionStorage = await getSessionStorage(page, "homePageView")
 
     expect(sessionStorage.homePageView).toBe("0")
 

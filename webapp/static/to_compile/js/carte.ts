@@ -3,6 +3,7 @@ import * as Turbo from "@hotwired/turbo"
 
 import { registerLazyControllers } from "./lazy_controllers"
 
+import AbTestController from "../controllers/shared/ab_test_controller"
 import CopyController from "../controllers/shared/copy_controller"
 import GenericAutocompleteController from "../controllers/shared/generic_autocomplete_controller"
 import ScrollController from "../controllers/shared/scroll_controller"
@@ -23,6 +24,8 @@ import StateController from "../controllers/assistant/state"
 
 window.stimulus = Application.start()
 
+// Eager: it must clear the frame src before Turbo loads it. PostHog stays lazy.
+stimulus.register("ab-test", AbTestController)
 stimulus.register("ss-cat-object-autocomplete", SsCatObjectAutocompleteController)
 stimulus.register("address-autocomplete", AddressAutocompleteController)
 stimulus.register("carte-address-autocomplete", CarteAddressAutocompleteController)
@@ -41,7 +44,6 @@ stimulus.register("responsive", ResponsiveController)
 
 // Loaded only on the pages that use them: they bring maplibre, PostHog and Sentry.
 registerLazyControllers(stimulus, {
-  "ab-test": () => import("../controllers/shared/ab_test_controller"),
   analytics: () => import("../controllers/shared/analytics"),
   map: () => import("../controllers/carte/map_controller"),
 })

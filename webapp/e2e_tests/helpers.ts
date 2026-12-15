@@ -487,7 +487,7 @@ export async function waitForIframeResize(page: Page, iframeId: string): Promise
 export async function getSessionStorage(page: Page, keyToWaitFor?: string) {
   if (keyToWaitFor) {
     await page.waitForFunction(
-      (keyToWaitFor) => window.sessionStorage.getItem(keyToWaitFor) !== undefined,
+      (keyToWaitFor) => window.sessionStorage.getItem(keyToWaitFor) !== null,
       keyToWaitFor,
     )
   }
