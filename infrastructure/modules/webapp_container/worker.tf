@@ -24,11 +24,10 @@ resource "scaleway_container" "worker" {
   protocol       = "http1"
 
   # db_worker runs in the foreground: if it dies the container exits and
-  # Scaleway restarts it. The probe only covers the stub listener.
+  # Scaleway restarts it. The probe only covers the stub listener: TCP, so the
+  # listener logs nothing every 30 s.
   liveness_probe {
-    http {
-      path = "/"
-    }
+    tcp               = true
     failure_threshold = 5
     interval          = "30s"
     timeout           = "10s"
