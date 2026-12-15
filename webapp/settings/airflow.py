@@ -22,6 +22,8 @@ INSTALLED_APPS = [
     "wagtail.sites",
     "wagtail.users",
     "wagtail.images",
+    # App of the WAGTAILIMAGES_IMAGE_MODEL set in settings.base
+    "sites_conformes.customimages",
     "wagtail.admin",
     "wagtail.documents",
     # Our business apps that contain the models we need
