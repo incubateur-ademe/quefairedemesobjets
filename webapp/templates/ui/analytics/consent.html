@@ -1,7 +1,16 @@
 {% load static %}
 {% if not iframe and settings.sites_conformes_content_manager.CustomScriptsSettings.use_tarteaucitron %}
 <link rel="stylesheet" href="{% static 'css/tac.css' %}">
-<script>var tarteaucitronForceExpire = 183;</script>
+{{ settings.qfdmd.ConsentSettings.banner_text|force_escape|json_script:"consent-banner-text" }}
+{{ settings.qfdmd.ConsentSettings.panel_text|force_escape|json_script:"consent-panel-text" }}
+<script>
+  var tarteaucitronForceExpire = 183;
+  {# tarteaucitron inserts these texts as HTML, hence force_escape above. #}
+  var tarteaucitronCustomText = {
+    alertBigPrivacy: JSON.parse(document.getElementById("consent-banner-text").textContent),
+    disclaimer: JSON.parse(document.getElementById("consent-panel-text").textContent),
+  };
+</script>
 <script src="{% static 'lib/tarteaucitronjs/tarteaucitron.js' %}"></script>
 <script src="{% static 'lib/tarteaucitronjs/lang/tarteaucitron.fr.js' %}"></script>
 <script>

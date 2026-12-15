@@ -1840,6 +1840,49 @@ class FormPageValidationSettings(BaseGenericSetting):
         verbose_name = "Paramètres des pages de formulaire"
 
 
+DEFAULT_CONSENT_BANNER_TEXT = (
+    "Nous mesurons la fréquentation de ce site avec PostHog, de façon anonyme "
+    "et sans cookie. En acceptant le cookie, vous nous aidez à améliorer le "
+    "service : nous comprenons mieux votre parcours d'une visite à l'autre."
+)
+DEFAULT_CONSENT_PANEL_TEXT = (
+    "Par défaut, nous mesurons la fréquentation du site avec PostHog de façon "
+    "anonyme : un identifiant temporaire est gardé dans votre navigateur le "
+    "temps de votre visite, puis effacé à la fermeture de l'onglet. Aucun "
+    "cookie n'est déposé. Si vous acceptez le cookie PostHog, cet identifiant "
+    "est conservé jusqu'à six mois : nous recueillons ainsi davantage "
+    "d'informations sur votre parcours, ce qui nous permet d'améliorer "
+    "l'expérience utilisateur."
+)
+
+
+@register_setting
+class ConsentSettings(BaseGenericSetting):
+    banner_text = models.TextField(
+        "Texte du bandeau",
+        default=DEFAULT_CONSENT_BANNER_TEXT,
+        help_text="Affiché dans le bandeau de consentement, au-dessus des boutons.",
+    )
+    panel_text = models.TextField(
+        "Texte du panneau de personnalisation",
+        default=DEFAULT_CONSENT_PANEL_TEXT,
+        help_text="Affiché en tête du panneau « Personnaliser » et de "
+        "« Gestion des cookies » dans le pied de page.",
+    )
+
+    panels = [
+        HelpPanel(
+            "Le bandeau s'affiche si tarteaucitron est activé dans "
+            "« Scripts personnalisés »."
+        ),
+        FieldPanel("banner_text"),
+        FieldPanel("panel_text"),
+    ]
+
+    class Meta:
+        verbose_name = "Consentement aux cookies"
+
+
 @register_snippet
 class ConversionImmediatePage(models.Model):
     """A page listed here converts the visitor (as in "visiteur orienté",

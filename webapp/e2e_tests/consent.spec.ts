@@ -56,6 +56,9 @@ test.describe("🍪 Consentement aux cookies", () => {
   }) => {
     await page.goto("/")
     await expect(page.locator("#tarteaucitronAlertBig")).toBeVisible()
+    await expect(page.locator("#tarteaucitronAlertBig")).toContainText(
+      "de façon anonyme et sans cookie",
+    )
     await expect.poll(() => sessionDistinctId(page)).toBeTruthy()
     expect(await posthogCookie(page)).toBeUndefined()
   })
@@ -109,6 +112,9 @@ test.describe("🍪 Consentement aux cookies", () => {
     await page.locator("#tarteaucitronManager").click()
     await expect(page.locator("#tarteaucitron")).toBeVisible()
     await expect(page.locator("#posthogqfLine")).toBeVisible()
+    await expect(page.locator("#tarteaucitron")).toContainText(
+      "un identifiant temporaire est gardé dans votre navigateur",
+    )
   })
 
   test("no banner inside an iframe", async ({ page }) => {
