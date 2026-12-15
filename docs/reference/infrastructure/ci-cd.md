@@ -80,8 +80,8 @@ The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the p
 The webapp and its django-tasks worker run as Scaleway containers (stack `webapp_container`). `cd.yml` (on `preprod`) and `deploy.yml` (on `prod`) deploy them through [\_deploy-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_deploy-webapp.yml). The **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)) does the same by hand, on `preprod` or `prod`:
 
 1. the webapp image is built and pushed;
-2. the stack is planned with the new image tag;
-3. `bin/post_deploy` (migrations) runs from the new image, with the environment the stack gives the container ([post_deploy.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/post_deploy.sh)). If it fails, nothing is applied and the running version is untouched;
+2. `bin/post_deploy` (migrations) runs from the new image in the stack's private `manage` container, with the environment the webapp gets ([post_deploy.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/post_deploy.sh)). Only that container is applied first, then `POST /run` runs `bin/post_deploy` ([manage_server.py](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/webapp/bin/manage_server.py)). If it fails, the webapp and worker are untouched. Its stdout is in the job log, its stderr in Cockpit (an error can quote a row). A private container and not a Serverless Job: Jobs cannot join a Private Network. To run it again by hand, with the image the stack last applied: `make -C infrastructure manage-run ENV=<env>`;
+3. the stack is planned with the new image tag;
 4. the plan is applied, which rolls the new image out;
 5. the gateway stack is applied with the image it already runs. It carries the webapp image as `WEBAPP_RELEASE`, so its instances are recreated and their cache starts empty.
 

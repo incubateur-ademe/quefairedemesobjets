@@ -178,3 +178,9 @@ variable "CONN_MAX_AGE" {
   type        = number
   default     = 600
 }
+
+variable "manage_enabled" {
+  description = "Private container that runs bin/post_deploy on POST /run (scripts/infrastructure/post_deploy.sh)"
+  type        = bool
+  default     = false
+}
