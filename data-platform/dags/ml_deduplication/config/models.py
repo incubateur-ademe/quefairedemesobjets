@@ -27,6 +27,10 @@ class MLDeduplicationConfig(BaseModel):
     include_sources: list[str]
     exclude_sources: list[str]
     include_acteur_types: list[str]
+    # Inclure dans le pool les acteurs INACTIF des sources candidates
+    # (include_sources): ex. acteurs OSM laissés INACTIF pour rester non
+    # publiés (carte, open data) mais dédupliqués.
+    include_inactive: bool = False
 
     # DEDUP
     # Réutilisé tel quel pour l'enrichissement des parents après inférence.
@@ -115,6 +119,12 @@ class MLDeduplicationConfig(BaseModel):
 
     @field_validator("use_legacy_suggestions", mode="before")
     def check_use_legacy_suggestions(cls, v):
+        if v is None:
+            return False
+        return v
+
+    @field_validator("include_inactive", mode="before")
+    def check_include_inactive(cls, v):
         if v is None:
             return False
         return v

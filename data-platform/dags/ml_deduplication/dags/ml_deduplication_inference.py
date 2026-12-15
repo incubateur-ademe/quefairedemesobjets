@@ -146,6 +146,10 @@ PARAMS = {
                 Attention, les candidats ainsi considérés seront comparés
                 avec toutes les sources.
 
+                ℹ️ Pour inclure aussi les acteurs INACTIF de ces sources dans
+                le pool, cocher `include_inactive` (ils resteront INACTIF,
+                donc non publiés dans la carte ni l'open data).
+
                 ℹ️ Si aucune valeur spécifiée =  tous les acteurs sont inclus
                 """,
     ),
@@ -168,6 +172,14 @@ PARAMS = {
         examples=dropdown_acteur_types,
         description_md="""**➕ INCLUSION ACTEURS**: ceux qui sont de ces types
                  (opérateur **OU/OR**)""",
+    ),
+    "include_inactive": Param(
+        False,
+        type="boolean",
+        description_md="""🔋 **INCLURE LES ACTEURS INACTIFS**: si coché, les acteurs
+                INACTIF des sources de `include_sources` sont aussi inclus dans
+                le pool de déduplication.
+                """,
     ),
     "dedup_enrich_fields": Param(
         fields_enrich,
@@ -373,6 +385,14 @@ def ml_deduplication_inference():
         # run_inference runs the image locally with docker instead of on a
         # Scaleway instance.
         "ML_DEDUPLICATION_RUN_LOCAL": "{{ '1' if params.run_locally else '0' }}",
+        # Docker network for the local inference container so it can reach the
+        # warehouse DB (compose network of the local stack). Empty otherwise:
+        # the run script only passes --network when this is non-empty.
+        # Templated at execution time (get_context is task-only, so the
+        # run_locally param is not readable at DAG parse time).
+        "ML_DEDUPLICATION_DOCKER_NETWORK": (
+            "{{ 'quefairedemesobjets_default' if params.run_locally else '' }}"
+        ),
         # GPU: when "1"/"true", run_inference passes --gpus + --device cuda so the
         # SentenceTransformer runs on the NVIDIA GPU of the instance.
         "ML_DEDUPLICATION_USE_GPU": "{{ '1' if params.use_gpu else '0' }}",
@@ -446,12 +466,20 @@ if __name__ == "__main__":
     ml_deduplication_inference_dag.test(
         run_conf={
             "dry_run": False,
-            "image_ref": "ml_deduplication_inference:dev",
-            "output_table": "ml_deduplication",
+            "use_gpu": False,
+            "image_ref": "ml-deduplication-dev",
+            "batch_size": 1000000,
+            "run_locally": True,
+            "output_table": "public.ml_deduplication",
+            "skip_cleanup": True,
             "acteurs_table": None,
+            "instance_type": "L4-2-24G",
+            "limit_acteurs": None,
             "linkage_column": None,
-            "include_sources": ["ecopae (id=252)"],
+            "exclude_sources": [],
+            "include_sources": ["osm (id=476)"],
             "model_threshold": None,
+            "include_inactive": True,
             "dedup_enrich_fields": [
                 "acteur_type",
                 "action_principale",
@@ -480,14 +508,19 @@ if __name__ == "__main__":
                 "url",
                 "ville",
             ],
-            "include_acteur_types": ["commerce (id=4)", "artisan (id=3)"],
+            "duckdb_memory_limit": "24GB",
+            "include_acteur_types": [
+                "ess (id=1)",
+                "decheterie (id=7)",
+                "ets_sante (id=8)",
+                "commerce (id=4)",
+                "artisan (id=3)",
+                "collectivite (id=2)",
+            ],
+            "use_legacy_suggestions": False,
             "dedup_enrich_keep_empty": False,
             "dedup_enrich_exclude_sources": [],
-            "dedup_enrich_priority_sources": [],
+            "dedup_enrich_priority_sources": ["osm (id=476)"],
             "dedup_enrich_keep_parent_data_by_default": True,
-            "run_locally": True,
-            "limit_acteurs": 60000,
-            "use_gpu": False,
-            "skip_cleanup": True,
         }
     )

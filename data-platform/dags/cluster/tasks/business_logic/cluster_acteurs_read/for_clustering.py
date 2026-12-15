@@ -154,6 +154,7 @@ def _cluster_acteurs_read_base(
     include_if_all_fields_filled: list[str] | None,
     est_parent: bool,
     only_active: bool = True,
+    include_inactive_source_ids: list[int] | None = None,
     limit: int | None = None,
     dtype: Any = object,
 ) -> tuple[pd.DataFrame, str]:
@@ -177,6 +178,14 @@ def _cluster_acteurs_read_base(
         include_if_all_fields_filled (list[str]): actors included
             If ALL fields are filled
 
+        only_active (bool): only keep ACTIF acteurs (see
+            include_inactive_source_ids to relax this for some sources)
+
+        include_inactive_source_ids (list[int] | None): sources whose INACTIF
+            acteurs are also included in the pool when only_active is True
+            (e.g. OSM acteurs kept INACTIF to stay unpublished but deduplicated).
+            None = no relaxation. SUPPRIME acteurs are never included.
+
         limit (int | None): maximum number of actors to select (LIMIT).
             None = no limit. Useful for quick local tests on a small sample.
 
@@ -194,6 +203,7 @@ def _cluster_acteurs_read_base(
     )
 
     django_setup_full()
+    from django.db.models import Q
     from qfdmo.models import ActeurType, Source, VueActeur
     from qfdmo.models.acteur import ActeurStatus
 
@@ -223,7 +233,19 @@ def _cluster_acteurs_read_base(
     if include_only_if_regex_matches_nom:
         query = query.filter(nom__iregex=include_only_if_regex_matches_nom)
     if only_active:
-        query = query.filter(statut=ActeurStatus.ACTIF)
+        if include_inactive_source_ids:
+            # Relax the ACTIF filter for the given sources: their INACTIF
+            # acteurs join the pool (e.g. OSM acteurs kept INACTIF to stay
+            # unpublished but deduplicated). SUPPRIME acteurs stay excluded.
+            query = query.filter(
+                Q(statut=ActeurStatus.ACTIF)
+                | Q(
+                    statut=ActeurStatus.INACTIF,
+                    source_id__in=include_inactive_source_ids,
+                )
+            )
+        else:
+            query = query.filter(statut=ActeurStatus.ACTIF)
     query = query.filter(parent_id__isnull=True)
     query = query.filter(est_parent=est_parent)
 
