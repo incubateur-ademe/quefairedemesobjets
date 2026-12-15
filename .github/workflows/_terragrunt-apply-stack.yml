@@ -21,7 +21,7 @@ on:
         required: false
         default: ""
       post_deploy:
-        description: "Run bin/post_deploy from the stack's image, between the plan and the apply (webapp only)"
+        description: "Run bin/post_deploy from the stack's image, in its private manage container, before the plan (webapp only)"
         type: boolean
         required: false
         default: false
@@ -65,12 +65,14 @@ jobs:
           fi
           echo "IMAGE_TAG=$TAG" >>"$GITHUB_ENV"
 
-      - name: Terragrunt plan
-        run: terragrunt plan -out="$RUNNER_TEMP/tfplan"
-
-      - name: Run bin/post_deploy in the new image
+      # Before the plan: it applies the manage container, which would make a
+      # saved plan stale.
+      - name: Run bin/post_deploy in the new image (manage container)
         if: inputs.post_deploy
         run: "$GITHUB_WORKSPACE/scripts/infrastructure/post_deploy.sh"
+
+      - name: Terragrunt plan
+        run: terragrunt plan -out="$RUNNER_TEMP/tfplan"
 
       - name: Terragrunt apply
         run: terragrunt apply "$RUNNER_TEMP/tfplan"
