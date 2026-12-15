@@ -21,13 +21,29 @@ const FIXTURES_DIRECTORY = path.join(import.meta.dirname, "fixtures", "ban")
 const PORT = Number(process.env.BAN_STUB_PORT ?? 8887)
 const REVERSE_MAX_DEGREES = 0.05
 
-function loadFixtures(directory) {
+interface Feature {
+  geometry: { coordinates: [longitude: number, latitude: number] }
+}
+
+interface FeatureCollection {
+  type: "FeatureCollection"
+  features: Feature[]
+}
+
+interface Fixture {
+  slug: string
+  payload: FeatureCollection
+}
+
+function loadFixtures(directory: string): Fixture[] {
   const folder = path.join(FIXTURES_DIRECTORY, directory)
   return readdirSync(folder)
     .filter((file) => file.endsWith(".json"))
     .map((file) => ({
       slug: path.basename(file, ".json"),
-      payload: JSON.parse(readFileSync(path.join(folder, file), "utf8")),
+      payload: JSON.parse(
+        readFileSync(path.join(folder, file), "utf8"),
+      ) as FeatureCollection,
     }))
     .sort((a, b) => b.slug.length - a.slug.length)
 }
@@ -35,7 +51,7 @@ function loadFixtures(directory) {
 const SEARCH_FIXTURES = loadFixtures("search")
 const REVERSE_FIXTURES = loadFixtures("reverse")
 
-function slugify(query) {
+function slugify(query: string): string {
   return query
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -44,7 +60,7 @@ function slugify(query) {
     .replace(/^-|-$/g, "")
 }
 
-function search(query) {
+function search(query: string): FeatureCollection | undefined {
   const slug = slugify(query)
   if (!slug) return undefined
   const fixture =
@@ -54,8 +70,8 @@ function search(query) {
   return fixture?.payload
 }
 
-function reverse(latitude, longitude) {
-  const distance = ({ payload }) => {
+function reverse(latitude: number, longitude: number): FeatureCollection | undefined {
+  const distance = ({ payload }: Fixture): number => {
     const [featureLongitude, featureLatitude] = payload.features[0].geometry.coordinates
     return Math.hypot(featureLatitude - latitude, featureLongitude - longitude)
   }
@@ -65,18 +81,18 @@ function reverse(latitude, longitude) {
     : undefined
 }
 
-function limited(payload, limit) {
+function limited(payload: FeatureCollection, limit: number): FeatureCollection {
   return limit > 0
     ? { ...payload, features: payload.features.slice(0, limit) }
     : payload
 }
 
 const server = createServer((request, response) => {
-  const url = new URL(request.url, `http://${request.headers.host}`)
+  const url = new URL(request.url ?? "/", `http://${request.headers.host}`)
   const params = url.searchParams
   const endpoint = url.pathname.replace(/\/$/, "")
 
-  let payload
+  let payload: FeatureCollection | undefined
   if (endpoint === "/search") {
     payload = search(params.get("q") ?? "")
   } else if (endpoint === "/reverse") {

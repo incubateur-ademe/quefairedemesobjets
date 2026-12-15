@@ -14,7 +14,7 @@ const PORT = 8888
 const BASE_URL = `http://localhost:${PORT}`
 
 // The BAN (address search and reverse geocoding) is replaced by a local stub,
-// e2e_tests/ban_stub.mjs: Django is pointed at it through BAN_API_BASE_URL and
+// e2e_tests/ban_stub.ts: Django is pointed at it through BAN_API_BASE_URL and
 // e2e_tests/fixtures.ts routes the browser's own calls to it.
 // E2E_LIVE_BAN=1 leaves Django on the real BAN, for the tests that ask for it
 // with `test.use({ liveBan: true })`.
@@ -45,7 +45,7 @@ export const config: PlaywrightTestConfig = {
   reporter: process.env.CI ? "blob" : "html",
   webServer: [
     {
-      command: "node e2e_tests/ban_stub.mjs",
+      command: "node e2e_tests/ban_stub.ts",
       port: BAN_STUB_PORT,
       reuseExistingServer: !process.env.CI,
       env: { BAN_STUB_PORT: String(BAN_STUB_PORT) },

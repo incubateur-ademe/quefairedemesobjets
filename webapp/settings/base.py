@@ -95,7 +95,7 @@ CARTE_MAX_SOLUTION_DISPLAYED = decouple.config(
 DISTANCE_MAX = decouple.config("DISTANCE_MAX", cast=int, default=30000)
 
 # The BAN geocoding API. The e2e tests point it at a local stub
-# (e2e_tests/ban_stub.mjs) so that they do not depend on the real service.
+# (e2e_tests/ban_stub.ts) so that they do not depend on the real service.
 BAN_API_BASE_URL = decouple.config(
     "BAN_API_BASE_URL", default="https://data.geopf.fr/geocodage"
 ).rstrip("/")

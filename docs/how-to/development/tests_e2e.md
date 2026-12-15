@@ -136,7 +136,7 @@ await iframe.locator('[data-testid="element"]').click();
 
 ### Recherche d'adresse : la BAN est simulée
 
-Aucun test n'appelle la vraie BAN (`data.geopf.fr/geocodage`), trop lente ou indisponible par moments. Playwright démarre à sa place `webapp/e2e_tests/ban_stub.mjs`, qui répond avec les réponses enregistrées dans `webapp/e2e_tests/fixtures/ban/` :
+Aucun test n'appelle la vraie BAN (`data.geopf.fr/geocodage`), trop lente ou indisponible par moments. Playwright démarre à sa place `webapp/e2e_tests/ban_stub.ts`, qui répond avec les réponses enregistrées dans `webapp/e2e_tests/fixtures/ban/` :
 
 - Django y est dirigé par la variable `BAN_API_BASE_URL` : la vue, le Turbo Frame et les contrôleurs Stimulus sont donc bien exécutés ;
 - les appels faits par le navigateur (formulaire, recherche de l'admin) y sont redirigés par le `test` de `webapp/e2e_tests/fixtures.ts`.
