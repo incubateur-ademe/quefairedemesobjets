@@ -13,4 +13,5 @@ provisioning.md
 ci-cd.md
 monitoring.md
 preview-environments.md
+third-party-services.md
 ```
