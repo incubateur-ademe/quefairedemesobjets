@@ -12,20 +12,30 @@ them to its own menus. That deletion is turned into a no-op: our menus are
 converted afterwards by `convert_wagtailmenus`, and the top part of the footer
 still renders a wagtailmenus flat menu.
 
-Its copy of the Wagtail images to its CustomImage runs a dozen queries per
-image: about 25 minutes for the 1,131 images of preprod, while the live
-containers cannot serve the renamed tables. It is replaced by two statements.
+Two of its data migrations work row by row, and the CI runs them far from the
+database: each query is a round trip. On preprod, they took 50 minutes of a
+54-minute post_deploy, while the live containers could not serve the renamed
+tables. They are replaced by bulk versions with the same result:
+- its copy of the Wagtail images to its CustomImage, about a dozen queries
+  per image, by two statements;
+- 0085, which saves each page and revision holding a legacy centered image on
+  its own (7,937 queries on prod data), by writes of BULK_SIZE rows (36).
 
-TODO: remove the renaming and the image copy once every environment has been
-upgraded, and the menu part once the top of the footer no longer uses
+TODO: remove the renaming and both replacements once every environment has
+been upgraded, and the menu part once the top of the footer no longer uses
 wagtailmenus.
 """
 
+import json
+from collections import defaultdict
 from importlib import import_module
 
 from bernard.management.commands.migrate import Command as BernardMigrate
 from django.core.management.color import no_style
 from django.db import connections, migrations, transaction
+from django.db.models import Q, TextField
+from django.db.models.functions import Cast
+from wagtail.fields import StreamField
 
 LEGACY_APP_LABEL = "sites_conformes_content_manager"
 APP_LABEL = "sites_conformes_core"
@@ -117,10 +127,99 @@ def copy_wagtail_images_in_bulk() -> None:
     operation.code = copy_wagtail_images
 
 
+CENTERED_IMAGE_MIGRATION = (
+    "sites_conformes.core.migrations.0085_move_centered_image_alt_to_image_block"
+)
+# Rows read and written per query: revisions weigh about 8 kB each.
+BULK_SIZE = 500
+
+
+def move_centered_image_alt(apps, schema_editor) -> None:
+    """What 0085 of sites-conformes does, writing BULK_SIZE rows per query.
+
+    Its conversion functions are reused as they are: only the reads and the
+    writes are batched.
+    """
+    legacy = import_module(CENTERED_IMAGE_MIGRATION)
+    convert = legacy.migrate_centered_image_alt
+    marker = legacy.LEGACY_CENTERED_IMAGE_MARKER
+
+    for model in apps.get_models():
+        if model._meta.proxy:
+            continue
+        stream_fields = [
+            f.name for f in model._meta.get_fields() if isinstance(f, StreamField)
+        ]
+        if not stream_fields:
+            continue
+        candidates = Q()
+        for name in stream_fields:
+            candidates |= Q(**{f"legacy_search_{name}__contains": marker})
+        queryset = (
+            model.objects.annotate(
+                **{
+                    f"legacy_search_{name}": Cast(name, TextField())
+                    for name in stream_fields
+                }
+            )
+            .filter(candidates)
+            .only("pk", *stream_fields)
+        )
+        # Only the fields that changed are written, as with its update_fields.
+        updated = defaultdict(list)
+        for instance in queryset.iterator(chunk_size=BULK_SIZE):
+            changed = []
+            for name in stream_fields:
+                raw_data = list(getattr(instance, name).raw_data)
+                if convert(raw_data):
+                    setattr(instance, name, raw_data)
+                    changed.append(name)
+            if changed:
+                updated[tuple(changed)].append(instance)
+        for fields, instances in updated.items():
+            model.objects.bulk_update(instances, fields, batch_size=BULK_SIZE)
+
+    revision = apps.get_model("wagtailcore", "Revision")
+    revisions = (
+        revision.objects.annotate(content_text=Cast("content", TextField()))
+        .filter(content_text__contains=marker)
+        .values_list("pk", "content")
+    )
+    updated = []
+    for pk, content in revisions.iterator(chunk_size=BULK_SIZE):
+        changed = False
+        for key, value in content.items():
+            if not (isinstance(value, str) and value.startswith("[")):
+                continue
+            try:
+                stream_data = json.loads(value)
+            except ValueError:
+                continue
+            if convert(stream_data):
+                content[key] = json.dumps(stream_data)
+                changed = True
+        if changed:
+            updated.append(revision(pk=pk, content=content))
+        if len(updated) == BULK_SIZE:
+            revision.objects.bulk_update(updated, ["content"])
+            updated = []
+    revision.objects.bulk_update(updated, ["content"])
+
+    # No translation source of ours holds the marker: kept as it is.
+    legacy.migrate_translation_sources(apps, schema_editor)
+
+
+def move_centered_image_alt_in_bulk() -> None:
+    """Swap the row by row data migration 0085 for move_centered_image_alt."""
+    (operation,) = import_module(CENTERED_IMAGE_MIGRATION).Migration.operations
+    operation.code = move_centered_image_alt
+
+
 class Command(BernardMigrate):
     def handle(self, *args, **options):
         keep_wagtailmenus_entries()
         copy_wagtail_images_in_bulk()
+        move_centered_image_alt_in_bulk()
         renamed = rename_legacy_content_manager(connections[options["database"]])
         if renamed:
             self.stdout.write(
