@@ -310,8 +310,10 @@ if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = DEBUG
 
 
+# Warnings are logged in production too: they reach the container logs, which
+# Grafana reads (errors alone left the webapp logs almost empty).
 LOGLEVEL = decouple.config(
-    "LOGLEVEL", default="info" if DEBUG else "error", cast=str
+    "LOGLEVEL", default="info" if DEBUG else "warning", cast=str
 ).upper()
 
 LOGGING = {
