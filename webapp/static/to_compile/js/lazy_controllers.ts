@@ -36,5 +36,8 @@ export function registerLazyControllers(
     attributes: true,
     attributeFilter: ["data-controller"],
   })
-  loadUsedControllers()
+  // Not synchronously: Parcel fills in its table of chunk file names after the
+  // entry module has run, so an import() started now would request the chunk
+  // by its internal id (e.g. /static/8Ef4c) and get a 404.
+  queueMicrotask(loadUsedControllers)
 }

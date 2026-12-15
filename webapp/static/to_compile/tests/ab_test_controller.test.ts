@@ -102,6 +102,15 @@ describe("AbTestController", () => {
     expect(frame.getAttribute("src")).toBe(CONTROL_SRC)
   })
 
+  it("keeps src cleared until the feature flags are resolved", async () => {
+    onFeatureFlags.mockImplementation(() => {})
+    const frame = setupFrame()
+    startStimulus()
+    await flush()
+
+    expect(frame.hasAttribute("src")).toBe(false)
+  })
+
   it("does nothing when src attribute is missing", async () => {
     document.body.innerHTML = `<turbo-frame
       id="carte"
