@@ -8,14 +8,14 @@ dependencies = [
   "apache-airflow-providers-fab>=3.7.0",
   "apache-airflow-providers-postgres>=6.8.0,<7",
   "apache-airflow-providers-standard>=1.15.0",
-  "apache-airflow==3.3.1",
+  "apache-airflow==3.3.2",
   "boto3>=1.43.36",
   "dbt-core>=1.11.11,<2",
   "dbt-postgres>=1.10.2,<2",
   "fuzzywuzzy>=0.18.0,<0.19",
   "numpy>=1.26.0,<2",
   "pandas<2.2",
-  "pyarrow>=23.0.1",
+  "pyarrow>=23.0.1,<26",
   "python-decouple~=3.8",
   "python-levenshtein>=0.27.1,<0.28",
   "scikit-learn==1.9.0",
@@ -29,6 +29,9 @@ dependencies = [
 # Full app graph (qfdmo → qfdmd, Wagtail CMS, etc.): required for migrate in django_db tests.
 # Airflow continues to use settings.airflow via django_setup_full() / env outside pytest.
 DJANGO_SETTINGS_MODULE = "settings.test"
+# --ds outranks the DJANGO_SETTINGS_MODULE env var (settings.dev in the Compose
+# webapp service), which would otherwise override the ini setting above.
+addopts = "--ds=settings.test"
 
 [tool.ruff]
 exclude = [
@@ -82,6 +85,8 @@ webapp-quefairedemesobjetsetdechets = { workspace = true }
 [tool.sqlfluff.core]
 templater = "dbt"
 dialect = "postgres"
+# dbt base models often use SELECT * from sources/refs; column count is known at runtime only.
+exclude_rules = "ambiguous.column_count"
 
 [tool.sqlfluff.templater.jinja]
 apply_dbt_builtins = true

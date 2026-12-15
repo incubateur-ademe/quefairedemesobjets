@@ -31,8 +31,8 @@ succession_chain AS (
         date_lien_succession,
         transfert_siege,
         continuite_economique,
-        ARRAY[siret_predecesseur]::varchar [] AS visited,
-        1                                     AS profondeur
+        ARRAY[siret_predecesseur]::varchar[] AS visited,
+        1                                    AS profondeur
     FROM base_links
 
     UNION ALL
@@ -50,8 +50,8 @@ succession_chain AS (
             AS transfert_siege,
         sc.continuite_economique AND bl.continuite_economique
             AS continuite_economique,
-        sc.visited || bl.siret_predecesseur                     AS visited,
-        sc.profondeur + 1                                       AS profondeur
+        sc.visited || bl.siret_predecesseur AS visited,
+        sc.profondeur + 1                   AS profondeur
     FROM succession_chain AS sc
     INNER JOIN base_links AS bl
         ON sc.siret_successeur = bl.siret_predecesseur

@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/incubateur-ademe/waf-base/main/policy/waf.schema.json
+version: 1
+rate_limits:
+  # Une seule limite par IP, au plafond de l'inventaire (100 requêtes/s en moyenne) :
+  # le site culmine à environ 2000 requêtes/min tous visiteurs confondus. La fenêtre
+  # de 10 s laisse passer les rafales d'un chargement de page ou de carte.
+  # Plafond : defaults.ceilings de https://github.com/incubateur-ademe/waf-base/blob/main/inventaire.yaml
+  default: { events: 1000, window: 10s }

@@ -1,5 +1,5 @@
 {% extends "dsfr/footer.html" %}
-{% load menu_tags wagtail_cache %}
+{% load menu_tags wagtail_cache wagtail_dsfr_menus_tags %}
 
 {% block footer_top %}
 <div class="fr-footer__top">
@@ -18,7 +18,7 @@
 {% block footer_links %}
 {% if request %}
 {% wagtailcache None FRAGMENT_CACHE_KEYS.footer_links %}
-{% flat_menu handle="footer_assistant" template="ui/components/footer/footer-menu.html" %}
+{% footer_bottom_menu %}
 {% endwagtailcache %}
 {% endif %}
 

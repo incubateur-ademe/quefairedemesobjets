@@ -132,8 +132,9 @@ export function useReviewFilterFields(cohorteId: number) {
   })
 }
 
-/** Page of groupes. Never refetched after a decision: the cache is patched in
- * place so that decided groupes stay on screen until the list changes. */
+/** Page of groupes. After a decision, the cache is patched in place so that
+ * decided groupes stay on screen until the list changes; a list « à valider
+ * uniquement » is reloaded once they have left it (`refillAvaliderLists`). */
 export function useGroupesPage(
   cohorteId: number,
   params: GroupesParams,
@@ -204,8 +205,8 @@ export function useAnnuaireEntreprise(
   })
 }
 
-/** Page of lignes: references to lignes, found in their groupes. Never refetched
- * after a decision, like the pages of groupes. */
+/** Page of lignes: references to lignes, found in their groupes. Patched after
+ * a decision like the pages of groupes. */
 export function useLignesPage(
   cohorteId: number,
   params: GroupesParams,

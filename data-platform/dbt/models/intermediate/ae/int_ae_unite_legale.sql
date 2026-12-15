@@ -10,7 +10,7 @@ Notes:
 
 WITH cleaned AS (
     SELECT
-        {{ target.schema }}.udf_ae_string_cleanup(siren)               AS siren,
+        {{ target.schema }}.udf_ae_string_cleanup(siren) AS siren,
         {{ target.schema }}.udf_ae_string_cleanup(activite_principale)
             AS activite_principale,
         {{ target.schema }}.udf_ae_string_cleanup(etat_administratif)
@@ -29,7 +29,7 @@ WITH cleaned AS (
             AS prenom_usuel,
         {{ target.schema }}.udf_ae_string_cleanup(pseudonyme)
             AS pseudonyme,
-        {{ target.schema }}.udf_ae_string_cleanup(nom)                 AS nom,
+        {{ target.schema }}.udf_ae_string_cleanup(nom)   AS nom,
         {{ target.schema }}.udf_ae_string_cleanup(nom_usage)
             AS nom_usage
     FROM {{ ref('base_ae_unite_legale') }}

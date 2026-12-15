@@ -1,11 +1,22 @@
 from django.contrib.auth.models import Permission
 from django.urls import path, reverse
+from sites_conformes.dashboard.wagtail_hooks import UserbarPageAPILinkItem
 from wagtail import hooks
 from wagtail.admin.action_menu import ActionMenuItem
 from wagtail.log_actions import LogFormatter
 
 from qfdmd.models import ProduitPage
 from qfdmd.views import ProduitsViewSetGroup, generate_consignes
+
+
+@hooks.register("construct_wagtail_userbar", order=1)
+def remove_page_api_link_item(request, items, page):
+    """Drop the userbar link of sites-conformes to the Wagtail API.
+
+    We do not serve that API: reversing its URL fails every page an editor
+    opens while logged in.
+    """
+    items[:] = [item for item in items if not isinstance(item, UserbarPageAPILinkItem)]
 
 
 @hooks.register("register_permissions")

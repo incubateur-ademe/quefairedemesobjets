@@ -18,6 +18,8 @@ When a Pull Request is created, updated or marked as ready for review (events `o
 
 One reusable workflow runs per app: **🌐 Webapp** ([ci-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-webapp.yml)), **📊 Data platform** ([ci-data-platform.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-data-platform.yml)), **🧐 Revue** ([ci-revue.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-revue.yml)) and **🏗️ Infrastructure** ([ci-infrastructure.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/ci-infrastructure.yml)). They run in parallel and always to the end, so a pull request shows all its failures at once, and `✅ CI` fails if one of them fails.
 
+**🏗️ Infrastructure** also covers the nginx configuration: `make nginx-check` renders `servers.conf.erb` in each mode it serves (local, gateway) and runs `nginx -t` on each rendering. `make nginx-gateway-test` builds the gateway image and tests it serving the webapp against a fake Scaleway edge (`nginx/tests/compose.yml`).
+
 A Pull Request does not deploy to `preprod`. The optional preview ([preview-up.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/preview-up.yml)) is triggered by the `preview` label. It is a separate workflow: it does not wait for CI, and a CI failure does not stop it.
 
 Draft pull requests run no CI or E2E: they start when the pull request is marked as ready for review, and converting a pull request to draft cancels what is running.
@@ -30,9 +32,17 @@ To avoid this, open a stack as drafts, then mark its pull requests as ready: `gh
 
 When the top pull request is closed without merging, the new top keeps its skipped checks until its next push.
 
-On a Pull Request, only the apps matching the changed files run, the others being skipped by `review.yml`: [ci-areas.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/ci-areas.yml) maps files to areas for `dorny/paths-filter`, and an unrecognised file runs everything. In a stack, files are compared with the stack base, so the top pull request covers the whole stack. A webapp change also runs the data platform jobs, as the DAGs import the webapp, but not the other way round. `ml_deduplication` runs no CI job. Everything runs on `main`.
+On a Pull Request, only the apps matching the changed files run, the others being skipped by `review.yml`: [ci-areas.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/ci-areas.yml) maps files to areas for `dorny/paths-filter`, and an unrecognised file runs everything. In a stack, files are compared with the stack base, so the top pull request covers the whole stack. A webapp change also runs the data platform jobs, as the DAGs import the webapp, but not the other way round.
+`ml_deduplication` has no CI job in `review.yml`: its image is built separately, on pushes touching `ml_deduplication/**` and on releases, by the `🐳 ML inference image` workflow (see [ML Deduplication](../data-platform/ml-deduplication.md)). Everything runs on `main`.
 
 The required check is `✅ CI`: it fails if a CI job failed or was cancelled, and passes if they were skipped. Requiring the jobs themselves would let a pull request merge with a failed linter, as a skipped job counts as passed.
+
+Trivy looks for `HIGH` and `CRITICAL` vulnerabilities that have a fix, in two places:
+
+- **Lockfiles**, on a pull request that changes one (`🔍 Trivy lockfiles` in `review.yml`). The job fails when it finds one, but it is not part of `✅ CI`: the pull request shows it in red and can still be merged.
+- **Docker images**, before their push, for Airflow and ML inference ([trivy-scan-and-push](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/actions/trivy-scan-and-push/action.yml)). This one blocks: an image with a vulnerability is not pushed, so it is not deployed. The webapp image of previews is not scanned.
+
+An accepted vulnerability goes in [.trivyignore](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.trivyignore), with an expiry date.
 
 Python tests run on 4 pytest-xdist workers, against PostgreSQL in memory. Migrations are the slowest part of a test run and each worker would replay them, so [prepare-test-databases](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/actions/prepare-test-databases/action.yml) restores a dump cached on `uv.lock` and the migrations, then clones it per worker. A pull request that changes either migrates once per job, until `main` has saved the new dump.
 
@@ -46,6 +56,7 @@ graph TD
     B --> F[Revue]
     B --> H[Infrastructure]
     B --> E[E2E<br/>with the frontend label<br/>or a change in .github]
+    B --> T[Trivy lockfiles<br/>not required]
     C --> G[CI, the required check]
     D --> G
     F --> G
@@ -56,7 +67,7 @@ graph TD
 
 When a Pull Request is merged into the `main` branch, the **🌚 Main to preprod** workflow ([cd.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/cd.yml)) is triggered.
 
-Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and both deployments succeeded.
+Deployment to `preprod` does not wait for CI, and a CI failure does not stop it. CI runs in parallel, as on a pull request. The draft release is only updated when CI and the Airflow and nginx gateway deployments succeeded.
 
 A new commit on `main` cancels only the checks of the previous one. Deployments are never cancelled: they queue per target, and a newer pending one replaces an older pending one, so the last commit gets deployed.
 
@@ -64,19 +75,46 @@ Airflow and the nginx gateway are deployed by applying their Terragrunt stack (`
 
 The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the project: read and write on the `lvao-terraform-state` bucket, `SecretManagerReadOnly` and `SecretManagerSecretAccess`, and the rights to manage the containers. The Terraform state has no lock: the workflows queue the applies of a stack, and a manual apply must not run during a deployment.
 
+### Webapp on Scaleway
+
+The webapp and its django-tasks worker run as Scaleway containers (stack `webapp_container`). `cd.yml` (on `preprod`) and `deploy.yml` (on `prod`) deploy them through [\_deploy-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_deploy-webapp.yml). The **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)) does the same by hand, on `preprod` or `prod`:
+
+1. the webapp image is built and pushed;
+2. the stack is planned with the new image tag;
+3. `bin/post_deploy` (migrations) runs from the new image, with the environment the stack gives the container ([post_deploy.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/post_deploy.sh)). If it fails, nothing is applied and the running version is untouched;
+4. the plan is applied, which rolls the new image out;
+5. the gateway stack is applied with the image it already runs. It carries the webapp image as `WEBAPP_RELEASE`, so its instances are recreated and their cache starts empty.
+
 ### CD workflow flow
 
 ```mermaid
 graph TD
     A[Push on main] --> C[CI of each app]
     A --> W{Confirm deployment to preprod?}
-    W -->|Yes| F[Webapp deployment]
     W -->|Yes| G[Build Airflow images and apply the airflow_containers stack]
+    W -->|Yes| N[Build the gateway image and apply the nginx_containers stack]
     A --> E[E2E tests]
     C --> H[Update of the draft release]
-    F --> H
     G --> H
+    N --> H
 ```
+
+### Hotfix
+
+A pull request labeled `hotfix` gets its draft release as soon as it is merged: the **🔢 Release Hotfix** job of `cd.yml` does not wait for CI nor for the deployments to `preprod`, which go on in parallel. The release can then be published at once to deploy to production (see below).
+
+- The label must be on the pull request when it is merged: it is read from the merged pull request of the pushed commit.
+- The pull request still needs its required checks to be merged.
+- Production then runs code that `preprod` may not have received yet, and that CI has not checked on `main`.
+
+#### Releasing a hotfix
+
+1. Label the pull request `hotfix` before merging it.
+2. List what `main` holds since the last release: the current draft release, or the comparison of the last tag with `main`.
+3. Revert on `main` every pull request that must not reach production yet.
+4. Merge the hotfix, check the draft release, then publish it.
+
+⚠️ The release holds every pull request merged since the previous one, not only the hotfix. What is on `main` should normally be fit for production: a pull request that is not must be reverted on `main` before the release is published, and reopened afterwards.
 
 ## Publishing a release
 
@@ -107,23 +145,26 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 **Actions performed**:
 
 - Restore the production database to preproduction
-- Run migrations in a one-off container
+- Run migrations, through [webapp_run.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/webapp_run.sh) against preprod
 - Reset the suggestions table
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)
 
-### Dependabot
+### Renovate
 
-The `dependabot.yml` file configures automatic dependency updates.
+The `renovate.json` file configures automatic dependency updates, opened by the
+[Renovate](https://github.com/apps/renovate) GitHub App, hosted by Mend.
 
-**Schedule**: Every Tuesday at 06:00 UTC
+**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 7 days old
 
-**Ecosystems monitored**:
+**Managers**:
 
-- **uv**: Python dependencies (weekly)
-- **npm**: JavaScript dependencies (weekly, grouped by categories: parcel, jest, eslint)
-- **GitHub Actions**: Actions used in the workflows (weekly)
-- **Terraform**: Terraform modules in `/infrastructure` (weekly)
+- **pep621**: Python dependencies of the uv workspace
+- **npm**: JavaScript dependencies (grouped by categories: parcel, jest, eslint…)
+- **GitHub Actions**: Actions used in the workflows
+- **Terraform**: Terraform providers and modules in `/infrastructure`
+
+Pending and ignored updates are listed in the "Dependency Dashboard" issue.
 
 ### Documentation publication
 

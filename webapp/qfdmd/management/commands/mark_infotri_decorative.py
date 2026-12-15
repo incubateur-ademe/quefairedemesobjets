@@ -12,8 +12,8 @@ class Command(BaseCommand):
         "Coche « image décorative » sur toutes les images infotri existantes "
         "(ProduitPage et leurs révisions). Idempotent.\n"
         "Reprise ponctuelle des données existantes : à lancer à la main via "
-        "`scalingo --app <app> run 'cd webapp && python manage.py "
-        "mark_infotri_decorative'`, pas au déploiement."
+        "`scripts/infrastructure/webapp_run.sh python manage.py "
+        "mark_infotri_decorative`, pas au déploiement."
     )
 
     def handle(self, *args, **options):

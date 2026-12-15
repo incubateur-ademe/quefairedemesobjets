@@ -4,7 +4,7 @@
 
 On utilise **uv** avec un **workspace unique** à la racine du repo (un seul `uv.lock`).
 
-Dépendances de production : chaque membre (`webapp/`, `data-platform/`) déclare les siennes dans son propre `pyproject.toml`. Le projet racine dépend du membre webapp pour que le buildpack Scalingo (`uv sync --locked --no-default-groups`) installe uniquement la webapp.
+Dépendances de production : chaque membre (`webapp/`, `data-platform/`) déclare les siennes dans son propre `pyproject.toml`. Le projet racine dépend du membre webapp : `uv sync` seul installe donc la webapp, sans data-platform.
 
 Dépendances de développement : toutes centralisées dans le `pyproject.toml` racine, réparties en groupes sémantiques :
 
@@ -20,7 +20,7 @@ Pour installer en local (depuis la racine du repo) :
 
 ```sh
 uv sync --all-packages --all-groups   # tout installer (webapp + data-platform + groupes)
-uv sync --group dev                   # webapp + groupe dev (défaut Scalingo-compatible)
+uv sync --group dev                   # webapp + groupe dev
 uv sync --all-packages --group dev    # webapp + data-platform + groupe dev (tests CI)
 ```
 
@@ -44,13 +44,9 @@ Cooldown : `exclude-newer = "7 days"` dans le `pyproject.toml` racine empêche u
 exclude-newer-package = { <package> = false }
 ```
 
-### Déploiement Scalingo (webapp)
+### Image de production (webapp)
 
-Le déploiement se fait **depuis la racine du monorepo** (pas de `PROJECT_DIR`). Le buildpack Python voit le `uv.lock` racine et exécute `uv sync --locked --no-default-groups`, ce qui installe le membre webapp via la dépendance déclarée dans le `pyproject.toml` racine.
-
-Le frontend est construit via le `package.json` racine (`npm --prefix webapp`). `data-platform/`, `docs/` et `infrastructure/` sont exclus du build final via [`.slugignore`](../../../.slugignore).
-
-**Ops** : la variable d’environnement Scalingo `PROJECT_DIR` ne doit **pas** être définie sur les apps webapp (preprod/prod).
+L'image de la webapp est construite depuis la racine du monorepo par [`webapp/Dockerfile`](../../../webapp/Dockerfile) : `uv sync --project webapp --frozen --no-dev` pour Python, `npm ci -w webapp -w webapp/revue-front` puis le build des deux workspaces pour le frontend. Seuls les fichiers dont elle a besoin y sont copiés.
 
 ## Dépendances Javascript
 

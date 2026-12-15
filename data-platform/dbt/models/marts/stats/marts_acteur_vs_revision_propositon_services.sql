@@ -86,14 +86,14 @@ FROM (
         identifiant_unique,
         action_id,
         souscategorieobjet_id,
-        'acteur' AS source
+        'acteur' AS source -- noqa: RF04
     FROM diff_acteur_minus_revision
     UNION
     SELECT
         identifiant_unique,
         action_id,
         souscategorieobjet_id,
-        'revision' AS source
+        'revision' AS source -- noqa: RF04
     FROM diff_revision_minus_acteur
 ) AS u
 ORDER BY identifiant_unique, action_id, souscategorieobjet_id

@@ -11,10 +11,9 @@ from modelcluster.contrib.taggit import ClusterTaggableManager
 from modelcluster.fields import ParentalManyToManyField
 from modelsearch import index
 
-# Update when migrating to v4
-from sites_conformes.content_manager.abstract import SitesFacilesBasePage
-from sites_conformes.content_manager.blocks.badges_tags import badge_level_choices
-from sites_conformes.content_manager.models import ContentPage
+from sites_conformes.core.abstract import SitesFacilesBasePage
+from sites_conformes.core.blocks.badges_tags import badge_level_choices
+from sites_conformes.core.models import AbstractContentPage
 from taggit.models import ItemBase, TagBase, TaggedItemBase
 from wagtail.admin.forms import WagtailAdminPageForm
 from wagtail.admin.panels import (
@@ -26,6 +25,7 @@ from wagtail.admin.panels import (
     PageChooserPanel,
     TabbedInterface,
 )
+from wagtail.api import APIField
 from wagtail.contrib.settings.models import BaseGenericSetting, register_setting
 from wagtail.fields import RichTextField, StreamField
 from wagtail.images.blocks import ImageBlock
@@ -196,7 +196,7 @@ class LegacyProduitIndexPage(CompiledFieldMixin, Page):
 
 
 class ProduitIndexPage(SitesFacilesBasePage):
-    template = "sites_conformes_content_manager/content_page.html"
+    template = "sites_conformes_core/content_page.html"
     subpage_types = ["qfdmd.produitpage"]
     body = StreamField(
         STREAMFIELD_COMMON_BLOCKS,
@@ -206,6 +206,30 @@ class ProduitIndexPage(SitesFacilesBasePage):
 
     class Meta:
         verbose_name = "Index des familles & produits"
+
+
+class ContentPage(AbstractContentPage):
+    """Replaces the content page of sites-conformes (``SF_CONTENTPAGE_MODEL``).
+
+    Same page, with our own blocks (carte, consignes, liens…) in the body.
+    """
+
+    body = StreamField(
+        STREAMFIELD_COMMON_BLOCKS,
+        blank=True,
+        collapsed=True,
+    )
+    tags = ClusterTaggableManager(through="TagContentPage", blank=True)
+
+    content_panels = AbstractContentPage.content_panels + [FieldPanel("tags")]
+    api_fields = AbstractContentPage.api_fields + [APIField("tags")]
+
+    class Meta:
+        verbose_name = "Page de contenu"
+
+
+class TagContentPage(TaggedItemBase):
+    content_object = ParentalKey(ContentPage, related_name="contentpage_tags")
 
 
 class HomePage(ContentPage):

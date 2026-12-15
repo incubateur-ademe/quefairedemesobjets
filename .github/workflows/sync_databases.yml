@@ -11,8 +11,6 @@ on:
   - cron: "0 0 * * SUN"
 
 env:
-  DUPLICATE_API_TOKEN: ${{ secrets.DUPLICATE_API_TOKEN }}
-  PREPROD_APP: ${{ secrets.SCALINGO_PREPROD_APP }}
   S3_HOST: https://s3.fr-par.scw.cloud
   S3_PREPROD_BUCKET: ${{ secrets.LVAO_S3_PREPROD_BUCKET }}
   S3_PRODUCTION_BUCKET: ${{ secrets.LVAO_S3_PRODUCTION_BUCKET }}
@@ -38,11 +36,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
-      - name: Install Scalingo CLI
-        run: |
-          curl -O https://cli-dl.scalingo.com/install && bash install
-      - name: Login Scalingo CLI
-        run: scalingo login --api-token "${DUPLICATE_API_TOKEN}"
       - name: Use Scaleway CLI
         uses: scaleway/action-scw@2e34a1eb35cf3cac627f24643a101fea269cbd83
         with:
@@ -58,9 +51,16 @@ jobs:
           USE_LATEST_BACKUP: ${{ inputs.use_latest_backup }}
         run: |
           DB_URL=${PREPROD_DB_WEBAPP_DSN} make -e db-restore-preprod-from-prod
+      - uses: ./.github/actions/setup-terragrunt
+      # In the running preprod image, with the environment of its containers
       - name: Run post-restore Django commands
+        working-directory: infrastructure/environments/preprod/webapp_container
+        env:
+          SCW_DEFAULT_REGION: fr-par
+          TG_NON_INTERACTIVE: "true"
         run: |
-          scalingo --app ${PREPROD_APP} run "cd webapp && python manage.py migrate && python manage.py reinitialize_suggestions && python manage.py create_remote_db_server"
+          "$GITHUB_WORKSPACE/scripts/infrastructure/webapp_run.sh" bash -c \
+            "python manage.py migrate && python manage.py reinitialize_suggestions && python manage.py create_remote_db_server"
 
   sync_prod_to_preprod_s3:
     name: 🪣 Copy prod S3 bucket to preprod

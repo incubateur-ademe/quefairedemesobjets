@@ -50,7 +50,7 @@ with DAG(
             description_md="📦 Nom du fichier téléchargé",
         ),
         "data_endpoint": Param(
-            "https://datanova.laposte.fr/data-fair/api/v1/datasets/laposte-hexasmal/raw",
+            "https://data.laposte.fr/data-fair/api/v1/datasets/laposte-hexasmal/raw",
             type="string",
             description_md="📥 URL pour télécharger les données",
         ),

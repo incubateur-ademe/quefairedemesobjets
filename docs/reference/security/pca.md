@@ -15,16 +15,16 @@ Mesures préventives et dispositifs permettant de **maintenir le service en fonc
 
 ## Haute disponibilité native
 
-### Webapp Django (Scalingo `osc-fr1`)
+### Webapp Django (Scaleway Serverless Containers `fr-par`)
 
-| Mécanisme                                               | Détail                                                                                                                               |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Gunicorn multi-workers**                              | Plusieurs workers servent les requêtes en parallèle derrière nginx local (`bin/start`).                                              |
-| **Worker django-tasks**                                 | Container Scalingo `worker` (`manage.py db_worker`) traite les actions admin lourdes enqueueées en base. Indépendant du trafic HTTP. |
-| **nginx Scalingo (cache)**                              | Couche de cache devant Gunicorn (`servers.conf.erb`) absorbe les pics de trafic anonymes. Bypass via cookie `logged_in`.             |
-| **WhiteNoise + `CompressedManifestStaticFilesStorage`** | Statiques servis directement par l'app, indépendants d'un CDN tiers.                                                                 |
-| **Cache applicatif en base**                            | `DatabaseCache` (table `qf_django_cache`) — pas de dépendance Redis à maintenir.                                                     |
-| **Scalabilité horizontale Scalingo**                    | Possibilité d'augmenter le nombre de containers `web` à la demande depuis l'interface Scalingo.                                      |
+| Mécanisme                                               | Détail                                                                                                                                                                           |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plusieurs containers webapp**                         | En prod, 2 à 4 containers (`min_scale` / `max_scale` de la stack `webapp_container`), chacun avec Gunicorn multi-workers.                                                        |
+| **Worker django-tasks**                                 | Container `lvao-{env}-worker` (`manage.py db_worker`) traite les actions admin lourdes enqueueées en base. Indépendant du trafic HTTP.                                           |
+| **Gateway nginx (cache)**                               | Couche de cache devant la webapp (`servers.conf.erb`), absorbe les pics de trafic anonymes. Bypass via cookie `logged_in`.                                                       |
+| **WhiteNoise + `CompressedManifestStaticFilesStorage`** | Statiques servis directement par l'app, indépendants d'un CDN tiers.                                                                                                             |
+| **Cache applicatif en base**                            | `DatabaseCache` (table `qf_django_cache`) — pas de dépendance Redis à maintenir.                                                                                                 |
+| **Déploiement sans coupure**                            | `bin/post_deploy` tourne avant le déploiement de la nouvelle image : s'il échoue, la version en service reste en place ([CI/CD](../infrastructure/ci-cd.md#webapp-on-scaleway)). |
 
 ### Bases de données (Scaleway RDB PostgreSQL 16)
 
@@ -114,13 +114,12 @@ Toute l'infra Scaleway est décrite dans `infrastructure/` (OpenTofu + Terragrun
 | Rôle                     | Responsabilité PCA                                                                                          |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | **Équipe produit / dev** | Surveillance Mattermost / Sentry, déclenchement d'un rollback ou d'un re-run de DAG, communication interne. |
-| **Scaleway**             | SLA infra (RDB HA, S3, Container Registry, CaaS).                                                           |
-| **Scalingo**             | SLA hébergement webapp.                                                                                     |
+| **Scaleway**             | SLA infra (RDB HA, S3, Container Registry, CaaS : webapp, gateway, Airflow).                                |
 | **GitHub**               | Disponibilité du code, des Actions CI/CD et de la documentation.                                            |
 
 ## Limites connues
 
 - **Pas de VPC** : exposition publique des bases et containers, mitigée par `sslmode=require` et credentials forts ([`network.md`](network.md)).
 - **Pas de Redis** : le cache applicatif est en base — saturation possible de `qf_django_cache` à surveiller via Cockpit.
-- **Dépendance région unique** : prod et preprod sont toutes deux en région `fr-par` / `osc-fr1`. Les sauvegardes cross-region offrent une couverture en cas de sinistre régional (voir [PRA](pra.md)), mais pas de bascule chaud automatique.
+- **Dépendance région unique** : prod et preprod sont toutes deux en région `fr-par`. Les sauvegardes cross-region offrent une couverture en cas de sinistre régional (voir [PRA](pra.md)), mais pas de bascule chaud automatique.
 - **RTO/RPO formels non contractualisés** : objectifs cibles documentés dans le [PRA](pra.md).

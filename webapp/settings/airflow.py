@@ -28,7 +28,6 @@ INSTALLED_APPS = [
     "core",
     "qfdmo",
     "data",
-    "django_tasks",
     "django_tasks_db",
 ]
 

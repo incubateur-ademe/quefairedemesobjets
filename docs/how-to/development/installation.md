@@ -11,7 +11,6 @@ Optionnel, selon ce que vous faites :
 - node 24 sur la machine, pour lancer les tests end-to-end Playwright (`mise` ou `asdf` lisent `.tool-versions`)
 - [uv](https://docs.astral.sh/uv/) sur la machine, pour les hooks de pre-commit et l'autocomplétion de l'éditeur
 - Le client Scaleway, en suivant [les instructions de Scaleway](https://www.scaleway.com/en/docs/scaleway-cli/quickstart/), pour copier la base de production
-- Le client Scalingo, en suivant [les instructions de Scalingo](https://doc.scalingo.com/platform/cli/start)
 - [OpenTofu](https://opentofu.org/docs/intro/install/) et [Terragrunt](https://terragrunt.gruntwork.io/docs/getting-started/install/), pour l'infrastructure
 
 ### Technologies
@@ -38,11 +37,10 @@ Plateforme data :
 CI/CD:
 
 - Github
-- Dependabot
+- Renovate
 
 Administration:
 
-- Scalingo
 - Scaleway
 - Sentry
 
@@ -110,7 +108,7 @@ Les cibles de `webapp/Makefile` s'exécutent dans les conteneurs. `make DOCKER= 
 
 `.tool-versions`, à la racine, est le seul endroit où elles sont écrites. `make` les lit et les passe à la construction des images, la CI fait de même. Les images se construisent donc avec `make up`, pas avec `docker compose build` seul.
 
-Pour changer de version : modifier `.tool-versions` (et `.python-version` tant que Scalingo, seul à le lire encore, est en service), puis `make up`.
+Pour changer de version : modifier `.tool-versions`, puis `make up`.
 
 ### Dépendances à jour
 
@@ -190,9 +188,12 @@ accéder à l'interface d'Airflow en local [http://localhost:8080](http://localh
 
 ### Tester la plateforme Data
 
-Tests Python des DAGs (pytest), depuis la racine du repo :
+Tests Python des DAGs (pytest), depuis la racine du repo. Comme pour la webapp, ils tournent dans le service `webapp` :
 
 ```sh
-uv sync --all-packages --group dev
 make -C data-platform dags-test
 ```
+
+Le lint SQL (`make -C data-platform check-format`) démarre l'entrepôt `warehouse-db` : le templater dbt de SqlFluff s'y connecte. Il faut aussi avoir installé les paquets dbt une fois (`docker compose run --rm -w /app/data-platform/dbt webapp uv run dbt deps`).
+
+Pour tout lancer sur la machine plutôt que dans Docker : `uv sync --all-packages --group dev`, puis `make -C data-platform DOCKER= SQLFLUFF_DOCKER= dags-test`.

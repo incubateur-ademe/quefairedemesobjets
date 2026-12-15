@@ -51,7 +51,6 @@ class RequestEnhancementMiddleware:
         self._set_logged_in_cookie(request, response)
         # Pages render differently in an iframe: nginx caches each version apart.
         patch_vary_headers(response, ["Sec-Fetch-Dest"])
-        self._cleanup_vary_header(response)
 
         return response
 
@@ -174,18 +173,3 @@ class RequestEnhancementMiddleware:
         browsers when a request is made from within an iframe.
         """
         request.iframe = request.headers.get("Sec-Fetch-Dest") == "iframe"
-
-    @staticmethod
-    def _cleanup_vary_header(response):
-        """Remove 'Cookie' from the Vary header so nginx can cache without
-        fragmenting by every cookie value."""
-        vary_header = response.headers.get("Vary", "")
-        cleaned = [
-            v.strip()
-            for v in vary_header.split(",")
-            if v.strip() and v.strip().lower() != "cookie"
-        ]
-        if cleaned:
-            response.headers["Vary"] = ", ".join(cleaned)
-        else:
-            response.headers.pop("Vary", None)
