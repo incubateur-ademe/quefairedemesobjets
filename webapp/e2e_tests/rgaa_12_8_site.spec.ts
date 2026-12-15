@@ -1,4 +1,5 @@
-import { test, expect, Page } from "@playwright/test"
+import { expect, Page } from "@playwright/test"
+import { test } from "./fixtures"
 import { navigateTo } from "./helpers"
 
 const MAX_TAB_STOPS = 80

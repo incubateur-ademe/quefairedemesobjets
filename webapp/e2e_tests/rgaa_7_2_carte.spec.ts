@@ -2,7 +2,6 @@ import { AxeBuilder } from "@axe-core/playwright"
 import { expect, Locator, Page } from "@playwright/test"
 import { test } from "./fixtures"
 import {
-  mockApiAdresse,
   navigateTo,
   searchCarteAndWaitForActeurs,
   switchToListeMode,
@@ -117,7 +116,6 @@ test.describe("♿ RGAA 7.2 — Carte, alternative en mode liste", () => {
     page,
   }) => {
     test.slow()
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
     await switchToListeMode(page)
@@ -259,7 +257,6 @@ test.describe("♿ RGAA 7.2 — Carte, alternative en mode liste", () => {
   test("En mode carte, Échap rend le focus au dernier repère ouvert", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
 
@@ -295,7 +292,6 @@ test.describe("♿ RGAA 7.2 — Carte, alternative en mode liste", () => {
   test("Le repère du domicile reste sur la carte après l'ouverture puis la fermeture d'une fiche", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
 
@@ -333,7 +329,6 @@ test.describe("♿ RGAA 7.2 — Carte, alternative en mode liste", () => {
   })
 
   test("Le bouton de la page courante a un nom explicite", async ({ page }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
     await switchToListeMode(page)

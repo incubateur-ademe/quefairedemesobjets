@@ -1,17 +1,11 @@
 import { expect } from "@playwright/test"
 import { test } from "./fixtures"
-import {
-  mockApiAdresse,
-  navigateTo,
-  searchCarteAndWaitForActeurs,
-  switchToListeMode,
-} from "./helpers"
+import { navigateTo, searchCarteAndWaitForActeurs, switchToListeMode } from "./helpers"
 
 test.describe("♿ RGAA 8.9 — Date de mise à jour de la fiche d'un lieu", () => {
   test("La date de mise à jour est un paragraphe, sans changer son rendu visuel", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
     await switchToListeMode(page)

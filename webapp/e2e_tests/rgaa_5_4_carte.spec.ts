@@ -1,17 +1,11 @@
 import { expect } from "@playwright/test"
 import { test } from "./fixtures"
-import {
-  mockApiAdresse,
-  navigateTo,
-  searchCarteAndWaitForActeurs,
-  switchToListeMode,
-} from "./helpers"
+import { navigateTo, searchCarteAndWaitForActeurs, switchToListeMode } from "./helpers"
 
 test.describe("♿ RGAA 5.4 — Titre du tableau du mode liste", () => {
   test("Le tableau a un titre pertinent, sans changer son rendu visuel", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
     await switchToListeMode(page)

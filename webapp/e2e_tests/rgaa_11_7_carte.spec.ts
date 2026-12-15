@@ -1,11 +1,6 @@
 import { expect, Page } from "@playwright/test"
 import { test } from "./fixtures"
-import {
-  mockApiAdresse,
-  navigateTo,
-  searchForAuray,
-  searchOnProduitPage,
-} from "./helpers"
+import { navigateTo, searchForAuray, searchOnProduitPage } from "./helpers"
 
 test.use({ locale: "fr-FR" })
 
@@ -37,7 +32,6 @@ test.describe("♿ RGAA 11.7 — Légendes des groupes de filtres", () => {
     page,
   }) => {
     await navigateTo(page, "/carte")
-    await mockApiAdresse(page)
     await searchForAuray(page)
 
     const legend = page.getByTestId("carte-legend")

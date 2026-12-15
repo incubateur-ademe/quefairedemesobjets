@@ -1,4 +1,5 @@
-import { test, expect, Page } from "@playwright/test"
+import { expect, Page } from "@playwright/test"
+import { test } from "./fixtures"
 import { navigateTo } from "./helpers"
 
 const headingLevels = (page: Page, scope: string) =>

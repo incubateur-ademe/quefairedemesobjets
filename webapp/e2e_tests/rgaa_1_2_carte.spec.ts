@@ -1,17 +1,11 @@
 import { expect } from "@playwright/test"
 import { test } from "./fixtures"
-import {
-  mockApiAdresse,
-  navigateTo,
-  searchCarteAndWaitForActeurs,
-  switchToListeMode,
-} from "./helpers"
+import { navigateTo, searchCarteAndWaitForActeurs, switchToListeMode } from "./helpers"
 
 test.describe("♿ RGAA 1.2 — Images de décoration de la fiche d'un lieu", () => {
   test("Les images et icônes de la fiche sont ignorées des technologies d'assistance", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
     await switchToListeMode(page)

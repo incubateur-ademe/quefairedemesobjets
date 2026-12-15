@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { test } from "./fixtures"
-import { mockApiAdresse, navigateTo, searchForAuray } from "./helpers"
+import { navigateTo, searchForAuray } from "./helpers"
 
 const PRODUIT_PAGES = ["/dechet/dechets-alimentaires", "/categories/chaussures/"]
 
@@ -31,7 +31,6 @@ test.describe("♿ RGAA 1.2 — Images de décoration du site", () => {
     page,
   }) => {
     await navigateTo(page, "/carte")
-    await mockApiAdresse(page)
     await searchForAuray(page)
     await page
       .getByTestId("carte-legend")

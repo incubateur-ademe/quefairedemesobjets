@@ -3,7 +3,6 @@ import { test } from "./fixtures"
 import {
   clickFirstClickableActeurMarker,
   getIframe,
-  mockApiAdresse,
   navigateTo,
   searchCarteAndWaitForActeurs,
   switchToListeMode,
@@ -39,7 +38,6 @@ test.describe("♿ RGAA 10.2 — Liens de la carte ouvrant une nouvelle fenêtre
   test("Carte, fiche d'un lieu et mode liste : le title reprend l'intitulé et la mention nouvelle fenêtre", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
     await expectNewWindowLinksToBeAnnounced(page)

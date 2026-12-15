@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 import { test } from "./fixtures"
-import { mockApiAdresse, navigateTo, openModal, searchForAuray } from "./helpers"
+import { navigateTo, openModal, searchForAuray } from "./helpers"
 
 test.use({ locale: "fr-FR" })
 
@@ -9,7 +9,6 @@ test.describe("♿ RGAA 11.2 — Étiquettes de champs de la carte", () => {
     page,
   }) => {
     await navigateTo(page, `/carte`)
-    await mockApiAdresse(page)
     await searchForAuray(page)
     await openModal(page, {
       parentTestId: "carte-legend",

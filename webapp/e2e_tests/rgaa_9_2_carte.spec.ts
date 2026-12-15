@@ -1,7 +1,7 @@
-import { test, expect, FrameLocator, Page } from "@playwright/test"
+import { expect, FrameLocator, Page } from "@playwright/test"
+import { test } from "./fixtures"
 import {
   getIframe,
-  mockApiAdresse,
   navigateTo,
   searchCarteAndWaitForActeurs,
   switchToListeMode,
@@ -53,7 +53,6 @@ test.describe("♿ RGAA 9.2 — Structure du document de la carte", () => {
     page,
   }) => {
     test.slow()
-    await mockApiAdresse(page)
     const carteRequests: { url: string; turboFrame: string | undefined }[] = []
     page.on("request", (request) => {
       if (new URL(request.url()).pathname.startsWith("/carte")) {

@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import { navigateTo } from "./helpers"
 
 const LINK_BATCH_SIZE = 5

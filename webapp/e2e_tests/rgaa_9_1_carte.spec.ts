@@ -2,7 +2,6 @@ import { expect, Locator } from "@playwright/test"
 import { test } from "./fixtures"
 import {
   clickFirstClickableActeurMarker,
-  mockApiAdresse,
   navigateTo,
   searchCarteAndWaitForActeurs,
   switchToListeMode,
@@ -37,7 +36,6 @@ test.describe("♿ RGAA 9.1 — Niveaux de titres de la fiche d'un lieu", () => 
   test("La fiche ouverte depuis un repère, la fiche modale du mode liste et la page autonome ont une hiérarchie de titres cohérente", async ({
     page,
   }) => {
-    await mockApiAdresse(page)
     await navigateTo(page, "/carte")
     await searchCarteAndWaitForActeurs(page, "auray")
 

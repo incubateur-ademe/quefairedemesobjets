@@ -1,16 +1,10 @@
 import { expect } from "@playwright/test"
 import { test } from "./fixtures"
-import {
-  mockApiAdresse,
-  navigateTo,
-  searchCarteAndWaitForActeurs,
-  TIMEOUT,
-} from "./helpers"
+import { navigateTo, searchCarteAndWaitForActeurs, TIMEOUT } from "./helpers"
 
 const MARKER = '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)'
 
 async function openFicheFromMarker(page: import("@playwright/test").Page) {
-  await mockApiAdresse(page)
   await navigateTo(page, "/carte")
   await searchCarteAndWaitForActeurs(page, "auray")
   const marker = page.locator(MARKER).first()
