@@ -81,6 +81,8 @@ The containers restart with the new values: no restart by hand.
 
 `.github/workflows/sync_databases.yml` (weekly prod → preprod sync) restores into the preprod webapp database with the secret `PREPROD_DB_WEBAPP_DSN`. After a **preprod** rotation, set it to the new preprod `webapp` DSN (`postgres://webapp:<PASSWORD>@<HOST>:<PORT>/webapp?sslmode=require`, the host and port from `terragrunt output` in `database`).
 
+Once `prod/github` is applied ([third-party stacks](third_party_stacks.md)), apply it instead: it builds this secret from `preprod/database`.
+
 Location: GitHub → repository **Settings** → **Secrets and variables** → **Actions**.
 
 ## 3. Test
