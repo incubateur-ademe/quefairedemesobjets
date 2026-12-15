@@ -131,8 +131,8 @@ BYPASS_ACTEUR_READONLY_FIELDS = decouple.config(
 )
 BLOCK_ROBOTS = decouple.config("BLOCK_ROBOTS", default=False, cast=bool)
 ENVIRONMENT = decouple.config("ENVIRONMENT", default="development", cast=str)
-VERSION = decouple.config("CONTAINER_VERSION", default="version", cast=str)
-APP = decouple.config("APP", default="local", cast=str)
+# Commit the image was built from, set by the Docker build (webapp/Dockerfile)
+VERSION = decouple.config("GIT_SHA", default="version", cast=str)
 BASE_URL = decouple.config(
     "BASE_URL",
     default="https://quefairedemesdechets.localhost",

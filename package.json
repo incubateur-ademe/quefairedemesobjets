@@ -15,7 +15,6 @@
     "prettier": "^3.9.10"
   },
   "overrides": {
-    "@swc/core": "1.16.2",
     "glob": "15.0.2",
     "minimatch": "11.0.10"
   }

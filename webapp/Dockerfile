@@ -147,4 +147,8 @@ USER app
 
 EXPOSE 8000
 
+# Last, so a new commit only rebuilds this layer. Shown by ?debug in the footer.
+ARG GIT_SHA=version
+ENV GIT_SHA=$GIT_SHA
+
 CMD ["./bin/entrypoint.sh"]

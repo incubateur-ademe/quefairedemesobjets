@@ -52,6 +52,9 @@ jobs:
       - name: Versions from .tool-versions
         run: make -s versions >> "$GITHUB_ENV"
 
+      - name: Commit of the image
+        run: echo "GIT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: "[🟣 Scaleway] Build and push webapp Docker image"
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -61,6 +64,7 @@ jobs:
             NODE_VERSION=${{ env.NODE_VERSION }}
             PYTHON_VERSION=${{ env.PYTHON_VERSION }}
             UV_VERSION=${{ env.UV_VERSION }}
+            GIT_SHA=${{ env.GIT_SHA }}
           # Scaleway Serverless Containers only run amd64
           platforms: linux/amd64
           cache-from: type=gha,scope=webapp

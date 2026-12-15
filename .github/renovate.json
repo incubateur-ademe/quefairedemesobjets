@@ -141,11 +141,6 @@
       "matchPackageNames": ["typescript"],
       "matchUpdateTypes": ["major"],
       "enabled": false
-    },
-    {
-      "description": "@swc/core >=1.16.12 refuses to load its native binding on Scalingo (ERR_SWC_NATIVE_CACHE: build dir parent is group-writable). Pinned via `overrides` in package.json; drop both once SWC relaxes the check.",
-      "matchPackageNames": ["@swc/core*"],
-      "allowedVersions": "<1.16.12"
     }
   ]
 }
