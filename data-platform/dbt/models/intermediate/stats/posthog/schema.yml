@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: int_posthog_insight_serie
+    description: "Series (raw variant) and formulas (displayed variant) of each trends insight, with a readable column name"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [short_id, variante, serie_index]
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [short_id, variante, serie_colonne]
+  - name: int_posthog_trends_point
+    description: "Points (series × day) of all the fetches of the trends insights done with the current query, not deduplicated"
+  - name: int_posthog_snapshot_dernier
+    description: "Latest snapshot of each HogQL insight and each PostHog table"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_type, source_key]
+  - name: int_posthog_snapshot_colonne
+    description: "Columns of the latest snapshots with their Postgres type"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_type, source_key, colonne_slug]

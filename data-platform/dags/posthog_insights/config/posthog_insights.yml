@@ -1,0 +1,44 @@
+# Selection of the PostHog insights imported into the warehouse
+# by the DAG posthog_okr_insights_sync.
+#
+# Source of truth: the insights tagged in PostHog (Product analytics > All insights).
+# This file only holds the defaults, the per-insight overrides and the PostHog
+# tables copied as they are.
+
+discovery:
+  # Insights carrying one of these tags (case-insensitive) are imported
+  tags: [okr]
+
+# PostHog project timezone: defines "today" and the day boundaries
+timezone: Europe/Paris
+
+defaults:
+  # The project runs in cookieless mode (the identifier hash rotates every day):
+  # unique visitors per week/month ≈ sum of the daily ones (gap ~0.6 % measured
+  # in november 2026), so we only fetch "day" and dbt aggregates.
+  intervals: [day]
+  # First date fetched when an insight has no state yet (or its query changed)
+  backfill_from: 2025-01-01
+  # Days fetched again on each run: incomplete data of the last days,
+  # Google Search Console arriving ~3 days late…
+  lookback_days: 7
+  # Size of the slices of a large backfill
+  chunk_days: 180
+  # Also fetch the result "as displayed" (with the formulaNodes)
+  fetch_displayed: false
+
+# Per-insight overrides, key = PostHog short_id
+overrides:
+  # The formulas hold constants entered by hand (reports per month)
+  A4ETBnPN:
+    fetch_displayed: true
+  # XyZ12345: {enabled: false}
+  # XyZ12345: {intervals: [day, week], backfill_from: 2024-06-01}
+
+# short_ids imported even without the tag
+extra_insights: []
+
+# PostHog tables copied in full every day (SELECT * FROM <name>)
+hogql_tables:
+  # CSV import of the OKR scores (RGAA, Fruggr, Cyber)
+  - name: OKR_Scores

@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: base_posthog_insight
+    description: "Catalog of the PostHog insights currently tagged okr (is_active)"
+    columns:
+      - name: short_id
+        description: "Identifier of the insight in its PostHog URL"
+        data_tests:
+          - unique
+          - not_null
+  - name: base_posthog_insight_result_raw
+    description: "Raw PostHog /query/ responses (append-only)"
+  - name: base_posthog_insight_sync_state
+    description: "Incremental state per (insight, interval, variant)"

@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: posthog
+    description: >
+      Raw PostHog insights (tag `okr`) imported by the DAG
+      posthog_okr_insights_sync
+    schema: public
+    tables:
+      - name: posthog_insight
+        description: Catalog of the selected insights (metadata + query)
+      - name: posthog_insight_result_raw
+        description: >
+          Append-only log of the PostHog /query/ responses. For a given point,
+          keep the most recent fetched_at.
+      - name: posthog_insight_sync_state
+        description: Incremental state per (insight, interval, variant)
