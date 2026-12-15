@@ -4,30 +4,26 @@
 
 La documentation du process de CI/CD est disponible dans la section [Référence/Infrastructure/CI-CD](../../reference/infrastructure/ci-cd.md)
 
-## Accéder à un shell en production
+## Lancer une commande sur un environnement
 
-Pour executer une commande en production, il faut au préalable se connection au shell via le CLI Scalingo.
+Il n'y a pas de shell dans les containers de la webapp. Une commande ponctuelle (commande de gestion Django, shell) se lance depuis la machine avec `scripts/infrastructure/webapp_run.sh` : il exécute la commande dans l'image webapp de la stack, avec les mêmes variables d'environnement que les containers (bases de données, secrets), via `docker run --rm`.
 
-- [Installer le CLI](https://doc.scalingo.com/platform/cli/start)
-
-Ensuite il est possible d'ouvrir un shell (ici bash) dans le worker Scalingo.
+Prérequis : Docker, et les identifiants Scaleway et Terragrunt décrits dans [Provisioning](../../reference/infrastructure/provisioning.md#configuration).
 
 ```sh
-scalingo run --app quefairedemesobjets bash
+cd infrastructure/environments/<env>/webapp_container   # preprod ou prod
+../../../../scripts/infrastructure/webapp_run.sh python manage.py shell
 ```
+
+Sans `IMAGE_TAG`, l'image est celle qui tourne. `IMAGE_TAG=<tag>` en choisit une autre, comme pour Terragrunt.
 
 L'intégralité des commandes possibles n'est pas documentée ici, elle l'est dans la [documentation officielle de Django](https://docs.djangoproject.com/en/dev/ref/django-admin/#django-admin-and-manage-py)
 
-L'ensemble des commandes documentées ci-après peut être lancée soit depuis un environnement local, soit depuis un shell en production ou pré-production.
+En local, sur une copie de la base, les mêmes commandes passent par les cibles de `webapp/Makefile` (`make -C webapp shell`, …).
 
-## Push manuel vers Scalingo
+## Déploiement manuel
 
-Le déploiement part de la **racine du monorepo** (voir [Gestion de package](../development/dependencies.md#déploiement-scalingo-webapp)). Vérifier que `PROJECT_DIR` n’est pas défini sur l’app Scalingo, puis :
-
-```sh
-git remote add prod-interface git@ssh.osc-fr1.scalingo.com:quefairedemesobjets.git  # si besoin
-git push -f prod-interface HEAD:master
-```
+Le workflow **🟣 Deploy webapp to Scaleway** (`workflow_dispatch`, environnement `preprod` ou `prod`) construit l'image du commit choisi, lance `bin/post_deploy` puis déploie la webapp et son worker. Voir [CI/CD](../../reference/infrastructure/ci-cd.md#webapp-on-scaleway).
 
 ## Rollback: Revenir à une version précédente de l'application déployée
 
@@ -45,30 +41,13 @@ Suivez les étapes ci-dessous pour revenir à la version précédente
 #### Rollback du code
 
 - Vérifier le tag de version précédente sur la [page des releases github](https://github.com/incubateur-ademe/quefairedemesobjets/releases)
-- Pousser le tag de la version précédente en production
+- Lancer le workflow **🟣 Deploy webapp to Scaleway** sur `prod`, en choisissant ce tag dans « Use workflow from »
 
-```sh
-git remote add prod-interface git@ssh.osc-fr1.scalingo.com:quefairedemesobjets.git
-git push -f prod-interface <TAG>:master
-```
+`bin/post_deploy` ne défait pas les migrations : une migration à annuler se défait à part, avec `python manage.py migrate <app> <migration>` lancé par `webapp_run.sh`.
 
 #### Base de données
 
-Restaurer la base de données avec la sauvegarde souhaitée (géréralement, la sauvegarde juste avant l'incident)
-
-- Copier de la sauvegarde de la base de données localement à partir de l'[interface Scalingo](https://dashboard.scalingo.com/apps/osc-fr1/quefairedemesobjets/db/postgresql/backups/list)
-- Déclarer les variables d'environnements ci-dessous et éxécuter la commande de restauration
-
-```sh
-DUMP_FILE=20241216001128_quefairedem_5084.tar.gz
-DATABASE_URL=<Copie from scalingo env variable SCALINGO_POSTGRESQL_URL>
-for table in $(psql "${DATABASE_URL}" -t -c "SELECT \"tablename\" FROM pg_tables WHERE schemaname='public'"); do
-     psql "${DATABASE_URL}" -c "DROP TABLE IF EXISTS \"${table}\" CASCADE;"
-done
-pg_restore -d "${DATABASE_URL}" --clean --no-acl --no-owner --no-privileges "${DUMP_FILE}"
-```
-
-_TODO: refaire un script de restauration de la base de données plus simple à utiliser avec des input et tout et tout_
+Restaurer la base de données avec la sauvegarde souhaitée (généralement, la sauvegarde juste avant l'incident) : voir le scénario 1 du [PRA](../../reference/security/pra.md#scénario-1--corruption--perte-de-la-db-webapp-prod).
 
 #### Vérifier que la restauration est effective
 

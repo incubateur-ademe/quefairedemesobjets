@@ -62,6 +62,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Assistant settings
 # ------------------
 ASSISTANT = {
+    "MATOMO_ID": decouple.config("ASSISTANT_MATOMO_ID", default=82, cast=int),
     "POSTHOG_KEY": decouple.config(
         "ASSISTANT_POSTHOG_KEY",
         default="phc_fSfhoWDOUxZdKWty16Z3XfRiAoWd1qdJK0N0z9kQHJr",  # pragma: allowlist secret  # noqa: E501
@@ -77,6 +78,7 @@ ASSISTANT = {
 # Carte settings
 # --------------
 CARTE = {
+    "MATOMO_ID": decouple.config("LVAO_MATOMO_ID", default=50, cast=int),
     "GOOGLE_SEARCH_CONSOLE": "google9dfbbc61adbe3888.html",
     "DECLARATION_ACCESSIBILITE_PAGE_ID": decouple.config(
         "CARTE_DECLARATION_ACCESSBILITE_PAGE_ID",
@@ -91,6 +93,12 @@ CARTE_MAX_SOLUTION_DISPLAYED = decouple.config(
     "CARTE_MAX_SOLUTION_DISPLAYED", cast=int, default=100
 )
 DISTANCE_MAX = decouple.config("DISTANCE_MAX", cast=int, default=30000)
+
+# The BAN geocoding API. The e2e tests point it at a local stub
+# (e2e_tests/ban_stub.mjs) so that they do not depend on the real service.
+BAN_API_BASE_URL = decouple.config(
+    "BAN_API_BASE_URL", default="https://data.geopf.fr/geocodage"
+).rstrip("/")
 
 
 NB_CORRECTION_DISPLAYED = decouple.config(
@@ -182,7 +190,6 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_lookbook",
     "djangoql",
-    "django_tasks",
     "django_tasks_db",
     # Only for the export_openapi_schema management command
     "ninja",
@@ -198,6 +205,8 @@ FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 DSFR_MARK_OPTIONAL_FIELDS = True
 
 MIDDLEWARE = [
+    "core.middleware.HealthzMiddleware",
+    "core.middleware.AnonymousPageCacheMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -207,6 +216,7 @@ MIDDLEWARE = [
     "qfdmd.middleware.RequestEnhancementMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "sites_conformes.dashboard.middleware.VerifyUserStaticFilesMiddleware",
     "qfdmd.middleware.BetaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -220,7 +230,7 @@ CACHES = {
     },
 }
 
-# Background tasks (django-tasks). In DEBUG, run inline so no worker is needed
+# Background tasks (django.tasks). In DEBUG, run inline so no worker is needed
 # locally; in prod, enqueue to the DB and let `manage.py db_worker` process them.
 TASKS = {
     "default": {
@@ -300,8 +310,10 @@ if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = DEBUG
 
 
+# Warnings are logged in production too: they reach the container logs, which
+# Grafana reads (errors alone left the webapp logs almost empty).
 LOGLEVEL = decouple.config(
-    "LOGLEVEL", default="info" if DEBUG else "error", cast=str
+    "LOGLEVEL", default="info" if DEBUG else "warning", cast=str
 ).upper()
 
 LOGGING = {
@@ -321,11 +333,13 @@ LOGGING = {
             "format": "{levelname} {message}",
             "style": "{",
         },
+        "json": {"()": "core.logging.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "default",
+            # JSON in production, read in Grafana; plain text locally.
+            "formatter": "default" if DEBUG else "json",
             "filters": ["hide_staticfiles"] if DEBUG else [],
         }
     },
@@ -371,8 +385,7 @@ TEMPLATES = [
                 # Sites faciles
                 "wagtail.contrib.settings.context_processors.settings",
                 "wagtailmenus.context_processors.wagtailmenus",
-                "sites_conformes.content_manager.context_processors.skiplinks",
-                "sites_conformes.content_manager.context_processors.mega_menus",
+                "sites_conformes.core.context_processors.skiplinks",
             ],
         },
     },
@@ -517,14 +530,29 @@ sentry_sdk.init(
     integrations=[
         DjangoIntegration(),
         LoggingIntegration(
-            level=logging.INFO,  # INFO+ log records attached as breadcrumbs
+            # Since sentry-sdk 3, `level` sends records as Sentry Logs (a
+            # separate, metered product): not wanted.
+            level=None,
+            breadcrumb_level=logging.INFO,  # INFO+ log records as breadcrumbs
             event_level=logging.ERROR,  # ERROR+ log records create Sentry events
         ),
     ],
     environment=ENVIRONMENT,
-    # If you wish to associate users to errors (assuming you are using
-    # django.contrib.auth) you may enable sending PII data.
-    send_default_pii=False,
+    # No personal data: no user or IP address, no cookies, no request bodies
+    # (the forms hold emails and addresses), no SQL parameters in breadcrumbs
+    # (session keys, emails) and no proxy headers that carry the client IP.
+    data_collection={
+        "user_info": False,
+        "cookies": {"mode": "off"},
+        "http_bodies": [],
+        "database_query_data": False,
+        "http_headers": {
+            "request": {
+                "mode": "denylist",
+                "terms": ["forwarded", "real-ip", "client-ip"],
+            }
+        },
+    },
     # trace only 1% of requests to get performance statistics
     traces_sample_rate=0.01,
     # By default the SDK will try to use the SENTRY_RELEASE
@@ -558,6 +586,23 @@ STORAGES = {
         "BACKEND": "core.storage.ParcelManifestStaticFilesStorage",
     },
 }
+
+# Opt-in, as in sites-conformes: image renditions are stored public-read and served
+# unsigned, so their URLs never expire and browsers can cache them. Original images
+# and documents stay private and signed.
+if AWS_ACCESS_KEY_ID and decouple.config(
+    "S3_PUBLIC_RENDITIONS", cast=bool, default=False
+):
+    STORAGES["renditions"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "default_acl": "public-read",
+            "querystring_auth": False,
+            # A rendition keeps its name when its image file is replaced: one day.
+            "object_parameters": {"CacheControl": "public, max-age=86400"},
+        },
+    }
+    WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
 
 # Import / export settings
 # ------------------------
@@ -641,15 +686,17 @@ MODELSEARCH_BACKENDS = {
 INSTALLED_APPS.extend(
     [
         # Sites faciles
+        # Moves the rows of a swapped-out model (SF_CONTENTPAGE_MODEL) on migrate.
+        # Before sites_conformes.core, which also overrides migrate.
+        "bernard",
         "sites_conformes",
+        "sites_conformes.customimages",
         "sites_conformes.core",
         "sites_conformes.menus",
         "sites_conformes.blog",
-        "sites_conformes.content_manager",
         "sites_conformes.events",
         "wagtail.contrib.settings",
         "sites_conformes.forms",
-        "wagtail_modeladmin",
         "wagtailmenus",
         "wagtail_localize",
         "wagtail_localize.locales",
@@ -665,7 +712,13 @@ INSTALLED_APPS.extend(
         "wagtail.documents",
         "wagtail.images",
         "modelsearch",
+        # Before wagtail.admin, whose templates it overrides
+        "sites_conformes.dashboard",
         "wagtail.admin",
+        # Two-factor authentication of the dashboard, see WAGTAIL_2FA_REQUIRED
+        "wagtail_2fa",
+        "django_otp",
+        "django_otp.plugins.otp_totp",
         "wagtail.contrib.typed_table_block",
         "wagtail",
         "wagtail.contrib.routable_page",
@@ -673,6 +726,31 @@ INSTALLED_APPS.extend(
         "taggit",
     ]
 )
+# Path of the Wagtail admin, as routed in core/urls.py
+WAGTAILADMIN_PATH = "cms/"
+
+# Dashboard of sites-conformes (admin home, notifications, 2FA)
+NOTIFICATIONS_FILE_URL = decouple.config(
+    "NOTIFICATIONS_FILE_URL",
+    default="https://raw.githubusercontent.com/numerique-gouv/sites-conformes/refs/heads/main/notifications.json",
+)
+LATEST_RELEASE_URL = decouple.config(
+    "LATEST_RELEASE_URL",
+    default="https://api.github.com/repos/numerique-gouv/sites-conformes/releases/latest",
+)
+RELEASES_URL = "https://github.com/numerique-gouv/sites-conformes/releases"
+# The version is pinned in pyproject.toml: editors have no use for the reminder.
+ADVERTISE_LATEST_VERSION = False
+WAGTAIL_ENABLE_UPDATE_CHECK = False
+SF_DISABLE_TUTORIALS = decouple.config("SF_DISABLE_TUTORIALS", default=False, cast=bool)
+# 2FA is offered to every editor; this makes it mandatory.
+WAGTAIL_2FA_REQUIRED = decouple.config("WAGTAIL_2FA_REQUIRED", default=False, cast=bool)
+WAGTAIL_2FA_OTP_TOTP_NAME = WAGTAIL_SITE_NAME
+
+# Image model shipped by sites-conformes: its migrations depend on it.
+WAGTAILIMAGES_IMAGE_MODEL = "sites_conformes_customimages.CustomImage"
+# Our own content page, which adds our blocks (carte, consignes…) to the body.
+SF_CONTENTPAGE_MODEL = "qfdmd.ContentPage"
 WAGTAILIMAGES_EXTENSIONS = ["gif", "jpg", "jpeg", "png", "webp", "svg"]
 
 

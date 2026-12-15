@@ -3,6 +3,8 @@
 locals {
   env              = read_terragrunt_config(find_in_parent_folders("env.hcl"))
   metabase_enabled = local.env.locals.metabase_enabled
+  webapp_enabled   = local.env.locals.webapp_enabled
+  webapp_domain    = local.env.locals.webapp_gateway_domain
 }
 
 terraform {
@@ -28,10 +30,23 @@ dependency "metabase_containers" {
   }
 }
 
+dependency "webapp_container" {
+  config_path = "${get_terragrunt_dir()}/../webapp_container"
+  enabled     = local.webapp_enabled
+
+  # Not plan: the CI applies its plan, it must never carry mock outputs.
+  mock_outputs_allowed_terraform_commands = ["validate"]
+  mock_outputs = {
+    public_endpoint = "https://mock-webapp.functions.fnc.fr-par.scw.cloud"
+    registry_image  = "rg.fr-par.scw.cloud/ns-qfdmo/webapp:mock"
+  }
+}
+
 dependencies {
   paths = concat(
     ["${get_terragrunt_dir()}/../airflow_containers"],
     local.metabase_enabled ? ["${get_terragrunt_dir()}/../metabase_containers"] : [],
+    local.webapp_enabled ? ["${get_terragrunt_dir()}/../webapp_container"] : [],
   )
 }
 
@@ -42,6 +57,8 @@ inputs = {
   nginx_min_scale      = 1
   nginx_max_scale      = 2
   nginx_timeout        = 300
+  # Only prod sets it, see its env.hcl
+  nginx_privacy = try(local.env.locals.gateway_privacy, "public")
 
   # CNAME *.<domain> -> terragrunt output domain_name
   # must already resolve before apply (ACME HTTP-01 challenge per hostname).
@@ -59,4 +76,23 @@ inputs = {
       }
     } : {},
   )
+
+  webapp = local.webapp_enabled ? {
+    # The module wants https://<host>; the output may come without scheme
+    upstream = (
+      startswith(dependency.webapp_container.outputs.public_endpoint, "https://")
+      ? dependency.webapp_container.outputs.public_endpoint
+      : "https://${dependency.webapp_container.outputs.public_endpoint}"
+    )
+    release = dependency.webapp_container.outputs.registry_image
+    # The public domain: any other host is redirected to it. The WAF reaches
+    # the gateway on its own endpoint, see nginx/nginx.conf.
+    base_domain = local.env.locals.webapp_base_domain
+    environment = local.env.locals.webapp_environment
+    server_names = distinct(concat(
+      [local.env.locals.webapp_base_domain, local.webapp_domain],
+      local.env.locals.webapp_alias_domains,
+    ))
+    domains = [local.webapp_domain]
+  } : null
 }

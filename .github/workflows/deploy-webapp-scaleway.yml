@@ -1,0 +1,22 @@
+# Manual deploy of the webapp, as cd.yml (preprod) and deploy.yml (prod) do.
+name: 🟣 Deploy webapp to Scaleway
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        type: choice
+        options: [preprod, prod]
+        required: true
+
+jobs:
+  webapp:
+    name: 🟣 Deploy webapp
+    uses: ./.github/workflows/_deploy-webapp.yml
+    secrets: inherit # pragma: allowlist secret
+    with:
+      environment: ${{ inputs.environment }}
+
+permissions:
+  contents: read

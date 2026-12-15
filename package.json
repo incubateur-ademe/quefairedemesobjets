@@ -2,9 +2,7 @@
   "private": true,
   "name": "Que Faire de mes Objets & Déchets",
   "scripts": {
-    "build": "npm --prefix webapp run build",
-    "build:revue": "npm -w webapp/revue-front run build",
-    "scalingo-postbuild": "npm run build && npm run build:revue"
+    "build": "npm --prefix webapp run build"
   },
   "engines": {
     "node": "24.x"
@@ -18,7 +16,7 @@
   },
   "overrides": {
     "@swc/core": "1.16.2",
-    "glob": "15.0.0",
-    "minimatch": "11.0.9"
+    "glob": "15.0.2",
+    "minimatch": "11.0.10"
   }
 }

@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 
 test.describe("🏷️ Configurateur Info-tri", () => {
   test("Le configurateur génère un script tag avec une URL valide", async ({

@@ -2,7 +2,7 @@
 
 import django.core.validators
 import re
-import sites_conformes.content_manager.validators
+import sites_conformes.core.validators
 import wagtail.fields
 from django.db import migrations
 
@@ -258,7 +258,7 @@ class Migration(migrations.Migration):
                             "label": "Extra query parameters",
                             "required": False,
                             "validators": [
-                                sites_conformes.content_manager.validators.validate_query_string
+                                sites_conformes.core.validators.validate_query_string
                             ],
                         },
                     ),
@@ -448,7 +448,7 @@ class Migration(migrations.Migration):
                         },
                     ),
                     36: (
-                        "sites_conformes.content_manager.blocks.buttons_links.IconPickerBlock",
+                        "sites_conformes.core.blocks.buttons_links.IconPickerBlock",
                         (),
                         {"label": "Icon", "required": False},
                     ),
@@ -983,7 +983,7 @@ class Migration(migrations.Migration):
                         {"label": "Top detail: text", "required": False},
                     ),
                     90: (
-                        "sites_conformes.content_manager.blocks.buttons_links.IconPickerBlock",
+                        "sites_conformes.core.blocks.buttons_links.IconPickerBlock",
                         (),
                         {"label": "Top detail: icon", "required": False},
                     ),
@@ -1008,7 +1008,7 @@ class Migration(migrations.Migration):
                         },
                     ),
                     95: (
-                        "sites_conformes.content_manager.blocks.buttons_links.IconPickerBlock",
+                        "sites_conformes.core.blocks.buttons_links.IconPickerBlock",
                         (),
                         {"label": "Bottom detail: icon", "required": False},
                     ),
@@ -1284,7 +1284,7 @@ class Migration(migrations.Migration):
                     ),
                     124: (
                         "wagtail.snippets.blocks.SnippetChooserBlock",
-                        ("sites_conformes_content_manager.Tag",),
+                        ("sites_conformes_core.Tag",),
                         {"label": "Filter by tag", "required": False},
                     ),
                     125: (
@@ -2150,7 +2150,7 @@ class Migration(migrations.Migration):
                             "admin_text": "A simple, alphabetical list of the subpages of the current page.",
                             "group": "4. Website structure",
                             "label": "Subpages list",
-                            "template": "sites_conformes_content_manager/blocks/subpages_list.html",
+                            "template": "sites_conformes_core/blocks/subpages_list.html",
                         },
                     ),
                     194: (
@@ -2354,7 +2354,7 @@ class Migration(migrations.Migration):
                         {},
                     ),
                     209: (
-                        "sites_conformes.content_manager.blocks.sections.ImageAndTextListBlock",
+                        "sites_conformes.core.blocks.sections.ImageAndTextListBlock",
                         (208,),
                         {"collapsed": True, "label": "Items"},
                     ),
@@ -2842,7 +2842,7 @@ class Migration(migrations.Migration):
                             "label": "Extra query parameters",
                             "required": False,
                             "validators": [
-                                sites_conformes.content_manager.validators.validate_query_string
+                                sites_conformes.core.validators.validate_query_string
                             ],
                         },
                     ),
@@ -3032,7 +3032,7 @@ class Migration(migrations.Migration):
                         },
                     ),
                     36: (
-                        "sites_conformes.content_manager.blocks.buttons_links.IconPickerBlock",
+                        "sites_conformes.core.blocks.buttons_links.IconPickerBlock",
                         (),
                         {"label": "Icon", "required": False},
                     ),
@@ -3567,7 +3567,7 @@ class Migration(migrations.Migration):
                         {"label": "Top detail: text", "required": False},
                     ),
                     90: (
-                        "sites_conformes.content_manager.blocks.buttons_links.IconPickerBlock",
+                        "sites_conformes.core.blocks.buttons_links.IconPickerBlock",
                         (),
                         {"label": "Top detail: icon", "required": False},
                     ),
@@ -3592,7 +3592,7 @@ class Migration(migrations.Migration):
                         },
                     ),
                     95: (
-                        "sites_conformes.content_manager.blocks.buttons_links.IconPickerBlock",
+                        "sites_conformes.core.blocks.buttons_links.IconPickerBlock",
                         (),
                         {"label": "Bottom detail: icon", "required": False},
                     ),
@@ -3868,7 +3868,7 @@ class Migration(migrations.Migration):
                     ),
                     124: (
                         "wagtail.snippets.blocks.SnippetChooserBlock",
-                        ("sites_conformes_content_manager.Tag",),
+                        ("sites_conformes_core.Tag",),
                         {"label": "Filter by tag", "required": False},
                     ),
                     125: (
@@ -4734,7 +4734,7 @@ class Migration(migrations.Migration):
                             "admin_text": "A simple, alphabetical list of the subpages of the current page.",
                             "group": "4. Website structure",
                             "label": "Subpages list",
-                            "template": "sites_conformes_content_manager/blocks/subpages_list.html",
+                            "template": "sites_conformes_core/blocks/subpages_list.html",
                         },
                     ),
                     194: (
@@ -4938,7 +4938,7 @@ class Migration(migrations.Migration):
                         {},
                     ),
                     209: (
-                        "sites_conformes.content_manager.blocks.sections.ImageAndTextListBlock",
+                        "sites_conformes.core.blocks.sections.ImageAndTextListBlock",
                         (208,),
                         {"collapsed": True, "label": "Items"},
                     ),

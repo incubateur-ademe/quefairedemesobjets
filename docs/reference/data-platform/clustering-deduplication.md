@@ -1,5 +1,10 @@
 # Clustering & Deduplication
 
+> ℹ️ **Deprecated approach**: this page documents the **legacy** Airflow
+> clustering path (selection, normalization, TF-IDF + fuzzy similarity). A newer
+> supervised ML pipeline (XGBoost) now handles acteur deduplication: see
+> [ML Deduplication](ml-deduplication.md).
+
 - 🗺️ **Context**: we ingest data on circular economy actors from [multiple sources](https://data.ademe.fr/)
 - 🔴 **Problem**: some actors are duplicated, polluting the user application
 - 🟢 **Solution**: work to reduce duplicates and improve data consistency

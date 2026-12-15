@@ -1,7 +1,7 @@
-import * as Sentry from "@sentry/browser"
-
-export function initSentry(dsn: string, environment: string) {
+export async function initSentry(dsn: string, environment: string) {
   if (!dsn) return
+  // Its own chunk: only downloaded when Sentry is configured.
+  const Sentry = await import("@sentry/browser")
   Sentry.init({
     dsn,
     environment,

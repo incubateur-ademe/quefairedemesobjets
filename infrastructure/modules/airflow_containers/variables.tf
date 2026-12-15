@@ -137,20 +137,6 @@ variable "SCW_ACCESS_KEY_INFRA" {
   type      = string
   sensitive = true
 }
-variable "ML_DEDUPLICATION_SSH_KEY_B64" {
-  description = "Private SSH key (base64-encoded) used to SSH into the on-demand ml-deduplication inference instance. Decoded to a temp file at runtime by the provisioning scripts."
-  type        = string
-  sensitive   = true
-}
-variable "ML_DEDUPLICATION_SSH_PUB_KEY" {
-  description = "Public SSH key string injected into the on-demand ml-deduplication inference instance (via server tag / cloud-init) so the scheduler can SSH in."
-  type        = string
-  sensitive   = false
-}
-variable "SECRET_KEY" {
-  type      = string
-  sensitive = true
-}
 variable "_AIRFLOW_WWW_USER_USERNAME" {
   type      = string
   sensitive = true
@@ -162,13 +148,19 @@ variable "_AIRFLOW_WWW_USER_PASSWORD" {
 variable "AIRFLOW__WEBSERVER__INSTANCE_NAME" {
   type = string
 }
-variable "AIRFLOW__API_AUTH__JWT_SECRET" {
-  type      = string
-  sensitive = true
-}
 variable "AIRFLOW_CONN_SCALEWAYLOGS" {
   type      = string
   sensitive = true
+}
+variable "AIRFLOW_CONN_S3DATA" {
+  description = "Airflow connection `s3data`: buckets read and written by the DAGs (open data export, source files)"
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = var.AIRFLOW_CONN_S3DATA != ""
+    error_message = "AIRFLOW_CONN_S3DATA is empty: is it set in the secret of the stack?"
+  }
 }
 variable "AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP" {
   type = string

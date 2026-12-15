@@ -24,7 +24,7 @@ The following bots are configured in CI to inspect the code:
 
 The application is monitored by the [beta.gouv.fr Sentry instance](https://sentry.incubateur.net/organizations/betagouv/projects/que-faire-de-mes-objets/?project=115)
 
-For the full observability stack (Sentry, PostHog, Scaleway Cockpit, Mattermost, healthcheck), see [Monitoring](../infrastructure/monitoring.md).
+For the full observability stack (Sentry, PostHog, Matomo, Scaleway Cockpit, Mattermost, healthcheck), see [Monitoring](../infrastructure/monitoring.md).
 
 ## Topics
 
@@ -35,6 +35,7 @@ inventory.md
 providers.md
 authentication.md
 network.md
+waf.md
 secrets.md
 backups.md
 pca.md

@@ -1,4 +1,5 @@
 import itertools
+import json
 import logging
 from typing import List, Tuple, Union, cast
 
@@ -80,7 +81,7 @@ def bbox_from_list_of_geojson(geojson_list, buffer: float = 0):
     Examples :
     - For an EPCI, a value of 0.2 is fine
     """
-    geometries = [GEOSGeometry(str(geojson)) for geojson in geojson_list]
+    geometries = [GEOSGeometry(json.dumps(geojson)) for geojson in geojson_list]
     geometry_union = geometries.pop(0)
     for geometry in geometries:
         geometry_union = geometry_union.union(geometry)

@@ -42,6 +42,8 @@ Les actions admin `[SOURCE] Appliquer les suggestions au parent` et `[SOURCE] Ap
 
 Le seuil est défini par la constante `SUGGESTION_TASK_ASYNC_THRESHOLD` dans `webapp/data/admin.py`.
 
+L'écran de revue des cohortes a son propre seuil (`SUGGESTION_TASK_ASYNC_THRESHOLD` dans `webapp/data/revue/masse.py`, 100 éléments). Il s'applique à toutes les actions de masse : validation, refus, remise à valider, reports et restauration. Les éléments sont comptés dans l'unité de la vue (groupes ou lignes). Au-delà du seuil, l'action passe par django-tasks (`decide_task` ou `report_task`) et se suit dans le panneau « Tâches ».
+
 ### Développement local
 
 Depuis `webapp/` :
@@ -60,17 +62,9 @@ uv run python manage.py db_worker
 
 Les tests utilisent le backend `ImmediateBackend` (`webapp/settings/test.py`) : les tâches s'exécutent inline, sans worker.
 
-### Production (Scalingo)
+### Production (Scaleway)
 
-Le `Procfile` (racine du monorepo) déclare deux types de processus :
-
-```text
-web: bash bin/start
-worker: bash -c 'cd webapp && python manage.py db_worker'
-postdeploy: bash bin/post_deploy
-```
-
-Scalingo démarre un container **`worker`** distinct du container **`web`**. Les deux partagent la même `DATABASE_URL` : le web enqueue, le worker consomme.
+La stack `webapp_container` déploie la même image dans deux containers : **`lvao-{env}-webapp`** (gunicorn) et **`lvao-{env}-worker`**, lancé avec `CONTAINER_ROLE=worker`, pour lequel `webapp/bin/entrypoint.sh` exécute `python manage.py db_worker`. Les deux partagent la même `DATABASE_URL` : le web enqueue, le worker consomme.
 
 Voir aussi [`infrastructure/provisioning.md`](../infrastructure/provisioning.md) pour le détail du déploiement.
 
@@ -97,8 +91,8 @@ Les règles appliquées dans `webapp/search/ranking.py` :
   `SEARCH_RAW_SIMILARITY_MINIMUM ≤ raw` et `score ≥ SEARCH_SCORE_MINIMUM` ;
 - tri par raw décroissant, puis par score décroissant.
 
-Ces trois seuils sont des variables d'environnement, modifiables dans
-Scalingo/Scaleway. Aucune réindexation n'est nécessaire après leur mise à jour :
+Ces trois seuils sont des variables d'environnement, à définir dans la stack
+Terragrunt `webapp_container`. Aucune réindexation n'est nécessaire après leur mise à jour :
 
 | Variable                           | Défaut |
 | ---------------------------------- | ------ |

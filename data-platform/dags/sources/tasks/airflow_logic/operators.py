@@ -31,7 +31,7 @@ default_params = {
 }
 
 
-def eo_task_chain(dag: DAG) -> None:
+def eo_task_chain(dag: DAG | None = None) -> None:
     db_data_prepare = db_data_prepare_task(dag).as_setup()
     db_clean_temporary_tables = db_clean_temporary_tables_task(dag).as_teardown(
         setups=db_data_prepare

@@ -20,18 +20,23 @@ Convertir la table de mapping en json avec les anciens identifiants externes com
 }
 ```
 
-Créer un conteneur "one-off" avec ce fichier
+Ouvrir un shell dans l'image webapp de production, depuis un terminal (voir [Lancer une commande sur un environnement](../deployment/deployment.md#lancer-une-commande-sur-un-environnement)) :
 
 ```sh
-scalingo --region osc-fr1 --app quefairedemesobjets run --file <MY-FILE>.json bash
+cd infrastructure/environments/prod/webapp_container
+../../../../scripts/infrastructure/webapp_run.sh bash
 ```
 
-Le fichier est stocké dans le dossier `/tmp/uploads/` du conteneur
-
-Lancer la commande de conversion des identifiants externes
-
-/tmp/uploads/my-file.json
+Le container ne voit pas les fichiers de la machine : y écrire le fichier de mapping, par exemple en collant son contenu
 
 ```sh
-python manage.py update_external_ids --source-code <SOURCE_CODE> --mapping-file /tmp/uploads/<MY-FILE>.json
+cat > /tmp/<MY-FILE>.json
+# coller le JSON, puis Ctrl-D
+```
+
+Lancer la commande de conversion des identifiants externes, d'abord avec `--dry-run`, puis sans
+
+```sh
+python manage.py update_external_ids --source-code <SOURCE_CODE> --mapping-file /tmp/<MY-FILE>.json --dry-run
+python manage.py update_external_ids --source-code <SOURCE_CODE> --mapping-file /tmp/<MY-FILE>.json
 ```

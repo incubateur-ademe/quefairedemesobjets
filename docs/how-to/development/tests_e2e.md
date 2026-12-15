@@ -134,6 +134,24 @@ await expect(iframe.locator("body")).toBeAttached({ timeout: 10000 });
 await iframe.locator('[data-testid="element"]').click();
 ```
 
+### Recherche d'adresse : la BAN est simulée
+
+Aucun test n'appelle la vraie BAN (`data.geopf.fr/geocodage`), trop lente ou indisponible par moments. Playwright démarre à sa place `webapp/e2e_tests/ban_stub.mjs`, qui répond avec les réponses enregistrées dans `webapp/e2e_tests/fixtures/ban/` :
+
+- Django y est dirigé par la variable `BAN_API_BASE_URL` : la vue, le Turbo Frame et les contrôleurs Stimulus sont donc bien exécutés ;
+- les appels faits par le navigateur (formulaire, recherche de l'admin) y sont redirigés par le `test` de `webapp/e2e_tests/fixtures.ts`.
+
+En pratique :
+
+- importer `test` depuis `./fixtures` et non depuis `@playwright/test` (ESLint le vérifie) ;
+- pour une nouvelle adresse, enregistrer la réponse de la BAN dans `fixtures/ban/search/`, dans un fichier nommé d'après la recherche : `10-rue-de-la-paix.json` pour « 10 rue de la paix ». Une recherche sans fixture reçoit une liste vide, et le stub le signale dans la sortie de Playwright ;
+- la géolocalisation inverse répond avec la fixture de `fixtures/ban/reverse/` la plus proche, à quelques kilomètres près ;
+- un test qui a vraiment besoin de la vraie BAN le déclare avec `test.use({ liveBan: true })`. Il n'est exécuté qu'avec `E2E_LIVE_BAN=1`, qui laisse aussi Django appeler la vraie BAN.
+
+```bash
+curl "https://data.geopf.fr/geocodage/search/?q=10+rue+de+la+paix" > webapp/e2e_tests/fixtures/ban/search/10-rue-de-la-paix.json
+```
+
 ## Exécuter les tests
 
 Pour le setup local (base de données d'échantillon, etc.), voir
