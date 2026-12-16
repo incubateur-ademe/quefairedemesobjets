@@ -16,9 +16,11 @@
             class="qf-items-center qf-hidden nolegend:qf-flex qf-flex-row"
             id="logo"
         >
-            <a href="/" data-turbo-frame="_top" {% if is_embedded %}target="_top"{% endif %} title="{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}">
+            <a href="/" class="qf-bg-none qf-flex qf-items-center" data-turbo-frame="_top" {% if is_embedded %}target="_top"{% endif %} title="{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}">
                 <span class="qf-sr-only">{% a11y_label "home_link_label" %} - {{ SITE_CONFIG.site_title }} - {% a11y_label "home_link_operators" %}</span>
-                {% include "ui/components/header/combined_logos.html" %}
+                <div class="qf-flex qf-items-center" aria-hidden="true">
+                    {% include "ui/layout/_partials/header_logos.html" %}
+                </div>
             </a>
         </div>
         {% endif %}
