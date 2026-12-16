@@ -803,8 +803,12 @@ def _filtered_counts(
     return nb_lignes, {tuple(row["champs"]): row["n"] for row in tuple_counts}
 
 
+# Tuple of the lignes without champ (cluster: parent to delete)
+EMPTY_TUPLE = "-"
+
+
 def parse_tuples(raw: list[str]) -> list[list[str]]:
-    tuples = [item.split(",") for item in raw if item]
+    tuples = [[] if item == EMPTY_TUPLE else item.split(",") for item in raw if item]
     if any(not all(tuples_item) for tuples_item in tuples):
         raise RevueApiError(422, "invalid_tuples", "Tuple de champs invalide")
     return tuples

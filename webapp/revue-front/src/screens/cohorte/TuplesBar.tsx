@@ -1,5 +1,15 @@
 import type { Stats, Vue } from "../../api/types"
 
+/** Tuple of the lignes without champ (cluster: parent to delete), as sent to the
+ * API (`revue.EMPTY_TUPLE`). */
+export const EMPTY_TUPLE = "-"
+
+export const tupleKey = (champs: string[]) =>
+  champs.length ? champs.join(",") : EMPTY_TUPLE
+
+export const tupleLabel = (champs: string[]) =>
+  champs.length ? champs.join(" + ") : "aucun champ"
+
 /** One chip per tuple of champs, multiple selection. */
 export function TuplesBar({
   stats,
@@ -32,7 +42,7 @@ export function TuplesBar({
       </span>
       <div className="tuples">
         {stats?.tuples.map(({ champs, count }) => {
-          const key = champs.join(",")
+          const key = tupleKey(champs)
           return (
             <button
               key={key}
@@ -41,7 +51,7 @@ export function TuplesBar({
               aria-pressed={selected.includes(key)}
               onClick={() => toggle(key)}
             >
-              {champs.join(" + ")}
+              {tupleLabel(champs)}
               <span className="n">{count}</span>
             </button>
           )

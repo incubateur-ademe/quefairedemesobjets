@@ -1534,3 +1534,148 @@ input[type="checkbox"] {
     opacity: 0.4;
   }
 }
+
+/* cluster (CLUSTERING cohorte): context of the cluster in the header of its
+   groupe, one truncated line expanded to the details */
+.cluster {
+  max-width: 100%;
+  margin-top: 3px;
+  font-size: 11.5px;
+}
+
+.cluster > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cluster__line {
+  overflow: hidden;
+  min-width: 0;
+  max-width: 48ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cluster[open] .cluster__line {
+  white-space: normal;
+}
+
+.cluster__details {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--faint);
+}
+
+/* each heading above its value: the details only get the width left by the
+ * tab buttons, the values (stats…) take all of it */
+.cluster__details > dl {
+  margin: 0;
+}
+
+.cluster__details > dl > dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cluster__details > dl > dd {
+  margin: 0 0 6px;
+}
+
+/* long identifiers (uuid, fuzzy details) break rather than widen the groupe header */
+.cluster__details {
+  overflow-wrap: anywhere;
+}
+
+.del-parent {
+  color: var(--danger);
+  font-size: 11.5px;
+  font-style: italic;
+}
+
+/* no source columns (cluster): the comparison columns share the width */
+.cmp.by-acteur.sans-acteur th.c-cmp {
+  width: 30%;
+}
+
+.cmp.by-acteur.sans-acteur.sans-parent th.c-cmp {
+  width: 50%;
+}
+
+/* map of a cluster: legend by role, with the acteurs of each role */
+.legend-map__acteurs {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+}
+
+/* cluster: sections of lignes (parent, acteurs, parents to delete) */
+.stream tr.csec > td {
+  padding-top: 8px;
+  border-top: 1px solid var(--faint);
+  font-size: 11.5px;
+}
+
+.csec td > * + * {
+  margin-left: 8px;
+}
+
+.csec__title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.csec--suppression .csec__title {
+  color: var(--danger);
+}
+
+.target .ctag {
+  margin-bottom: 2px;
+}
+
+.gmeta .cluster {
+  margin-top: 0;
+}
+
+/* Summary of the cluster first, the tab buttons stay on its right, at the top,
+ * even when the details are open */
+.gmeta--cluster {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.gmeta--cluster .cluster {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.gmeta--cluster wa-button {
+  flex: none;
+}
+
+/* collapsed, the summary is as high as the tab buttons next to it (1.8em of
+ * 12px, see `.stream .gmeta wa-button`) */
+.gmeta--cluster .cluster {
+  border-radius: var(--wa-form-control-border-radius);
+  font-size: 12px;
+}
+
+.gmeta--cluster .cluster > summary {
+  box-sizing: border-box;
+  align-items: center;
+  height: calc(1.8em - 2px); /* 1px border of the details */
+  padding: 0 8px;
+}
+
+/* nested key / value lists (stats…): the keys wrap, the values never break */
+.cluster__details .metagrid {
+  grid-template-columns: minmax(0, auto) max-content;
+}
+
+.cluster__details .metagrid dd {
+  white-space: nowrap;
+  word-break: normal;
+}

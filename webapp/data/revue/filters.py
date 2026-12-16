@@ -18,7 +18,7 @@ from typing import Any
 
 from data.revue.errors import RevueApiError
 from django.db.models import Expression, Q
-from django.db.models.fields.json import KT
+from django.db.models.fields.json import KeyTextTransform
 
 MAX_DEPTH = 3
 MAX_CONDITIONS = 30
@@ -94,7 +94,12 @@ class JsonFieldSpec:
             label=f"{self.label} › {key}",
             type="text",
             famille=self.famille,
-            expression=lambda context: KT(f"{context.prefix}{self.path}__{key}"),
+            # KeyTextTransform on the path, which may cross a relation (Lignes
+            # view: suggestion_groupe__contexte); KT would read its first part as
+            # the JSON field
+            expression=lambda context: KeyTextTransform(
+                key, f"{context.prefix}{self.path}"
+            ),
         )
 
 

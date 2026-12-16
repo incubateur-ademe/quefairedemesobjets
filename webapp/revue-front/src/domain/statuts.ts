@@ -53,6 +53,13 @@ export const TYPE_ACTION_FAMILIES = [
       ENRICH_ACTEURS_LIEN_SUCCESSION: "Lien de succession",
     },
   },
+  {
+    value: "CLUSTER",
+    label: "Clustering",
+    types: {
+      CLUSTERING: "Regroupement / déduplication",
+    },
+  },
 ] as const satisfies readonly {
   value: string
   label: string

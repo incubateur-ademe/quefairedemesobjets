@@ -17,11 +17,14 @@ from data.models.suggestion import (
     SuggestionUnitaire,
 )
 from data.revue.choix import normalize_codes
+from data.revue.cluster import update_cluster_proposition
 from data.revue.errors import RevueApiError
 from data.revue.lignes import (
     ACTEUR,
     field_values,
     groupes_queryset,
+    ligne_key,
+    parse_ligne_key,
     serialize_groupe,
     sus_by_key,
 )
@@ -128,6 +131,27 @@ def _lignes_by_key(state: dict, keys: list[str]) -> list[dict]:
     return lignes
 
 
+def _set_lignes_statut(
+    groupe: SuggestionGroupe,
+    policy: ReviewPolicy,
+    lignes: list[dict],
+    statut: str,
+    user=None,
+) -> None:
+    """Statut of the SU of the given lignes, identified by their key: with the
+    lignes by acteur, the same champs of another acteur is another ligne."""
+    keys = {ligne["key"] for ligne in lignes}
+    su_ids = [
+        su.id
+        for key, sus in sus_by_key(groupe, policy).items()
+        if key in keys
+        for su in sus
+    ]
+    SuggestionUnitaire.objects.filter(id__in=su_ids).update(
+        **groupe._statut_fields(statut, user)
+    )
+
+
 def _sync_groupe_statut(groupe: SuggestionGroupe, user) -> None:
     """Statut of a groupe whose lignes are decided one by one: to validate while a
     ligne is to validate, then validated when one of its lignes is validated,
@@ -161,15 +185,8 @@ def _decide_lignes_one_by_one(groupe, policy, lignes, action: str, user) -> None
     }[action]
     if not all(ligne["capacites"][capacity] for ligne in lignes):
         _refuse(groupe, policy, detail)
-    keys = {ligne["key"] for ligne in lignes}
-    su_ids = [
-        su.id
-        for key, sus in sus_by_key(groupe, policy).items()
-        if key in keys
-        for su in sus
-    ]
-    SuggestionUnitaire.objects.filter(id__in=su_ids).update(
-        **groupe._statut_fields(statut, None if statut == AVALIDER else user)
+    _set_lignes_statut(
+        groupe, policy, lignes, statut, None if statut == AVALIDER else user
     )
     _sync_groupe_statut(groupe, user)
 
@@ -203,11 +220,10 @@ def decide_lignes(
             raise RevueApiError(
                 422, "invalid", "Une ligne ne peut pas être refusée : refuser le groupe"
             )
-        champs_list_ = [ligne["champs"] for ligne in lignes]
         if action == "validate":
             if not all(ligne["capacites"]["valider"] for ligne in lignes):
                 _refuse(groupe, policy, "Cette ligne n'est plus à valider")
-            groupe.set_lignes_statut(champs_list_, ATRAITER, user)
+            _set_lignes_statut(groupe, policy, lignes, ATRAITER, user)
             # The groupe is validated with its last ligne
             if not groupe.suggestion_unitaires.exclude(statut=ATRAITER).exists():
                 groupe.suggestion_cohorte.set_groupes_statut(
@@ -220,7 +236,7 @@ def decide_lignes(
                 return
             if not all(ligne["capacites"]["remettre_a_valider"] for ligne in lignes):
                 _refuse(groupe, policy, "Cette ligne ne peut pas être remise à valider")
-            groupe.set_lignes_statut(champs_list_, AVALIDER)
+            _set_lignes_statut(groupe, policy, lignes, AVALIDER)
             if groupe.statut == ATRAITER:
                 SuggestionGroupe.objects.filter(id=groupe.id).update(
                     statut=AVALIDER, decision_par=None, decision_le=None
@@ -268,10 +284,64 @@ def _validation_errors(errors: dict) -> dict[str, list[str]]:
     return result
 
 
+def _upsert_cluster_proposition(
+    groupe: SuggestionGroupe,
+    policy: ReviewPolicy,
+    state: dict,
+    modele: str,
+    champs: list[str],
+    valeurs: dict,
+    cle: str | None,
+) -> None:
+    """Edit of a cluster: a ligne of an acteur, designated by its key, or the
+    localisation of the parent dragged on the map (possibly a new ligne)."""
+    parent_latlong = ligne_key(
+        groupe.id, LATLONG, groupe.parent_revision_acteur_id or ""
+    )
+    if (
+        modele == PARENT
+        and tuple(champs) == LATLONG
+        and (cle or parent_latlong) == parent_latlong
+    ):
+        cle = parent_latlong
+        if cle not in state["by_key"]:
+            if groupe.statut != AVALIDER:
+                _refuse(groupe, policy, "La localisation n'est pas corrigeable")
+            update_cluster_proposition(
+                groupe, modele, groupe.parent_revision_acteur_id or "", valeurs
+            )
+            return
+    if cle is None:
+        raise RevueApiError(422, "invalid", "Désigner la ligne par sa clé")
+    (ligne,) = _lignes_by_key(state, [cle])
+    if ligne["champs"] != list(champs):
+        raise RevueApiError(422, "invalid", "Champs différents de ceux de la ligne")
+    if not ligne["capacites"][f"corriger_{CAPACITY[modele]}"]:
+        _refuse(groupe, policy, "Cette ligne n'est pas corrigeable")
+    _, target, _ = parse_ligne_key(cle)
+    update_cluster_proposition(groupe, modele, target or "", valeurs)
+
+
 def upsert_proposition(
-    groupe_id, modele: str, champs: list[str], valeurs: dict, expected_modifie_le
+    groupe_id,
+    modele: str,
+    champs: list[str],
+    valeurs: dict,
+    expected_modifie_le,
+    cle: str | None = None,
 ) -> dict:
     def write(groupe, policy, state):
+        if set(valeurs) - set(champs):
+            raise RevueApiError(
+                422,
+                "invalid",
+                f"Champs hors de la ligne : {sorted(set(valeurs) - set(champs))}",
+            )
+        if policy.cluster:
+            _upsert_cluster_proposition(
+                groupe, policy, state, modele, champs, valeurs, cle
+            )
+            return
         if tuple(champs) == LATLONG and LATLONG not in state["lignes"]:
             # A correction of the localisation may be created from the map, even
             # when the source suggests no localisation (new ligne)
@@ -281,11 +351,6 @@ def upsert_proposition(
             (ligne,) = _lignes(state, [champs], groupe, policy)
             if not ligne["capacites"][f"corriger_{CAPACITY[modele]}"]:
                 _refuse(groupe, policy, "Cette ligne n'est pas corrigeable")
-        unknown = set(valeurs) - set(champs)
-        if unknown:
-            raise RevueApiError(
-                422, "invalid", f"Champs hors de la ligne : {sorted(unknown)}"
-            )
         ok, errors = update_suggestion_groupe(
             groupe,
             modele,

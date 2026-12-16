@@ -148,6 +148,7 @@ describe("LignesView", () => {
       // The SIREN of A3, as for a SIRET proposed from the known SIREN
       identifiants: id === "A3" ? [{ champ: "siren", valeur: "123456789" }] : [],
       suggestion_modele: "RevisionActeur",
+      role: null,
       admin_urls: {
         importe: `/admin/qfdmo/acteur/${id}/change/`,
         affiche: null,
