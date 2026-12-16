@@ -43,3 +43,22 @@ class TestContentPageCarte:
         assert frame is not None
         assert frame["src"].startswith(carte_config.get_absolute_url())
 
+    def test_blocks_after_the_carte_are_not_nested_in_it(self, client, wagtail_site):
+        carte_config = CarteConfigFactory(slug="carte-suivie")
+        page = ContentPage(
+            title="Où donner ses vêtements",
+            slug="ou-donner",
+            body=[
+                {"type": "carte", "value": {"carte_config": carte_config.pk}},
+                {"type": "paragraph", "value": "<p>Après la carte</p>"},
+            ],
+        )
+        wagtail_site.root_page.add_child(instance=page)
+
+        response = client.get(page.url)
+
+        soup = BeautifulSoup(response.content, "html.parser")
+        carte_block = soup.find("turbo-frame", id=carte_config.slug).find_parent(
+            "div", class_="[&_[data-controller=search-solution-form]]:qf-border-0"
+        )
+        assert "Après la carte" not in carte_block.get_text()
