@@ -112,9 +112,9 @@ test.describe("🍪 Consentement aux cookies", () => {
     await page.locator("#tarteaucitronManager").click()
     await expect(page.locator("#tarteaucitron")).toBeVisible()
     await expect(page.locator("#posthogqfLine")).toBeVisible()
-    await expect(page.locator("#tarteaucitron")).toContainText(
-      "un identifiant temporaire est gardé dans votre navigateur",
-    )
+    await expect(
+      page.getByText("un identifiant temporaire est gardé dans votre navigateur"),
+    ).toBeVisible()
   })
 
   test("no banner inside an iframe", async ({ page }) => {
