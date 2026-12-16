@@ -5,7 +5,6 @@ import {
 import { INFOTRI_OUVRIR_ASSISTANT } from "./helpers"
 
 const ASSISTANT_DIALOG_ID = "quefairedemesdechets-infotri-assistant"
-const ASSISTANT_FICHE = "vetements"
 const ASSISTANT_TITLE = "L'assistant au tri, à la réparation et au réemploi"
 // Scoped by id: the host page's stylesheet is unknown.
 // The assistant and its backlink scroll together, under the close button. On
@@ -77,7 +76,6 @@ function buildAssistantDialog(): HTMLDialogElement {
 
   // Never runs: holds the settings of the assistant, and its place.
   const settings = document.createElement("script")
-  settings.dataset.objet = ASSISTANT_FICHE
   settings.dataset.outil = "infotri"
   scroller.append(settings)
   const iframeId = `${ASSISTANT_DIALOG_ID}-iframe`
