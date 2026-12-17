@@ -1,0 +1,262 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.340362, 48.884537]
+      },
+      "properties": {
+        "label": "Cité de la Mairie 75018 Paris",
+        "score": 0.5788929752066115,
+        "id": "75118_5929",
+        "banId": "f0c9fa84-7676-42d4-aeff-5e6cd1628523",
+        "name": "Cité de la Mairie",
+        "postcode": "75018",
+        "citycode": "75118",
+        "x": 651626.4,
+        "y": 6865148.84,
+        "city": "Paris",
+        "district": "Paris 18e Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.64055,
+        "depcode": "75",
+        "street": "Cité de la Mairie",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [1.857359, 44.264488]
+      },
+      "properties": {
+        "label": "Rue de la Mairie 82160 Parisot",
+        "score": 0.5383282608695652,
+        "id": "82137_0022",
+        "banId": "f7164663-4986-456f-9cc7-b6020b4de27d",
+        "name": "Rue de la Mairie",
+        "postcode": "82160",
+        "citycode": "82137",
+        "x": 608781.53,
+        "y": 6352378.88,
+        "city": "Parisot",
+        "context": "82, Tarn-et-Garonne, Occitanie",
+        "type": "street",
+        "importance": 0.44335,
+        "depcode": "82",
+        "street": "Rue de la Mairie",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [1.857103, 44.265255]
+      },
+      "properties": {
+        "label": "Place de la Mairie 82160 Parisot",
+        "score": 0.4892672727272727,
+        "id": "82137_0020",
+        "banId": "dc1ad871-9aee-4a59-b73e-751902626b55",
+        "name": "Place de la Mairie",
+        "postcode": "82160",
+        "citycode": "82137",
+        "x": 608762.33,
+        "y": 6352464.38,
+        "city": "Parisot",
+        "context": "82, Tarn-et-Garonne, Occitanie",
+        "type": "street",
+        "importance": 0.34194,
+        "depcode": "82",
+        "street": "Place de la Mairie",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.318827, 48.896038]
+      },
+      "properties": {
+        "label": "Cité Marie 75017 Paris",
+        "score": 0.48891928229665066,
+        "id": "75117_6065",
+        "banId": "3c61d07f-bdfd-47f3-ba0e-87b9fac041b6",
+        "name": "Cité Marie",
+        "postcode": "75017",
+        "citycode": "75117",
+        "x": 650058.24,
+        "y": 6866441.09,
+        "city": "Paris",
+        "district": "Paris 17e Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.64127,
+        "depcode": "75",
+        "street": "Cité Marie",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-1.192062, 48.427633]
+      },
+      "properties": {
+        "label": "Rue de la Mairie 35133 Parigné",
+        "score": 0.4887009090909091,
+        "id": "35215_0053",
+        "banId": "b318858f-8d87-4d15-813d-f18e2c4ac1c0",
+        "name": "Rue de la Mairie",
+        "postcode": "35133",
+        "citycode": "35215",
+        "x": 390026.54,
+        "y": 6822380.12,
+        "city": "Parigné",
+        "context": "35, Ille-et-Vilaine, Bretagne",
+        "type": "street",
+        "importance": 0.50071,
+        "depcode": "35",
+        "street": "Rue de la Mairie",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.329471, 48.825837]
+      },
+      "properties": {
+        "label": "Rue Marié-Davy 75014 Paris",
+        "score": 0.46729363636363636,
+        "id": "75114_6074",
+        "banId": "9d87cd73-c4d8-4b8f-a5e6-8817fafea18d",
+        "name": "Rue Marié-Davy",
+        "postcode": "75014",
+        "citycode": "75114",
+        "x": 650772.32,
+        "y": 6858628.66,
+        "city": "Paris",
+        "district": "Paris 14e Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.64023,
+        "depcode": "75",
+        "street": "Rue Marié-Davy",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.696209, 49.319126]
+      },
+      "properties": {
+        "label": "Avenue de Paris 60126 Longueil-Sainte-Marie",
+        "score": 0.42419344497607653,
+        "id": "60369_alsvdz",
+        "banId": "a8f9da5f-7f3b-46cd-a2d7-5cdec50665c7",
+        "name": "Avenue de Paris",
+        "postcode": "60126",
+        "citycode": "60369",
+        "x": 677907.68,
+        "y": 6913324.67,
+        "city": "Longueil-Sainte-Marie",
+        "context": "60, Oise, Hauts-de-France",
+        "type": "street",
+        "importance": 0.40297,
+        "depcode": "60",
+        "street": "Avenue de Paris",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.330381, 48.826363]
+      },
+      "properties": {
+        "label": "Rue Marie Rose 75014 Paris",
+        "score": 0.4153812252964427,
+        "id": "75114_6082",
+        "banId": "a7109097-d4af-486e-ae25-5197ebf36d1d",
+        "name": "Rue Marie Rose",
+        "postcode": "75014",
+        "citycode": "75114",
+        "x": 650839.63,
+        "y": 6858686.58,
+        "city": "Paris",
+        "district": "Paris 14e Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.65615,
+        "depcode": "75",
+        "street": "Rue Marie Rose",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.40811, 48.871231]
+      },
+      "properties": {
+        "label": "Villa Sainte-Marie 75020 Paris",
+        "score": 0.4088938461538461,
+        "id": "75120_8580",
+        "banId": "560ab312-771d-420b-b8ec-2da7f0f4a5d2",
+        "name": "Villa Sainte-Marie",
+        "postcode": "75020",
+        "citycode": "75120",
+        "x": 656583.42,
+        "y": 6863629.92,
+        "city": "Paris",
+        "district": "Paris 20e Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.69014,
+        "depcode": "75",
+        "street": "Villa Sainte-Marie",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [2.411939, 48.83439]
+      },
+      "properties": {
+        "label": "Avenue Sainte-Marie 75012 Paris",
+        "score": 0.38843696969696967,
+        "id": "75112_8579",
+        "banId": "f85a3a8c-526f-4d53-9327-ab236ef4d51a",
+        "name": "Avenue Sainte-Marie",
+        "postcode": "75012",
+        "citycode": "75112",
+        "x": 656833.77,
+        "y": 6859531.41,
+        "city": "Paris",
+        "district": "Paris 12e Arrondissement",
+        "context": "75, Paris, Île-de-France",
+        "type": "street",
+        "importance": 0.60614,
+        "depcode": "75",
+        "street": "Avenue Sainte-Marie",
+        "_type": "address"
+      }
+    }
+  ],
+  "query": "Mairie de Paris"
+}

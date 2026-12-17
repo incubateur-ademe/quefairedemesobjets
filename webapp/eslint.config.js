@@ -14,5 +14,24 @@ export default tseslint.config(
       },
     },
   },
+  {
+    // The `test` of e2e_tests/fixtures.ts keeps the BAN stubbed
+    files: ["e2e_tests/**/*.spec.ts"],
+    languageOptions: { parser: tseslint.parser },
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message: "Import `test` from ./fixtures instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettierRecommended,
 )

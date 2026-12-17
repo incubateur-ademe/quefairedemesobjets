@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright"
-import { test, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import { navigateTo } from "./helpers"
 
 test.describe("♿ Conformité Accessibilité WCAG", () => {

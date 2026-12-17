@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import {
   navigateTo,
   getSessionStorage,
@@ -112,7 +113,7 @@ test.describe("🤖 Assistant et Recherche", () => {
     test.slow()
     // Check that homepage scores 1
     await navigateTo(page, `/`)
-    let sessionStorage = await getSessionStorage(page)
+    let sessionStorage = await getSessionStorage(page, "homePageView")
 
     expect(sessionStorage.homePageView).toBe("0")
 
