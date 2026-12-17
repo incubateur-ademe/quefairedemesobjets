@@ -12,7 +12,7 @@ Mécanismes d'authentification et de gestion des autorisations sur les différen
 | **Wagtail Admin** (`/cms/`)        | `django.contrib.auth` + TOTP   | Même connexion (`WAGTAILADMIN_LOGIN_URL`, `/cms/login/` redirige vers `/auth/login/`). Permission custom `wagtailadmin.can_see_beta_search` (`create_assistant_permissions`), contrôlée par `BetaMiddleware`. |
 | **Back-office données** (`/data/`) | `LoginRequiredMixin` + TOTP    | Workflow de validation des suggestions, vues Turbo-Stream. Même connexion, même second facteur ; le configurateur avancé (`/iframe/configurateur`) aussi.                                                                 |
 | **Fournisseur OIDC** (`/oidc/`)    | `django-oauth-toolkit`         | La webapp est le fournisseur d'identité d'Airflow et de Metabase : authorization code + PKCE S256, id_token RS256, claim `groups`. Un code n'est délivré qu'à un compte actif ayant passé le second facteur dans la session. |
-| **Airflow** (`/`)                  | OIDC (webapp) + FAB            | Connexion via le fournisseur OIDC de la webapp ; rôle selon les groupes `airflow-admin` / `airflow-op` / `airflow-viewer`. Admin FAB créé au bootstrap (`_AIRFLOW_WWW_USER_*`) en secours. JWT pour la communication inter-composants. |
+| **Airflow** (`/`)                  | FAB (`AUTH_DB` ou OIDC via la webapp) | Mot de passe par défaut, admin créé au bootstrap (`_AIRFLOW_WWW_USER_USERNAME/_PASSWORD/_EMAIL`, rôle `Admin`). OpenID Connect (`AUTH_OAUTH`, fournisseur : la webapp Django, avec sa 2FA) quand `AIRFLOW_OIDC_CLIENT_ID/_SECRET/_DISCOVERY_URL` sont définies : rôles synchronisés à chaque connexion depuis les groupes Django `airflow-admin` / `airflow-op` / `airflow-viewer`, connexion refusée sans l'un de ces groupes. Cf. [Airflow](../data-platform/airflow.md#ui-login-through-the-webapp-openid-connect). JWT pour la communication inter-composants. |
 | **Metabase**                       | OIDC (webapp) via oauth2-proxy | Accès réservé au groupe `metabase`.                                                                                                                                                                                        |
 | **Scaleway**                       | CLI + IAM                      | Provisioning OpenTofu/Terragrunt. Administration via le projet `longuevieauxobjets`.                                                                        |
 
@@ -39,7 +39,7 @@ Les comptes Django Admin, Wagtail CMS, back-office `/data/`, Airflow et Metabase
 1. **Inventaire** : lister les utilisateurs
 
 - via Django Admin → _Authentication and Authorization_ → _Users_ (`/admin/auth/user/`)
-- via Airflow → _Sécurité_ → _Utilisateurs_
+- via Airflow → _Sécurité_ → _Utilisateurs_ (les comptes OIDC s'appellent `django_<id de l'utilisateur Django>` : les identifier par leur e-mail ; leurs droits viennent des groupes Django `airflow-*`, à revoir côté Django Admin)
 
 2. **Recoupement équipe** : comparer la liste avec les membres actifs de l'équipe et la [matrice d'accès](../../how-to/team/onboarding-offboarding.md) (rôles DEV → superuser, PO → droits limités, etc.).
 3. **Comptes obsolètes** : désactiver (`is_active = False`) tout compte dont le titulaire a quitté l'équipe — ne pas supprimer pour conserver l'historique d'audit (cf. [offboarding](../../how-to/team/onboarding-offboarding.md)).

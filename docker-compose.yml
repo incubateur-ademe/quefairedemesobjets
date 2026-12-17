@@ -31,6 +31,13 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP: 'airflow\..* acteurs\..* clone\..* cluster\..* crawl\..* enrich\..* shared\..* sources\..* stats\..* suggestions\..* tools\..* utils\..*'
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-local-development-only} # pragma: allowlist secret
+    # UI login through the webapp (OpenID provider), off while empty (password
+    # login). Set the client in the root .env, cf.
+    # docs/reference/data-platform/airflow.md. The discovery URL goes through the
+    # proxy, reached under the public name of the webapp (alias below)
+    AIRFLOW_OIDC_CLIENT_ID: ${AIRFLOW_OIDC_CLIENT_ID:-}
+    AIRFLOW_OIDC_CLIENT_SECRET: ${AIRFLOW_OIDC_CLIENT_SECRET:-}
+    AIRFLOW_OIDC_DISCOVERY_URL: ${AIRFLOW_OIDC_DISCOVERY_URL:-}
     # Widens the dialogs (trigger DAG…) to 95% of the screen
     AIRFLOW__API__THEME: '{"globalCss":{"[data-scope=\"dialog\"][data-part=\"content\"]":{"max-width":"95vw !important"}}}'
     AIRFLOW__API__WORKERS: "2"
@@ -191,6 +198,13 @@ services:
       - DEBUG=${DEBUG:-True}
       - NGINX_DISABLE_CACHE=${NGINX_DISABLE_CACHE:-0}
       - UPSTREAM_HOST=webapp:8000
+    # The containers reach the webapp under its public name, as the browser
+    # does: the Airflow OIDC login fetches the discovery, the token and the keys
+    # of the issuer http://quefairedemesdechets.localhost/oidc
+    networks:
+      default:
+        aliases:
+          - ${BASE_DOMAIN:-quefairedemesdechets.localhost}
     depends_on:
       webapp:
         condition: service_healthy
