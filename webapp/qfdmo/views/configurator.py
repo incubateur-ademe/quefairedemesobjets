@@ -3,7 +3,6 @@ import logging
 from html import escape
 from typing import Any
 
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.http.request import QueryDict
@@ -11,6 +10,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic.edit import FormView
 
+from core.views import IsStaffMixin
 from qfdmo.forms import AdvancedConfiguratorForm, ConfiguratorForm
 from qfdmo.models.action import GroupeActionQueryset
 
@@ -100,7 +100,7 @@ class ConfiguratorView(FormView):
         return iframe_script
 
 
-class AdvancedConfiguratorView(LoginRequiredMixin, FormView):
+class AdvancedConfiguratorView(IsStaffMixin, FormView):
     form_class = AdvancedConfiguratorForm
     template_name = "ui/pages/configurateur/avance.html"
 
