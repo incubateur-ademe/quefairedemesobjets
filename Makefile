@@ -326,6 +326,12 @@ nginx-check:
 nginx-gateway-test:
 	./nginx/tests/gateway_test.sh
 
+# Build the Metabase + oauth2-proxy image and test the gate against a stub of
+# the Django OIDC provider, offline
+.PHONY: metabase-proxy-test
+metabase-proxy-test:
+	./metabase/tests/proxy_test.sh
+
 .PHONY: dbt-generate-docs
 dbt-generate-docs:
 	make -C data-platform/dbt generate-docs

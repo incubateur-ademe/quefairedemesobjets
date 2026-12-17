@@ -76,3 +76,61 @@ variable "custom_domain" {
   default     = null
   nullable    = true
 }
+
+# OIDC gate (oauth2-proxy in front of Metabase, same container, the Django
+# webapp as OIDC provider), see docs/how-to/infrastructure/metabase-oidc-gate.md.
+# Off: the upstream Metabase image, exactly as before.
+variable "oidc_gate_enabled" {
+  description = "Put Metabase behind oauth2-proxy and the Django OIDC provider (image metabase/metabase.Dockerfile)"
+  type        = bool
+  default     = false
+}
+
+variable "oidc_gate_registry_image" {
+  description = "Image Metabase + oauth2-proxy (without tag), built by _metabase-build-and-push-docker.yml"
+  type        = string
+  default     = "rg.fr-par.scw.cloud/ns-qfdmo/metabase-oidc"
+}
+
+variable "oidc_gate_image_tag" {
+  description = "Tag of oidc_gate_registry_image (<Metabase version>-<short sha>)"
+  type        = string
+  default     = ""
+}
+
+variable "oidc_issuer_url" {
+  description = "OIDC issuer of the Django webapp: https://<webapp domain>/oidc"
+  type        = string
+  default     = ""
+}
+
+variable "oidc_allowed_groups" {
+  description = "Django groups whose members get through the gate"
+  type        = list(string)
+  default     = ["metabase"]
+
+  validation {
+    # Passed to the container separated by commas
+    condition     = alltrue([for g in var.oidc_allowed_groups : !strcontains(g, ",")])
+    error_message = "A group name in oidc_allowed_groups cannot hold a comma."
+  }
+}
+
+variable "oidc_gate_skip_auth_routes" {
+  description = "Routes left open by oauth2-proxy besides GET /api/health, in the --skip-auth-route format ([METHOD=]path_regex), e.g. for Metabase public links"
+  type        = list(string)
+  default     = []
+}
+
+variable "OIDC_CLIENT_ID" {
+  description = "Client id of the Metabase OIDC client in the Django webapp"
+  type        = string
+  default     = ""
+}
+
+variable "OIDC_CLIENT_SECRET" {
+  description = "Client secret of the Metabase OIDC client in the Django webapp"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

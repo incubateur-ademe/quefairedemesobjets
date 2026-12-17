@@ -69,6 +69,7 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 - [ ] **Django Admin / Wagtail CMS / back-office `/data/`** : créer l'utilisateur via Django Admin (adresse e-mail professionnelle, prénom, nom) et lui assigner les groupes/permissions adaptés.
 - [ ] **Airflow et Metabase** (connexion via la webapp, OIDC) : ajouter l'utilisateur aux groupes Django de la matrice — `airflow-admin`, `airflow-op` ou `airflow-viewer` pour le rôle Airflow (Admin, Op, Viewer), `metabase` pour Metabase. Pas de compte à créer côté Airflow / Metabase : il est créé à la première connexion.
 - [ ] **Double authentification** : demander au nouveau membre de se connecter **sans attendre** sur `/auth/login/` et d'enrôler une application d'authentification (QR code), puis de ranger ses codes de secours dans son gestionnaire de mots de passe. Tant qu'il ne l'a pas fait, quiconque connaît son mot de passe pourrait enrôler son propre appareil.
+- [ ] **Metabase** : si la porte OIDC est active, ajouter l'utilisateur Django du membre au groupe `metabase` (voir [Metabase behind the OIDC gate](../infrastructure/metabase-oidc-gate.md#grant-or-revoke-access)) ; créer son compte Metabase.
 - [ ] **Sentry** : inviter dans l'organisation beta.gouv (projet `que-faire-de-mes-objets`).
 - [ ] **PostHog EU** : inviter dans le workspace.
 - [ ] **Matomo** : ajouter dans `stats.beta.gouv.fr` (procédure beta.gouv).
@@ -116,6 +117,7 @@ Pour chaque ligne de la matrice où le rôle avait un accès :
 - [ ] **Django Admin / Wagtail CMS / `/data/`** : désactiver l'utilisateur (`is_active = False`) — préférer la désactivation à la suppression pour conserver l'historique d'audit. Cela coupe aussi Airflow et Metabase : plus de connexion OIDC, plus de rafraîchissement de jeton (au plus 10 min pour un jeton déjà délivré).
 - [ ] Retirer l'utilisateur des groupes `metabase` et `airflow-*`, et réinitialiser sa double authentification (action « Réinitialiser la double authentification » ou `python manage.py reset_2fa <username>`).
 - [ ] **Airflow** : désactiver l'utilisateur FAB (créé à sa première connexion).
+- [ ] **Metabase** : retirer l'utilisateur Django du groupe `metabase` (ou le désactiver : étape Django ci-dessus), effectif sous 5 minutes ; désactiver son compte Metabase.
 - [ ] **Sentry** : retirer du projet.
 - [ ] **PostHog** : retirer du workspace.
 - [ ] **Matomo** : retirer.

@@ -1,0 +1,49 @@
+# Metabase behind oauth2-proxy, in front of a stub of the Django OIDC provider
+# (idp.py), without internet access. Started by proxy_test.sh.
+services:
+  idp:
+    image: python:3.13-alpine
+    command: ["python", "/stub/idp.py"]
+    volumes:
+      - ./idp.py:/stub/idp.py:ro
+      - ./browser.py:/stub/browser.py:ro
+    networks:
+      default:
+        aliases: ["idp.test"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1/oidc/.well-known/openid-configuration')
+      interval: 1s
+      retries: 60
+
+  metabase:
+    build:
+      context: ..
+      dockerfile: metabase.Dockerfile
+    depends_on:
+      idp:
+        condition: service_healthy
+    environment:
+      OAUTH2_PROXY_OIDC_ISSUER_URL: http://idp.test/oidc
+      OAUTH2_PROXY_CLIENT_ID: test-client
+      OAUTH2_PROXY_CLIENT_SECRET: test-secret # pragma: allowlist secret
+      OAUTH2_PROXY_COOKIE_SECRET: 0123456789abcdef0123456789abcdef # pragma: allowlist secret
+      OAUTH2_PROXY_REDIRECT_URL: https://metabase.test/oauth2/callback
+      PROXY_ALLOWED_GROUPS: "metabase, metabase admins"
+      # Metabase on H2: no database needed
+      MB_LOAD_SAMPLE_CONTENT: "false"
+      # Ignored: Metabase must stay on 127.0.0.1
+      MB_JETTY_HOST: 0.0.0.0
+    healthcheck:
+      test: curl -sf -o /dev/null http://127.0.0.1:8080/api/health
+      interval: 5s
+      timeout: 5s
+      start_period: 5m
+      retries: 60
+
+networks:
+  default:
+    internal: true

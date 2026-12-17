@@ -13,4 +13,5 @@ create_db.md
 rotate_db_passwords.md
 oidc-provider.md
 monitoring.md
+metabase-oidc-gate.md
 ```
