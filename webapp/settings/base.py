@@ -310,8 +310,10 @@ if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = DEBUG
 
 
+# Warnings are logged in production too: they reach the container logs, which
+# Grafana reads (errors alone left the webapp logs almost empty).
 LOGLEVEL = decouple.config(
-    "LOGLEVEL", default="info" if DEBUG else "error", cast=str
+    "LOGLEVEL", default="info" if DEBUG else "warning", cast=str
 ).upper()
 
 LOGGING = {
@@ -331,11 +333,13 @@ LOGGING = {
             "format": "{levelname} {message}",
             "style": "{",
         },
+        "json": {"()": "core.logging.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "default",
+            # JSON in production, read in Grafana; plain text locally.
+            "formatter": "default" if DEBUG else "json",
             "filters": ["hide_staticfiles"] if DEBUG else [],
         }
     },
@@ -526,14 +530,29 @@ sentry_sdk.init(
     integrations=[
         DjangoIntegration(),
         LoggingIntegration(
-            level=logging.INFO,  # INFO+ log records attached as breadcrumbs
+            # Since sentry-sdk 3, `level` sends records as Sentry Logs (a
+            # separate, metered product): not wanted.
+            level=None,
+            breadcrumb_level=logging.INFO,  # INFO+ log records as breadcrumbs
             event_level=logging.ERROR,  # ERROR+ log records create Sentry events
         ),
     ],
     environment=ENVIRONMENT,
-    # If you wish to associate users to errors (assuming you are using
-    # django.contrib.auth) you may enable sending PII data.
-    send_default_pii=False,
+    # No personal data: no user or IP address, no cookies, no request bodies
+    # (the forms hold emails and addresses), no SQL parameters in breadcrumbs
+    # (session keys, emails) and no proxy headers that carry the client IP.
+    data_collection={
+        "user_info": False,
+        "cookies": {"mode": "off"},
+        "http_bodies": [],
+        "database_query_data": False,
+        "http_headers": {
+            "request": {
+                "mode": "denylist",
+                "terms": ["forwarded", "real-ip", "client-ip"],
+            }
+        },
+    },
     # trace only 1% of requests to get performance statistics
     traces_sample_rate=0.01,
     # By default the SDK will try to use the SENTRY_RELEASE
@@ -567,6 +586,23 @@ STORAGES = {
         "BACKEND": "core.storage.ParcelManifestStaticFilesStorage",
     },
 }
+
+# Opt-in, as in sites-conformes: image renditions are stored public-read and served
+# unsigned, so their URLs never expire and browsers can cache them. Original images
+# and documents stay private and signed.
+if AWS_ACCESS_KEY_ID and decouple.config(
+    "S3_PUBLIC_RENDITIONS", cast=bool, default=False
+):
+    STORAGES["renditions"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "default_acl": "public-read",
+            "querystring_auth": False,
+            # A rendition keeps its name when its image file is replaced: one day.
+            "object_parameters": {"CacheControl": "public, max-age=86400"},
+        },
+    }
+    WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
 
 # Import / export settings
 # ------------------------

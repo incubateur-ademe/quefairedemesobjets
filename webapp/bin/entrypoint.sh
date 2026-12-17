@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Container entrypoint, shared by the webapp and worker containers.
 #
-# CONTAINER_ROLE=worker  → django-tasks worker, next to an HTTP listener
-#                          (Scaleway needs one on the port for its probe)
+# CONTAINER_ROLE=worker  → django-tasks worker, next to a stub listener
+#                          (Scaleway probes the port over TCP)
 # anything else (default) → gunicorn on :$PORT, behind the nginx gateway
 set -euo pipefail
 
 if [[ "${CONTAINER_ROLE:-web}" == "worker" ]]; then
   # db_worker stays in the foreground so that if it dies the container exits
-  # and Scaleway restarts it. The listener answers 200 with an empty listing;
-  # stderr kept, so that a failed bind shows in the logs.
+  # and Scaleway restarts it. The listener is only there for Scaleway's TCP
+  # probe, which opens a connection without sending a request, so nothing is
+  # logged. stdout (the startup banner) is dropped; stderr is kept, so that a
+  # failed bind shows in the logs.
   python -m http.server "${PORT:-8000}" --bind 0.0.0.0 \
     --directory "$(mktemp -d)" >/dev/null &
   exec python manage.py db_worker

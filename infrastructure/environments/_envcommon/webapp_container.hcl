@@ -41,6 +41,9 @@ inputs = {
   )))
   BASE_URL = "https://${local.env.webapp_base_domain}"
 
+  # Runs bin/post_deploy before the rollout (scripts/infrastructure/post_deploy.sh).
+  manage_enabled = true
+
   AWS_S3_REGION_NAME  = "fr-par"
   AWS_S3_ENDPOINT_URL = "https://s3.fr-par.scw.cloud"
 
