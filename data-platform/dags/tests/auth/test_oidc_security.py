@@ -109,7 +109,7 @@ class TestOAuthProvider:
 
         assert remote_app["client_cls"] is OidcOAuth2App
         assert remote_app["client_id"] == CLIENT_ID
-        assert remote_app["token_endpoint_auth_method"] == "client_secret_basic"
+        assert remote_app["token_endpoint_auth_method"] == "client_secret_post"
         assert remote_app["client_kwargs"] == {
             "scope": "openid email profile groups",
             "code_challenge_method": "S256",

@@ -89,7 +89,10 @@ def oauth_provider(settings: OidcSettings) -> dict[str, Any]:
             "client_id": settings.client_id,
             "client_secret": settings.client_secret,
             "server_metadata_url": settings.discovery_url,
-            "token_endpoint_auth_method": "client_secret_basic",
+            # Not client_secret_basic: Authlib does not URL-encode the secret in
+            # the Basic header (RFC 6749 2.3.1) and the webapp decodes it, so a
+            # "+" in the secret would be refused.
+            "token_endpoint_auth_method": "client_secret_post",
             # PKCE, required by the webapp
             "client_kwargs": {"scope": SCOPES, "code_challenge_method": "S256"},
         },

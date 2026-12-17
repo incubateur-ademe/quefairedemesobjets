@@ -61,8 +61,10 @@ Put the content of `oidc.pem` in `OIDC_RSA_PRIVATE_KEY` (newlines kept, or writt
 ## Register the clients
 
 ```sh
-openssl rand -base64 48   # one secret per client
+openssl rand -hex 32   # one secret per client
 ```
+
+Hex, not base64: a client using `client_secret_basic` without URL-encoding the secret (Authlib does not) is refused when the secret contains `+`, `/` or `=`.
 
 1. Put the secret in `OIDC_CLIENT_<NAME>_SECRET` of the webapp and on the client side (Airflow, oauth2-proxy of Metabase).
 2. Deploy. `bin/post_deploy` runs `python manage.py register_oidc_clients`, which creates or updates each client whose secret is set: confidential, authorization code, `RS256`, no consent screen. It is idempotent; a client without a secret is skipped.
