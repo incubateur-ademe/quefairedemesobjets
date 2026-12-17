@@ -24,9 +24,7 @@ class TestConfigurateur:
         self, client, django_user_model
     ):
         # Any active user can log in since the webapp is an OIDC provider
-        user = django_user_model.objects.create_user(
-            username="metabase-only", password="pasdeconfigurateur"
-        )
+        user = django_user_model.objects.create_user(username="metabase-only")
         client.force_login(user)
         response = client.get("/iframe/configurateur")
         assert response.status_code == 403
