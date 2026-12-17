@@ -41,9 +41,9 @@ osm_acteurs_db AS (
     -- Acteurs OSM déjà intégrés à la base (Acteur ou RevisionActeur)
     SELECT acteur.identifiant_unique
     FROM {{ ref('int_acteur') }} AS acteur
-    INNER JOIN {{ ref('base_source') }} AS source
-        ON acteur.source_id = source.id
-    WHERE source.code = 'osm'
+    INNER JOIN {{ ref('base_source') }} AS src
+        ON acteur.source_id = src.id
+    WHERE src.code = 'osm'
 )
 
 SELECT

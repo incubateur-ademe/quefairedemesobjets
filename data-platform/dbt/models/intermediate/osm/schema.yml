@@ -53,6 +53,9 @@ models:
         data_type: text
       - name: siret
         data_type: text
+      - name: id_sinoe
+        description: Valeur du tag ref:FR:SINOE, identifiant SINOE de la déchèterie
+        data_type: text
       - name: geom
         data_type: USER-DEFINED
     config:
@@ -88,6 +91,8 @@ models:
         description: Nom de l'élément (tags name), fallback 'POI OSM <osm_id>'
         data_tests:
           - not_null
+        data_type: text
+      - name: nom_commercial
         data_type: text
       - name: latitude
         description: Latitude WGS84 du point représentatif

@@ -9,7 +9,23 @@
 {% set distance_max = 500 %} -- Distance max for geocoding
 WITH osm AS (
     SELECT
-        {{ dbt_utils.star(ref('int_osm')) }}
+        source_code,
+        identifiant_externe,
+        acteur_type_code,
+        nom,
+        nom_commercial,
+        latitude,
+        longitude,
+        horaires_osm,
+        adresse,
+        code_postal,
+        ville,
+        telephone,
+        email,
+        url,
+        siret,
+        id_sinoe,
+        geom
     FROM {{ ref('int_osm') }}
 ),
 
@@ -79,6 +95,47 @@ osm_geocode AS (
         ON TRUE
 )
 
-SELECT * FROM osm_adresse_complete
+-- Les deux branches énumèrent explicitement les mêmes colonnes (pas de
+-- ``SELECT *``) : le nombre de colonnes du UNION est alors statique et le
+-- lint SQLFluff ne dépend plus de la résolution des relations en base.
+SELECT
+    source_code,
+    identifiant_externe,
+    acteur_type_code,
+    nom,
+    nom_commercial,
+    latitude,
+    longitude,
+    horaires_osm,
+    adresse,
+    code_postal,
+    ville,
+    telephone,
+    email,
+    url,
+    siret,
+    id_sinoe,
+    geom
+FROM osm_adresse_complete
+
 UNION ALL
-SELECT * FROM osm_geocode
+
+SELECT
+    source_code,
+    identifiant_externe,
+    acteur_type_code,
+    nom,
+    nom_commercial,
+    latitude,
+    longitude,
+    horaires_osm,
+    adresse,
+    code_postal,
+    ville,
+    telephone,
+    email,
+    url,
+    siret,
+    id_sinoe,
+    geom
+FROM osm_geocode
