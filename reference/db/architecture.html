@@ -489,41 +489,126 @@ classDiagram
     </pre></section>
 <section id="architecture-of-actors-and-their-service-propositions">
 <h2>Architecture of Actors and their service propositions<a class="headerlink" href="#architecture-of-actors-and-their-service-propositions" title="Lien vers cette rubrique">¶</a></h2>
-<p>Actors are configured according to three layers:</p>
+<p>Actors are stored in four models (<code class="docutils literal notranslate"><span class="pre">webapp/qfdmo/models/acteur.py</span></code>). Each model has its own related objects (service propositions, labels, services, sources, perimeters at home).</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>Table</p></th>
+<th class="head"><p>Written by</p></th>
+<th class="head"><p>Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Acteur</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">qfdmo_acteur</span></code></p></td>
+<td><p>source imports (Airflow DAGs)</p></td>
+<td><p>actors as shared by our partners</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">qfdmo_revisionacteur</span></code></p></td>
+<td><p>the team (Django admin, suggestions)</p></td>
+<td><p>corrections and clusters (parents)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">VueActeur</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">qfdmo_vueacteur</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">compute_acteurs</span></code> (dbt)</p></td>
+<td><p>all actors after correction, children and parents included, all status</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">qfdmo_displayedacteur</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">compute_acteurs</span></code> (dbt)</p></td>
+<td><p>actors displayed on our products, actif only</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">VueActeur</span></code> and <code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code> are computed from <code class="docutils literal notranslate"><span class="pre">Acteur</span></code> and <code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code>, and must not be edited directly.</p>
+<section id="acteur-imported-actors">
+<h3><code class="docutils literal notranslate"><span class="pre">Acteur</span></code>: imported actors<a class="headerlink" href="#acteur-imported-actors" title="Lien vers cette rubrique">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Acteur</span></code> represents the actors as they were shared by our partners, with some normalization. Each <code class="docutils literal notranslate"><span class="pre">Acteur</span></code> belongs to a <code class="docutils literal notranslate"><span class="pre">Source</span></code>. These objects are overwritten by the next import of the source, so they are never corrected by the team.</p>
+</section>
+<section id="revisionacteur-corrections-and-clustering">
+<h3><code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code>: corrections and clustering<a class="headerlink" href="#revisionacteur-corrections-and-clustering" title="Lien vers cette rubrique">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code> stores the team corrections. A <code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code> shares the <code class="docutils literal notranslate"><span class="pre">identifiant_unique</span></code> of the <code class="docutils literal notranslate"><span class="pre">Acteur</span></code> it corrects. When it is created, the related objects of the <code class="docutils literal notranslate"><span class="pre">Acteur</span></code> are copied to it. The correction logic is a coalesce:</p>
 <ul class="simple">
-<li><p>An import layer (Acteurs Importés) which represents the actors as they were shared by our partners, with some normalization (see tables <code class="docutils literal notranslate"><span class="pre">qfdmo_acteur</span></code> and <code class="docutils literal notranslate"><span class="pre">qfdmo_propositionservice</span></code>).</p></li>
-<li><p>A revision layer (Acteurs Revisions) which allows us to correct the data of imported actors and to group them when the same actor has been shared by several partners. The correction logic is a coalesce:</p>
-<ul>
-<li><p>field by field, if the correction is not null and not empty, then the value to display is the correction</p></li>
-<li><p>for related objects (proposition de service, services), the value of the correction will be displayed</p></li>
-<li><p>for actor groupings, the value of the parent actor fields is displayed for each field, and related objects are collected across all children (actors grouped under the same entity)</p></li>
+<li><p>field by field, if the correction is not null and not empty, the correction is used, otherwise the value of the <code class="docutils literal notranslate"><span class="pre">Acteur</span></code> is used</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">__empty__</span></code> keyword is used to erase string fields during the compute of DisplayedActeur and VueActeur</p></li>
+<li><p>for related objects (service propositions, services, labels…), the objects of the correction replace those of the <code class="docutils literal notranslate"><span class="pre">Acteur</span></code></p></li>
 </ul>
-</li>
-<li><p>A display layer (Acteurs Affichés) which computes the actors to display based on imported actors and their revision.</p></li>
+<p><code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code> also supports clustering, used when the same actor is shared by several sources (see <a class="reference internal" href="../data-platform/clustering-deduplication.html"><span class="std std-doc">clustering and deduplication</span></a>):</p>
+<ul class="simple">
+<li><p>a <strong>parent</strong> is a <code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code> without <code class="docutils literal notranslate"><span class="pre">Acteur</span></code> nor <code class="docutils literal notranslate"><span class="pre">source</span></code> (proxy model <code class="docutils literal notranslate"><span class="pre">RevisionActeurParent</span></code>), created to represent the cluster</p></li>
+<li><p>a <strong>child</strong> is a <code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code> whose <code class="docutils literal notranslate"><span class="pre">parent</span></code> field points to the parent (<code class="docutils literal notranslate"><span class="pre">parent_reason</span></code> explains why)</p></li>
+<li><p>the related objects are always stored on the children, never on the parent. They are collected from all the children on the parent when <code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code> is computed. In <code class="docutils literal notranslate"><span class="pre">VueActeur</span></code>, only sources and perimeters at home are collected on the parent, the other related objects stay on each child</p></li>
+<li><p>for the actor fields, the values of the parent are used</p></li>
 </ul>
+</section>
+<section id="vueacteur-exhaustive-view-of-the-actors">
+<h3><code class="docutils literal notranslate"><span class="pre">VueActeur</span></code>: exhaustive view of the actors<a class="headerlink" href="#vueacteur-exhaustive-view-of-the-actors" title="Lien vers cette rubrique">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">VueActeur</span></code> is the exhaustive view of all our actors after correction: actors without revision, corrected actors, parents and children. It is the working base of the data warehouse (dbt models, enrichments, stats), and it helps actor administrators understand the state of an actor in the Django admin.</p>
+<p>It adds computed, read-only fields:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">revision_existe</span></code>: a <code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code> exists for this actor</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">est_parent</span></code>, <code class="docutils literal notranslate"><span class="pre">liste_enfants</span></code>, <code class="docutils literal notranslate"><span class="pre">nombre_enfants</span></code>: clustering information</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">est_dans_carte</span></code>: the actor is in <code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">est_dans_opendata</span></code>: the actor is in the <a class="reference internal" href="../opendata/README.html"><span class="std std-doc">open data</span></a> dataset</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">VueActeur.objects.get_visible_acteurs()</span></code> returns the actors that are either on the map or in the open data dataset.</p>
+</section>
+<section id="displayedacteur-displayed-actors">
+<h3><code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code>: displayed actors<a class="headerlink" href="#displayedacteur-displayed-actors" title="Lien vers cette rubrique">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code> contains the actors displayed on our products (map, form, assistant, API). Only active actors are kept, and children of a cluster are not available: their information has been compiled on their parent. <code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code> is identified by its <code class="docutils literal notranslate"><span class="pre">uuid</span></code>, used in public URLs.</p>
+</section>
+<section id="computation">
+<h3>Computation<a class="headerlink" href="#computation" title="Lien vers cette rubrique">¶</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">compute_acteurs</span></code> DAG computes <code class="docutils literal notranslate"><span class="pre">VueActeur</span></code> and <code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code> with dbt (<code class="docutils literal notranslate"><span class="pre">marts_exhaustive_*</span></code> and <code class="docutils literal notranslate"><span class="pre">marts_carte_*</span></code> models), then imports them into the webapp database (see <a class="reference internal" href="../data-platform/dbt.html"><span class="std std-doc">dbt</span></a>).</p>
 <pre  class="mermaid">
         ---
-title: Schema of applying actor corrections
+title: Computation of VueActeur and DisplayedActeur
 ---
 flowchart TB
-    subgraph Acteur importé
-        direction LR
-        Acteur --&gt; PropositionService
-    end
-    subgraph Acteur Corrigé
-        direction LR
-        CorrectionEquipeActeur --&gt; CorrectionEquipePropositionService
-    end
-    subgraph Acteur Affiché
-        direction LR
-        DisplayedActeur --&gt; DisplayedPropositionService
+    subgraph imported[&quot;Acteur (Imported)&quot;]
+        A[&quot;Acteur&quot;]
+        A_rel[&quot;PropositionService&lt;br/&gt;LabelQuality, ActeurService&lt;br/&gt;PerimetreADomicile&quot;]
+        A --- A_rel
     end
 
-    Acteur --&gt; CorrectionEquipeActeur --&gt; DisplayedActeur
-    Acteur --&gt; DisplayedActeur
-    PropositionService --&gt; CorrectionEquipePropositionService --&gt; DisplayedPropositionService
-    PropositionService --&gt; DisplayedPropositionService
+    subgraph corrected[&quot;RevisionActeur (Corrected)&quot;]
+        RA[&quot;RevisionActeur&lt;br/&gt;(orphans, children, parents)&quot;]
+        RA_rel[&quot;RevisionPropositionService&lt;br/&gt;LabelQuality, ActeurService&lt;br/&gt;RevisionPerimetreADomicile&quot;]
+        RA --- RA_rel
+        RA -- &quot;parent_id&quot; --&gt; RA
+    end
+
+    subgraph merged[&quot;Merged actors (int_acteur, int_*)&quot;]
+        INT[&quot;Actor fields:&lt;br/&gt;FULL JOIN on identifiant_unique&lt;br/&gt;revision value if not null and not empty,&lt;br/&gt;otherwise acteur value&lt;br/&gt;parent_id comes from the revision&quot;]
+        INT_rel[&quot;Related objects:&lt;br/&gt;if a revision exists, only the revision objects&lt;br/&gt;otherwise the acteur objects&lt;br/&gt;(no merge between both)&quot;]
+    end
+
+    subgraph exhaustive[&quot;VueActeur&quot;]
+        direction LR
+        VA[&quot;Vue…&lt;br/&gt;Acteur&lt;br/&gt;&lt;br/&gt;&lt;i&gt;+ extra fields&lt;/i&gt;&quot;]
+        VA_rel[&quot;Vue…&lt;br/&gt;PropositionService,&lt;br/&gt;LabelQuality,&lt;br/&gt;ActeurService,&lt;br/&gt; PerimetreADomicile&lt;br/&gt;&lt;br/&gt;&lt;i&gt;children ones collected on the parent&lt;/i&gt;&quot;]
+    end
+
+    subgraph displayed[&quot;DisplayedActeur&quot;]
+        direction LR
+        F[&quot;Displayed…&lt;br/&gt;Acteur&quot;]
+        DA_rel[&quot;Displayed…&lt;br/&gt;PropositionService,&lt;br/&gt;LabelQuality,&lt;br/&gt;ActeurService,&lt;br/&gt; PerimetreADomicile&lt;br/&gt;&lt;br/&gt;&lt;i&gt;children ones collected on the parent&lt;/i&gt;&quot;]
+    end
+
+    A --&gt; INT
+    RA --&gt; INT
+    A_rel --&gt; INT_rel
+    RA_rel --&gt; INT_rel
+
+    INT -- &quot;all actors, any statut&lt;br/&gt;orphans, children and parents&quot; --&gt; VA
+    INT_rel -- all related objects --&gt; VA_rel
+    INT -- filtered by:&lt;br/&gt; PROFESSIONNEL only&lt;br/&gt;A DOMICILE only&lt;br/&gt;only ACTIF&lt;br/&gt; children --&gt; F
+    INT_rel -- filtered related --&gt; DA_rel
     </pre></section>
+</section>
 </section>
 
         </article>
@@ -587,7 +672,14 @@ flowchart TB
 </ul>
 </li>
 <li><a class="reference internal" href="#simplified-database-schema">Simplified database schema</a></li>
-<li><a class="reference internal" href="#architecture-of-actors-and-their-service-propositions">Architecture of Actors and their service propositions</a></li>
+<li><a class="reference internal" href="#architecture-of-actors-and-their-service-propositions">Architecture of Actors and their service propositions</a><ul>
+<li><a class="reference internal" href="#acteur-imported-actors"><code class="docutils literal notranslate"><span class="pre">Acteur</span></code>: imported actors</a></li>
+<li><a class="reference internal" href="#revisionacteur-corrections-and-clustering"><code class="docutils literal notranslate"><span class="pre">RevisionActeur</span></code>: corrections and clustering</a></li>
+<li><a class="reference internal" href="#vueacteur-exhaustive-view-of-the-actors"><code class="docutils literal notranslate"><span class="pre">VueActeur</span></code>: exhaustive view of the actors</a></li>
+<li><a class="reference internal" href="#displayedacteur-displayed-actors"><code class="docutils literal notranslate"><span class="pre">DisplayedActeur</span></code>: displayed actors</a></li>
+<li><a class="reference internal" href="#computation">Computation</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

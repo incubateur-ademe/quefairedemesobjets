@@ -416,6 +416,37 @@ parent, except the non reportable fields
 whose only ligne is the <code class="docutils literal notranslate"><span class="pre">statut</span></code> field.</p></li>
 </ul>
 </section>
+<section id="rules-of-the-clustering-review-policy">
+<h3>Rules of the CLUSTERING review policy<a class="headerlink" href="#rules-of-the-clustering-review-policy" title="Lien vers cette rubrique">¶</a></h3>
+<p>A <code class="docutils literal notranslate"><span class="pre">CLUSTERING</span></code> cohorte (DAG <code class="docutils literal notranslate"><span class="pre">cluster_acteur_suggestions</span></code>) has 1 groupe per cluster,
+its <code class="docutils literal notranslate"><span class="pre">parent_revision_acteur</span></code> being the chosen parent. A ligne is (acteur, champs),
+as for the enrich cohortes decided per ligne (<code class="docutils literal notranslate"><span class="pre">lignes_by_acteur</span></code>):</p>
+<ul class="simple">
+<li><p>the fields of the parent to create or keep: column « Parent du cluster »;</p></li>
+<li><p>the <code class="docutils literal notranslate"><span class="pre">parent_id</span></code> of each acteur to attach, or already child: column « Parent de
+l’acteur »;</p></li>
+<li><p>a parent to delete: a ligne without champ.</p></li>
+</ul>
+<p>Rules (<code class="docutils literal notranslate"><span class="pre">data/revue/cluster.py</span></code>, <code class="docutils literal notranslate"><span class="pre">ReviewPolicy.cluster</span></code>):</p>
+<ul class="simple">
+<li><p>All the cluster or nothing, like the admin (<code class="docutils literal notranslate"><span class="pre">SuggestionGroupeTypeCluster.apply</span></code>
+applies every SU): lignes are validated one by one, the groupe is validated with
+its last ligne, a ligne is never refused alone.</p></li>
+<li><p>An acteur is taken out of the cluster by emptying its <code class="docutils literal notranslate"><span class="pre">parent_id</span></code> (« Détacher du
+cluster »); the <code class="docutils literal notranslate"><span class="pre">parent_id</span></code> may also point to another existing parent.</p></li>
+<li><p>Edits go through <code class="docutils literal notranslate"><span class="pre">SuggestionGroupeTypeCluster.update_suggestion_unitaire</span></code>, as in
+the admin (existing parent, valid codes and values). The ligne is designated by
+its key (<code class="docutils literal notranslate"><span class="pre">cle</span></code>).</p></li>
+<li><p>No source suggestion (<code class="docutils literal notranslate"><span class="pre">Acteur</span></code>): no « Acteur importé » column, nothing to report
+nor restore.</p></li>
+<li><p>The header of the groupe sums up the cluster in one line (identifier, exact
+match, fuzzy fields, distance), expandable to its details: identifier, exact and
+fuzzy fields, distance (<code class="docutils literal notranslate"><span class="pre">contexte.distance_in_cluster</span></code>, when used), exact match,
+then the stats (<code class="docutils literal notranslate"><span class="pre">metadata</span></code>, by key).</p></li>
+<li><p>The Localisation tab maps the acteurs by role; dragging the parent saves its
+<code class="docutils literal notranslate"><span class="pre">(latitude,</span> <span class="pre">longitude)</span></code> ligne, created when needed.</p></li>
+</ul>
+</section>
 </section>
 <section id="screens">
 <h2>Screens<a class="headerlink" href="#screens" title="Lien vers cette rubrique">¶</a></h2>
@@ -703,6 +734,7 @@ committed:</p>
 <li><a class="reference internal" href="#">Review screen of the SOURCE suggestions</a><ul>
 <li><a class="reference internal" href="#concepts">Concepts</a><ul>
 <li><a class="reference internal" href="#rules-of-the-source-review-policy">Rules of the SOURCE review policy</a></li>
+<li><a class="reference internal" href="#rules-of-the-clustering-review-policy">Rules of the CLUSTERING review policy</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#screens">Screens</a><ul>
