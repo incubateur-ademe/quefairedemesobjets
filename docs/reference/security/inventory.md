@@ -17,32 +17,32 @@ La documentation du périmètre fonctionnel détaillé reste portée par [`archi
 
 | Actif                                                    | Type            | Hébergeur                     | Sensibilité                                                  | Référence                                                                                         |
 | -------------------------------------------------------- | --------------- | ----------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| **Webapp Django**                                        | Applicatif      | Scalingo (`osc-fr1`)          | Service public (carte, assistant, API, iframes intégrateurs) | [`webapp/README.md`](../webapp/README.md), [`provisioning.md`](../infrastructure/provisioning.md) |
-| **Django Admin / CMS Wagtail / `/data/`**                | Applicatif      | Scalingo                      | Outils internes (auth `django.contrib.auth`)                 | [`authentication.md`](authentication.md)                                                          |
-| **Worker django-tasks** (`db_worker`)                    | Applicatif      | Scalingo (container `worker`) | Traitement asynchrone des actions admin lourdes (file en DB) | [`webapp/django.md`](../webapp/django.md)                                                         |
-| **API REST Django-Ninja** (`/api/qfdmo/*`, `/api/stats`) | Applicatif      | Scalingo                      | Endpoint public en lecture                                   | [`apis/README.md`](../apis/README.md)                                                             |
+| **Webapp Django**                                        | Applicatif      | Scaleway CaaS (`fr-par`)      | Service public (carte, assistant, API, iframes intégrateurs) | [`webapp/README.md`](../webapp/README.md), [`provisioning.md`](../infrastructure/provisioning.md) |
+| **Django Admin / CMS Wagtail / `/data/`**                | Applicatif      | Scaleway CaaS                 | Outils internes (auth `django.contrib.auth`)                 | [`authentication.md`](authentication.md)                                                          |
+| **Worker django-tasks** (`db_worker`)                    | Applicatif      | Scaleway CaaS (`worker`)      | Traitement asynchrone des actions admin lourdes (file en DB) | [`webapp/django.md`](../webapp/django.md)                                                         |
+| **API REST Django-Ninja** (`/api/qfdmo/*`, `/api/stats`) | Applicatif      | Scaleway CaaS                 | Endpoint public en lecture                                   | [`apis/README.md`](../apis/README.md)                                                             |
 | **DB Webapp** `lvao-prod-webapp`                         | Base de données | Scaleway RDB PostgreSQL 16 HA | Données métier, cache, médias Wagtail, PostGIS               | [`db/db_organisation.md`](../db/db_organisation.md)                                               |
 | **Bucket `qfdmo-interface`**                             | Stockage        | Scaleway S3 (`fr-par`)        | Médias uploadés via Django Admin                             | [`backups.md`](backups.md)                                                                        |
 
 ## Priorité 2 — Plateforme data (Airflow)
 
-| Actif                                              | Type            | Hébergeur                                  | Sensibilité                                 | Référence                                                 |
-| -------------------------------------------------- | --------------- | ------------------------------------------ | ------------------------------------------- | --------------------------------------------------------- |
-| **Airflow Webserver / Scheduler / DAG Processor**  | Applicatif      | Scaleway Container as a Service (`fr-par`) | Orchestration des pipelines internes        | [`data-platform/airflow.md`](../data-platform/airflow.md) |
-| **DB Warehouse** `lvao-prod-warehouse`             | Base de données | Scaleway RDB                               | Couches dbt (reconstructible par `dbt run`) | [`data-platform/dbt.md`](../data-platform/dbt.md)         |
-| **DB Airflow** `airflow` sur `lvao-prod-warehouse` | Base de données | Scaleway RDB                               | Métadonnées Airflow (perte tolérable)       | [`data-platform/airflow.md`](../data-platform/airflow.md) |
-| **Bucket `lvao-opendata`**                         | Stockage        | Scaleway S3                                | Exports CSV publics + snapshots horodatés   | [`backups.md`](backups.md)                                |
-| **Bucket `lvao-data-source`**                      | Stockage        | Scaleway S3                                | Fichiers source (Excel, ingestions)         | [`provisioning.md`](../infrastructure/provisioning.md)    |
-| **Bucket `lvao-prod-airflow`**                     | Stockage        | Scaleway S3                                | Logs distants Airflow                       | [`data-platform/airflow.md`](../data-platform/airflow.md) |
-| **Container Registry** `ns-qfdmo`                  | Stockage        | Scaleway                                   | Images Docker Airflow (privé)               | [`provisioning.md`](../infrastructure/provisioning.md)    |
+| Actif                                              | Type            | Hébergeur                                  | Sensibilité                                    | Référence                                                 |
+| -------------------------------------------------- | --------------- | ------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------- |
+| **Airflow Webserver / Scheduler / DAG Processor**  | Applicatif      | Scaleway Container as a Service (`fr-par`) | Orchestration des pipelines internes           | [`data-platform/airflow.md`](../data-platform/airflow.md) |
+| **DB Warehouse** `lvao-prod-warehouse`             | Base de données | Scaleway RDB                               | Couches dbt (reconstructible par `dbt run`)    | [`data-platform/dbt.md`](../data-platform/dbt.md)         |
+| **DB Airflow** `airflow` sur `lvao-prod-warehouse` | Base de données | Scaleway RDB                               | Métadonnées Airflow (perte tolérable)          | [`data-platform/airflow.md`](../data-platform/airflow.md) |
+| **Bucket `lvao-opendata`**                         | Stockage        | Scaleway S3                                | Exports CSV publics + snapshots horodatés      | [`backups.md`](backups.md)                                |
+| **Bucket `lvao-data-source`**                      | Stockage        | Scaleway S3                                | Fichiers source (Excel, ingestions)            | [`provisioning.md`](../infrastructure/provisioning.md)    |
+| **Bucket `lvao-prod-airflow`**                     | Stockage        | Scaleway S3                                | Logs distants Airflow                          | [`data-platform/airflow.md`](../data-platform/airflow.md) |
+| **Container Registry** `ns-qfdmo`                  | Stockage        | Scaleway                                   | Images Docker webapp, gateway, Airflow (privé) | [`provisioning.md`](../infrastructure/provisioning.md)    |
 
 ## Actifs transverses
 
-| Actif                                                             | Type          | Hébergeur                           | Rôle sécurité                                                            |
-| ----------------------------------------------------------------- | ------------- | ----------------------------------- | ------------------------------------------------------------------------ |
-| **Bucket `lvao-terraform-state`**                                 | Stockage      | Scaleway S3                         | État OpenTofu (versionné, chiffré) — reconstruction infra à l'identique. |
-| **Coffre de secrets** (Scalingo, Terragrunt, GitHub Environments) | Configuration | Scalingo / GitHub / poste opérateur | Variables sensibles (DSN, tokens). Voir [`secrets.md`](secrets.md).      |
-| **Code source & IaC**                                             | Repository    | GitHub                              | Code applicatif, infrastructure, documentation, workflows CI/CD.         |
+| Actif                                                       | Type          | Hébergeur                       | Rôle sécurité                                                            |
+| ----------------------------------------------------------- | ------------- | ------------------------------- | ------------------------------------------------------------------------ |
+| **Bucket `lvao-terraform-state`**                           | Stockage      | Scaleway S3                     | État OpenTofu (versionné, chiffré) — reconstruction infra à l'identique. |
+| **Coffre de secrets** (Secret Manager, GitHub Environments) | Configuration | Scaleway / GitHub / Vaultwarden | Variables sensibles (DSN, tokens). Voir [`secrets.md`](secrets.md).      |
+| **Code source & IaC**                                       | Repository    | GitHub                          | Code applicatif, infrastructure, documentation, workflows CI/CD.         |
 
 ## Actions régulières pour garantir la sécurité
 

@@ -57,6 +57,8 @@ inputs = {
   nginx_min_scale      = 1
   nginx_max_scale      = 2
   nginx_timeout        = 300
+  # Only prod sets it, see its env.hcl
+  nginx_privacy = try(local.env.locals.gateway_privacy, "public")
 
   # CNAME *.<domain> -> terragrunt output domain_name
   # must already resolve before apply (ACME HTTP-01 challenge per hostname).
@@ -82,10 +84,15 @@ inputs = {
       ? dependency.webapp_container.outputs.public_endpoint
       : "https://${dependency.webapp_container.outputs.public_endpoint}"
     )
-    release      = dependency.webapp_container.outputs.registry_image
-    base_domain  = local.webapp_domain
-    environment  = local.env.locals.webapp_environment
-    server_names = [local.webapp_domain]
-    domains      = [local.webapp_domain]
+    release = dependency.webapp_container.outputs.registry_image
+    # The public domain: any other host is redirected to it. The WAF reaches
+    # the gateway on its own endpoint, see nginx/nginx.conf.
+    base_domain = local.env.locals.webapp_base_domain
+    environment = local.env.locals.webapp_environment
+    server_names = distinct(concat(
+      [local.env.locals.webapp_base_domain, local.webapp_domain],
+      local.env.locals.webapp_alias_domains,
+    ))
+    domains = [local.webapp_domain]
   } : null
 }

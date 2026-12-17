@@ -1,0 +1,280 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990838, 47.668099]
+      },
+      "properties": {
+        "type": "municipality",
+        "name": "Auray",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "population": 14207,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.42315,
+        "id": "56007",
+        "banId": "549cbe54-0b1a-4efd-ae63-fd28ce07ca0d",
+        "x": 250839.06,
+        "y": 6746792.77,
+        "label": "56400 Auray",
+        "distance": 0,
+        "score": 1,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990911, 47.668313]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "10 Rue du Sombreuil",
+        "label": "10 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "10",
+        "id": "56007_1350_00010",
+        "banId": "7eed3209-15a2-4d47-9b83-bd7e3f8f82c7",
+        "x": 250835.4,
+        "y": 6746816.89,
+        "distance": 24,
+        "score": 0.9976,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990645, 47.668289]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "8 Rue du Sombreuil",
+        "label": "8 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "8",
+        "id": "56007_1350_00008",
+        "banId": "6b7842f5-5695-4f5d-9fb9-6289a037fb71",
+        "x": 250855.1,
+        "y": 6746812.72,
+        "distance": 26,
+        "score": 0.9974,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990917, 47.668334]
+      },
+      "properties": {
+        "type": "street",
+        "name": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "id": "56007_1350",
+        "banId": "eb072355-1597-4277-a0b7-dca384b1605e",
+        "x": 250835.12,
+        "y": 6746819.25,
+        "label": "Rue du Sombreuil 56400 Auray",
+        "distance": 27,
+        "score": 0.9973,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990806, 47.668354]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "13 Rue du Sombreuil",
+        "label": "13 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "13",
+        "id": "56007_1350_00013",
+        "banId": "b1f5787a-5891-4389-835b-e922bb1a8f53",
+        "x": 250843.6,
+        "y": 6746820.83,
+        "distance": 28,
+        "score": 0.9972,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.991035, 47.66832]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "12 Rue du Sombreuil",
+        "label": "12 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "12",
+        "id": "56007_1350_00012",
+        "banId": "ce156226-7181-4b18-9e42-fefccd94c65b",
+        "x": 250826.18,
+        "y": 6746818.37,
+        "distance": 29,
+        "score": 0.9971,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990962, 47.668362]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "15 Rue du Sombreuil",
+        "label": "15 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "15",
+        "id": "56007_1350_00015",
+        "banId": "0c66a7c2-741f-41a9-a8a6-f4aa8d1098f1",
+        "x": 250831.99,
+        "y": 6746822.61,
+        "distance": 31,
+        "score": 0.9969,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990616, 47.668337]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "11 Rue du Sombreuil",
+        "label": "11 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "11",
+        "id": "56007_1350_00011",
+        "banId": "c358a6f8-43cd-4f59-95d0-617fdf9bb61d",
+        "x": 250857.67,
+        "y": 6746817.87,
+        "distance": 31,
+        "score": 0.9969,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.991155, 47.668335]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "14 Rue du Sombreuil",
+        "label": "14 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "14",
+        "id": "56007_1350_00014",
+        "banId": "7a88ff98-d553-4ddb-8003-62be9bcd0edd",
+        "x": 250817.32,
+        "y": 6746820.71,
+        "distance": 35,
+        "score": 0.9965,
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-2.990485, 47.668325]
+      },
+      "properties": {
+        "type": "housenumber",
+        "name": "9 Rue du Sombreuil",
+        "label": "9 Rue du Sombreuil 56400 Auray",
+        "street": "Rue du Sombreuil",
+        "postcode": "56400",
+        "citycode": "56007",
+        "city": "Auray",
+        "oldcitycode": null,
+        "oldcity": null,
+        "context": "56, Morbihan, Bretagne",
+        "importance": 0.59321,
+        "housenumber": "9",
+        "id": "56007_1350_00009",
+        "banId": "cb67a7ce-1b0f-472a-8711-64041e223e0b",
+        "x": 250867.38,
+        "y": 6746815.79,
+        "distance": 36,
+        "score": 0.9964,
+        "_type": "address"
+      }
+    }
+  ]
+}

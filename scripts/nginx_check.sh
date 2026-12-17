@@ -18,10 +18,6 @@ render() {
 }
 
 # Environment of each mode, as set by its platform
-render scalingo-production PORT=5000 ENVIRONMENT=production \
-  BASE_DOMAIN=quefairedemesdechets.ademe.fr
-render scalingo-staging PORT=5000 ENVIRONMENT=staging \
-  BASE_DOMAIN=quefairedemesdechets.incubateur.ademe.dev
 # docker-compose.yml, proxy
 render local PORT=80 BASE_SCHEME=http DEBUG=True NGINX_DISABLE_CACHE=0 \
   BASE_DOMAIN=quefairedemesdechets.localhost UPSTREAM_HOST=webapp:8000

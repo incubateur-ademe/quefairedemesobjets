@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 
 test.describe("📋 Test de la fonctionnalité de copie au clic", () => {
   test.beforeEach(async ({ page, context }) => {

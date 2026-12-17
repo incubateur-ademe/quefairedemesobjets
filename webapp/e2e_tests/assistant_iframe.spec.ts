@@ -1,8 +1,9 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { test } from "./fixtures"
 import {
   AURAY,
+  AURAY_REVERSE_LABEL,
   getIframe,
-  mockAssistantAddressServices,
   pinpointUuids,
   waitForIframeResize,
 } from "./helpers"
@@ -17,7 +18,6 @@ test.describe("🪟 Assistant intégré chez un réutilisateur", () => {
   test("Le script ouvre la fiche, et le parcours reste dans l'iframe", async ({
     page,
   }) => {
-    await mockAssistantAddressServices(page)
     const iframe = getIframe(page, "assistant")
 
     await test.step("Le script ouvre la fiche de l'objet", async () => {
@@ -31,7 +31,9 @@ test.describe("🪟 Assistant intégré chez un réutilisateur", () => {
         .getByRole("link", { name: "Je découvre les solutions près de moi" })
         .first()
         .click()
-      await expect(iframe.locator("#recherche-adresse-champ")).toHaveValue("Auray")
+      await expect(iframe.locator("#recherche-adresse-champ")).toHaveValue(
+        AURAY_REVERSE_LABEL,
+      )
       expect((await pinpointUuids(iframe)).length).toBeGreaterThan(0)
       expect(page.url()).toBe(HOST_PAGE)
     })

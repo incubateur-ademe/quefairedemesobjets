@@ -1,7 +1,7 @@
 # 🚏 Routing, nginx et cache
 
-Le projet est actuellement déployé sur **Scalingo**, Scalingo qui impose une limite de 50 requêtes/seconde sur un worker.
-Nous avons décidé d'ajouter **Nginx** en janvier 2025 afin d'agir comme serveur de cache et anticiper sur l'atteinte de cette limite.
+Nous avons ajouté **Nginx** en janvier 2025 comme serveur de cache, quand la webapp était hébergée sur Scalingo, qui limitait un worker à 50 requêtes/seconde.
+Aujourd'hui ce rôle est tenu par le gateway nginx sur Scaleway (stack `nginx_containers`), qui rend `servers.conf.erb` devant les containers de la webapp. Voir [Provisioning](../../reference/infrastructure/provisioning.md).
 
 # nginx
 

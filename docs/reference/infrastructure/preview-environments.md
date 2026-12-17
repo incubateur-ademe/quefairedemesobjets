@@ -165,8 +165,8 @@ On a test PR:
 - The image runs gunicorn only, without nginx: no cache, no PostHog or IGN
   proxy. `BLOCK_ROBOTS=true` sets the noindex meta tag. No django-tasks
   worker.
-- Production is still served by Scalingo; the same image runs the Scaleway
-  containers of preprod and prod, see [CI/CD](ci-cd.md#webapp-on-scaleway).
+- The same image runs the Scaleway containers of preprod and prod, see
+  [CI/CD](ci-cd.md#webapp-on-scaleway).
 - Served on the Scaleway-generated domain; no custom URLs.
 - No bucket-scoped IAM key for the media bucket: the CI Terraform credentials
   (`SCW_ACCESS_KEY`/`SCW_SECRET_KEY`) lack IAM write permission, so the

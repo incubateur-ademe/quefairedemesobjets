@@ -110,21 +110,6 @@ test.describe("🛠️ Django Admin - Carte géographique", () => {
   test("La recherche d'adresse met à jour la carte et la textarea", async ({
     page,
   }) => {
-    // Mock the geocoding API to avoid a real network call
-    await page.route("**/geocodage/search/**", (route) => {
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          features: [
-            {
-              geometry: { coordinates: [2.3469, 48.8592], type: "Point" },
-            },
-          ],
-        }),
-      })
-    })
-
     await openFirstActeur(page)
 
     // Clear the current position first
@@ -142,13 +127,14 @@ test.describe("🛠️ Django Admin - Carte géographique", () => {
       .locator('[data-action="click->map-search#search"]')
       .click({ force: true })
 
-    // The textarea should now contain GeoJSON with the mocked coordinates
+    // The textarea should now contain GeoJSON with the coordinates of
+    // fixtures/ban/search/mairie-de-paris.json
     await expect(page.locator("#id_location")).not.toHaveValue("", {
       timeout: TIMEOUT.DEFAULT,
     })
 
     const [lon, lat] = await readCoordinates(page)
-    expect(lon).toBeCloseTo(2.3469, 3)
-    expect(lat).toBeCloseTo(48.8592, 3)
+    expect(lon).toBeCloseTo(2.340362, 3)
+    expect(lat).toBeCloseTo(48.884537, 3)
   })
 })

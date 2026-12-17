@@ -1,6 +1,6 @@
 #!/bin/sh
-# Serve the webapp from servers.conf.erb, the template Scalingo and the local
-# proxy also render. Does nothing while WEBAPP_UPSTREAM is empty.
+# Serve the webapp from servers.conf.erb, the template the local proxy also
+# renders. Does nothing while WEBAPP_UPSTREAM is empty.
 set -eu
 
 [ -n "${WEBAPP_UPSTREAM:-}" ] || exit 0

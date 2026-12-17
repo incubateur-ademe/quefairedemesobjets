@@ -114,3 +114,12 @@ live-plan live-apply:
 	  tag=$$(scw container container get "$$id" region=$${SCW_DEFAULT_REGION:-fr-par} -o json | jq -er '.registry_image // .image' | sed 's/.*://') && \
 	  echo "IMAGE_TAG=$$tag (running now)" && \
 	  IMAGE_TAG=$$tag terragrunt $(@:live-%=%)
+
+# Run bin/post_deploy (migrations…) again in the manage container of a webapp
+# stack, with the image that stack last applied to it. Prints its stdout; its
+# stderr is in Cockpit.
+# Usage: make manage-run ENV=prod
+.PHONY: manage-run
+manage-run: check-scw-credentials
+	@[ -n "$(ENV)" ] || { echo "usage: make manage-run ENV=<env>"; exit 1; }
+	@cd environments/$(ENV)/webapp_container && ../../../../scripts/infrastructure/manage_run.sh

@@ -43,6 +43,17 @@ variable "nginx_timeout" {
   type        = number
 }
 
+variable "nginx_privacy" {
+  description = "Privacy du gateway : private une fois que tous ses hosts passent par le WAF de l'incubateur, qui l'appelle avec sa clé IAM (docs/how-to/waf)"
+  type        = string
+  default     = "public"
+
+  validation {
+    condition     = contains(["public", "private"], var.nginx_privacy)
+    error_message = "nginx_privacy: public or private."
+  }
+}
+
 variable "routes" {
   description = "Services exposés via le gateway. hostname = FQDN public (sous-domaine du wildcard CNAME). upstream = domain_name natif Scaleway du backend, sans schéma."
   type = map(object({
