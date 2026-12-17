@@ -175,4 +175,23 @@ class OidcSecurityManager(FabAirflowSecurityManagerOverride):
                 ", ".join(sorted(self.auth_roles_mapping)),
             )
             return None
+        self._adopt_account_with_same_email(userinfo)
         return super().auth_user_oauth(userinfo, rotate_session_id)
+
+    def _adopt_account_with_same_email(self, userinfo) -> None:
+        """Give an existing account with the same email (a password account
+        from before OIDC) the OIDC username.
+
+        FAB looks users up by username and the email is unique: without this,
+        creating the OIDC account fails and the login is refused. The email
+        comes from the webapp, where accounts are created by admins.
+        """
+        username, email = userinfo["username"], userinfo.get("email")
+        if not email or self.find_user(username=username):
+            return
+        user = self.find_user(email=email)
+        if user is None:
+            return
+        log.info("OIDC login: account %s renamed to %s", user.username, username)
+        user.username = username
+        self.update_user(user)

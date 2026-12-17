@@ -297,8 +297,21 @@ class TestAuthUserOAuth:
             users[username] = user
             return user
 
+        def find_user(username=None, email=None):
+            if username is not None:
+                return users.get(username)
+            return next((u for u in users.values() if u.email == email), None)
+
+        def update_user(user):
+            # FAB saves the row: the in-memory index follows the new username
+            for key, value in list(users.items()):
+                if value is user:
+                    del users[key]
+            users[user.username] = user
+
         manager.find_role = roles.get
-        manager.find_user = lambda username=None, **kwargs: users.get(username)
+        manager.find_user = find_user
+        manager.update_user = update_user
         manager._register_user_on_login = register
         manager.update_user_auth_stat = MagicMock()
         manager.users = users
@@ -334,3 +347,27 @@ class TestAuthUserOAuth:
     def test_removed_groups_lock_out_an_existing_user(self, manager):
         self.login(manager, ["airflow-admin"])
         assert self.login(manager, ["editors"]) is None
+
+    def test_absent_account_is_created_at_first_login(self, manager):
+        user = self.login(manager, ["airflow-viewer"])
+        assert user.username == f"django_{CLAIMS['sub']}"
+        assert list(manager.users) == [user.username]
+
+    def test_password_account_with_the_same_email_is_adopted(self, manager):
+        # An account from before OIDC: FAB's unique email would make the
+        # creation of the OIDC account fail
+        old = MagicMock(
+            username="jdoe", email=CLAIMS["email"].lower(), roles=[], is_active=True
+        )
+        manager.users["jdoe"] = old
+        user = self.login(manager, ["airflow-admin"])
+        assert user is old
+        assert user.username == f"django_{CLAIMS['sub']}"
+        assert {role.name for role in user.roles} == {"Admin", "Public"}
+        assert list(manager.users) == [user.username]
+
+    def test_inactive_account_with_the_same_email_stays_refused(self, manager):
+        manager.users["jdoe"] = MagicMock(
+            username="jdoe", email=CLAIMS["email"].lower(), roles=[], is_active=False
+        )
+        assert self.login(manager, ["airflow-admin"]) is None
