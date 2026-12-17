@@ -6,10 +6,15 @@ string and numeric ids: a numeric column used to trip duckdb's
 ``coalesce(int, '')`` ConversionException before it was fixed.
 """
 
+import pickle
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
 import polars as pl
 import pytest
 
-from ml_deduplication.inference.xgboost.run_inference import linkage_rule
+from ml_deduplication.inference.xgboost import run_inference
+from ml_deduplication.inference.xgboost.run_inference import linkage_rule, main
 from ml_deduplication.modeling.xgboost.blocking import run_blocking
 from ml_deduplication.modeling.xgboost.utils import (
     create_duckdb_con,
@@ -209,3 +214,102 @@ class TestLinkageBlocking:
         _run_blocking_with_linkage(con, df, pl.String)
 
         assert _pair_keys(con) == {("e1", "e3"), ("e2", "e3")}
+
+
+class TestMainNoPositivePairs:
+    """Graceful handling of a run that ends up with no candidate pair at all.
+
+    Regression test: with batched inference (--batch-size > 0) and zero pairs
+    produced by blocking, `pl.concat(positive_frames)` used to raise
+    `ValueError: cannot concat empty list` and abort the DAG with code 1.
+    """
+
+    def _args(self, tmp_path) -> SimpleNamespace:
+        model_path = tmp_path / "model"
+        model_path.mkdir()
+        (model_path / "calibrator.pkl").write_bytes(pickle.dumps(["calibrator"]))
+        (model_path / "training_results.json").write_text('{"best_threshold": 0.7}')
+        return SimpleNamespace(
+            model_path=model_path,
+            model_threshold=None,
+            database_uri="",
+            output_dir=tmp_path / "outputs",
+            run_id=None,
+            acteurs_filepath=None,
+            acteurs_table="acteurs",
+            linkage_column=None,
+            output_table=None,
+            device="auto",
+            embeddings_filepath=None,
+            batch_size=1000,
+        )
+
+    def test_batched_path_exits_0_when_blocking_yields_no_batch(
+        self, tmp_path, monkeypatch
+    ):
+        args = self._args(tmp_path)
+        monkeypatch.setattr(run_inference, "parse_args", lambda: args)
+        monkeypatch.setattr(
+            run_inference,
+            "load_acteurs",
+            lambda *a, **k: pl.DataFrame({"identifiant_unique": ["e1"]}),
+        )
+        monkeypatch.setattr(
+            run_inference, "SentenceTransformer", lambda *a, **k: MagicMock()
+        )
+        monkeypatch.setattr(run_inference, "create_duckdb_con", lambda: MagicMock())
+        monkeypatch.setattr(
+            run_inference.XGBoostBusinessRulesModel,
+            "load",
+            classmethod(lambda cls, **k: MagicMock()),
+        )
+        # Blocking produced no candidate pair: the batched generator yields
+        # nothing, so no positive frame is ever appended.
+        monkeypatch.setattr(
+            run_inference, "preprocess_entities_df_batched", lambda *a, **k: iter(())
+        )
+
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+        assert exc_info.value.code == 0
+
+    def test_batched_path_exits_0_when_all_pairs_below_threshold(
+        self, tmp_path, monkeypatch
+    ):
+        args = self._args(tmp_path)
+        args.model_threshold = 0.99
+        monkeypatch.setattr(run_inference, "parse_args", lambda: args)
+        monkeypatch.setattr(
+            run_inference,
+            "load_acteurs",
+            lambda *a, **k: pl.DataFrame({"identifiant_unique": ["e1"]}),
+        )
+        monkeypatch.setattr(
+            run_inference, "SentenceTransformer", lambda *a, **k: MagicMock()
+        )
+        monkeypatch.setattr(run_inference, "create_duckdb_con", lambda: MagicMock())
+        # One batch of candidate pairs, but all predictions are below the
+        # threshold once calibrated.
+        model = MagicMock()
+        model.predict.return_value = pl.DataFrame({"score_true": [0.1]})
+        monkeypatch.setattr(
+            run_inference.XGBoostBusinessRulesModel,
+            "load",
+            classmethod(lambda cls, **k: model),
+        )
+        monkeypatch.setattr(
+            run_inference,
+            "apply_calibrator",
+            lambda calibrated, df: df.with_columns(
+                pl.lit(0.1).alias("score_true_calibrated")
+            ),
+        )
+        monkeypatch.setattr(
+            run_inference,
+            "preprocess_entities_df_batched",
+            lambda *a, **k: iter([pl.DataFrame({"x": [1]})]),
+        )
+
+        with pytest.raises(SystemExit) as exc_info:
+            main()
+        assert exc_info.value.code == 0
