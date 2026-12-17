@@ -822,6 +822,10 @@ def _write_groupes(
     None
         The suggestions are written to the webapp database.
     """
+    from utils.django import django_setup_full
+
+    django_setup_full()
+
     from data.models.suggestion import (
         SuggestionAction,
         SuggestionCohorte,
@@ -830,9 +834,6 @@ def _write_groupes(
         SuggestionUnitaire,
     )
     from django.db import transaction
-    from utils.django import django_setup_full
-
-    django_setup_full()
 
     logger.info(f"{identifiant_action=}")
     logger.info(f"{identifiant_execution=}")

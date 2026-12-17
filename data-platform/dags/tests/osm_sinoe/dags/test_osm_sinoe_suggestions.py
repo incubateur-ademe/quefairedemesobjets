@@ -30,7 +30,10 @@ class TestOsmSinoeSuggestionsDag:
         assert osm_sinoe_suggestions_dag.dag_id == DAG_ID
 
     def test_dag_display_name(self):
-        assert osm_sinoe_suggestions_dag.dag_display_name == "Appairage - SINOE × OSM"
+        assert (
+            osm_sinoe_suggestions_dag.dag_display_name
+            == "Clustering - Déchèteries SINOE × Déchèteries OSM"
+        )
 
     def test_manual_schedule(self):
         # À déclencher après le DAG d'ingestion OSM (osm_extract_load) :
