@@ -47,6 +47,13 @@ def ml_deduplication_acteurs_select(
         include_if_all_fields_filled=None,
         est_parent=False,
         only_active=True,
+        # include_inactive lets the INACTIF acteurs of the candidate sources
+        # (include_sources) join the pool, e.g. OSM acteurs kept INACTIF to
+        # stay unpublished but deduplicated. They remain INACTIF, so they are
+        # not published in the map nor the open data.
+        include_inactive_source_ids=(
+            config.include_source_ids if config.include_inactive else None
+        ),
         limit=config.limit_acteurs,
         dtype=None,
     )
