@@ -51,6 +51,36 @@ rule of its own for a type.
 - `SOURCE_AJOUT`: no acteur yet, no parent; `SOURCE_SUPRESSION` is a modification
   whose only ligne is the `statut` field.
 
+### Rules of the CLUSTERING review policy
+
+A `CLUSTERING` cohorte (DAG `cluster_acteur_suggestions`) has 1 groupe per cluster,
+its `parent_revision_acteur` being the chosen parent. A ligne is (acteur, champs),
+as for the enrich cohortes decided per ligne (`lignes_by_acteur`):
+
+- the fields of the parent to create or keep: column « Parent du cluster »;
+- the `parent_id` of each acteur to attach, or already child: column « Parent de
+  l’acteur »;
+- a parent to delete: a ligne without champ.
+
+Rules (`data/revue/cluster.py`, `ReviewPolicy.cluster`):
+
+- All the cluster or nothing, like the admin (`SuggestionGroupeTypeCluster.apply`
+  applies every SU): lignes are validated one by one, the groupe is validated with
+  its last ligne, a ligne is never refused alone.
+- An acteur is taken out of the cluster by emptying its `parent_id` (« Détacher du
+  cluster »); the `parent_id` may also point to another existing parent.
+- Edits go through `SuggestionGroupeTypeCluster.update_suggestion_unitaire`, as in
+  the admin (existing parent, valid codes and values). The ligne is designated by
+  its key (`cle`).
+- No source suggestion (`Acteur`): no « Acteur importé » column, nothing to report
+  nor restore.
+- The header of the groupe sums up the cluster in one line (identifier, exact
+  match, fuzzy fields, distance), expandable to its details: identifier, exact and
+  fuzzy fields, distance (`contexte.distance_in_cluster`, when used), exact match,
+  then the stats (`metadata`, by key).
+- The Localisation tab maps the acteurs by role; dragging the parent saves its
+  `(latitude, longitude)` ligne, created when needed.
+
 ## Screens
 
 | Screen                               | Content                                                                                                                                                                                                      |

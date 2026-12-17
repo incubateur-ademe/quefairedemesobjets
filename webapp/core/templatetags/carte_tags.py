@@ -286,14 +286,21 @@ def acteurs_table(context, acteurs):
 def carte(context: dict, carte_config: CarteConfig, in_modal: bool = False) -> dict:
     """
     Render an embedded carte (map) in a turbo-frame for a Wagtail page.
-    Used in Wagtail StreamField blocks to display interactive maps of actors
-    filtered by the page's sous-categories (subcategories).
+    Used in Wagtail StreamField blocks to display interactive maps of actors.
+    On a ProduitPage, the page's sous-categories replace the carte's own;
+    on any other page (content page, block preview…) the carte keeps its own.
     """
     # TODO: add cache
+    # Avoid circular import — ProduitPage depends on this module's blocks.
+    from qfdmd.models import ProduitPage
+
     page = context.get("page")
+    is_produit_page = isinstance(page, ProduitPage)
     base_url = carte_config.get_absolute_url(
-        override_sous_categories=list(
-            page.sous_categorie_objet.all().values_list("id", flat=True)
+        override_sous_categories=(
+            list(page.sous_categorie_objet.all().values_list("id", flat=True))
+            if is_produit_page
+            else None
         ),
         initial_query_string=carte_config.SOLUTION_TEMPORAIRE_A_SUPPRIMER_DES_QUE_POSSIBLE_parametres_url,
     )
@@ -301,12 +308,7 @@ def carte(context: dict, carte_config: CarteConfig, in_modal: bool = False) -> d
     if in_modal:
         base_url = with_query(base_url, "in_modal", "1")
 
-    # Avoid circular import — ProduitPage depends on this module's blocks.
-    from qfdmd.models import ProduitPage
-
-    ab_test_enabled = isinstance(page, ProduitPage) and getattr(
-        page, "ab_test_carte_default_view", False
-    )
+    ab_test_enabled = is_produit_page and page.ab_test_carte_default_view
 
     return {
         # TODO: Mutualiser avec le _get_map_container_id de views/carte.py
