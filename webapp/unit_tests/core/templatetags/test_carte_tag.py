@@ -1,12 +1,11 @@
-from unittest.mock import MagicMock
-
 import pytest
 from django.template.loader import render_to_string
 from wagtail.models import Page, Site
 
 from core.templatetags.carte_tags import carte
-from qfdmd.models import ProduitIndexPage, ProduitPage
+from qfdmd.models import ContentPage, ProduitIndexPage, ProduitPage
 from unit_tests.qfdmo.carte_config_factory import CarteConfigFactory
+from unit_tests.qfdmo.sscatobj_factory import SousCategorieObjetFactory
 
 
 @pytest.fixture
@@ -37,6 +36,13 @@ def produit_index(wagtail_site):
 def produit_page(produit_index):
     page = ProduitPage(title="Vêtements", slug="vetements")
     produit_index.add_child(instance=page)
+    return page
+
+
+@pytest.fixture
+def content_page(wagtail_site):
+    page = ContentPage(title="Déchetteries", slug="dechetteries")
+    wagtail_site.root_page.add_child(instance=page)
     return page
 
 
@@ -74,13 +80,35 @@ class TestCarteTag:
         result = carte({"page": produit_page}, carte_config)
         assert result["ab_test_enabled"] is False
 
-    def test_ab_test_disabled_when_page_is_not_produit_page(self):
+    def test_ab_test_disabled_when_page_is_not_produit_page(self, content_page):
         carte_config = CarteConfigFactory(slug="carte-ab-off-other")
-        # A plain object that exposes `sous_categorie_objet.all().values_list(...)`
-        # but is not a ProduitPage instance.
-        fake_page = MagicMock()
-        fake_page.sous_categorie_objet.all.return_value.values_list.return_value = []
-        result = carte({"page": fake_page}, carte_config)
+        result = carte({"page": content_page}, carte_config)
+        assert result["ab_test_enabled"] is False
+
+    def test_produit_page_sous_categories_override_the_carte_ones(self, produit_page):
+        sous_categorie = SousCategorieObjetFactory()
+        produit_page.sous_categorie_objet.add(sous_categorie)
+        carte_config = CarteConfigFactory(slug="carte-produit-sc")
+
+        result = carte({"page": produit_page}, carte_config)
+
+        assert f"sc_id={sous_categorie.id}" in result["url"]
+
+    def test_content_page_keeps_the_carte_own_sous_categories(self, content_page):
+        carte_config = CarteConfigFactory(slug="carte-content-page")
+
+        result = carte({"page": content_page}, carte_config)
+
+        assert result["url"].startswith(carte_config.get_absolute_url())
+        assert "sc_id=" not in result["url"]
+
+    def test_renders_without_a_page(self):
+        # A block rendered without a page in its context, a Wagtail preview for one.
+        carte_config = CarteConfigFactory(slug="carte-no-page")
+
+        result = carte({}, carte_config)
+
+        assert "sc_id=" not in result["url"]
         assert result["ab_test_enabled"] is False
 
     def test_url_variant_replaces_existing_view_mode_param(self, produit_page):
