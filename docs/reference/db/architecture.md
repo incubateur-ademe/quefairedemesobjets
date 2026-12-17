@@ -141,36 +141,100 @@ classDiagram
 
 ## Architecture of Actors and their service propositions
 
-Actors are configured according to three layers:
+Actors are stored in four models (`webapp/qfdmo/models/acteur.py`). Each model has its own related objects (service propositions, labels, services, sources, perimeters at home).
 
-- An import layer (Acteurs Importés) which represents the actors as they were shared by our partners, with some normalization (see tables `qfdmo_acteur` and `qfdmo_propositionservice`).
-- A revision layer (Acteurs Revisions) which allows us to correct the data of imported actors and to group them when the same actor has been shared by several partners. The correction logic is a coalesce:
-  - field by field, if the correction is not null and not empty, then the value to display is the correction
-  - for related objects (proposition de service, services), the value of the correction will be displayed
-  - for actor groupings, the value of the parent actor fields is displayed for each field, and related objects are collected across all children (actors grouped under the same entity)
-- A display layer (Acteurs Affichés) which computes the actors to display based on imported actors and their revision.
+| Model             | Table                   | Written by                           | Content                                                                |
+| ----------------- | ----------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `Acteur`          | `qfdmo_acteur`          | source imports (Airflow DAGs)        | actors as shared by our partners                                       |
+| `RevisionActeur`  | `qfdmo_revisionacteur`  | the team (Django admin, suggestions) | corrections and clusters (parents)                                     |
+| `VueActeur`       | `qfdmo_vueacteur`       | `compute_acteurs` (dbt)              | all actors after correction, children and parents included, all status |
+| `DisplayedActeur` | `qfdmo_displayedacteur` | `compute_acteurs` (dbt)              | actors displayed on our products, actif only                           |
+
+`VueActeur` and `DisplayedActeur` are computed from `Acteur` and `RevisionActeur`, and must not be edited directly.
+
+### `Acteur`: imported actors
+
+`Acteur` represents the actors as they were shared by our partners, with some normalization. Each `Acteur` belongs to a `Source`. These objects are overwritten by the next import of the source, so they are never corrected by the team.
+
+### `RevisionActeur`: corrections and clustering
+
+`RevisionActeur` stores the team corrections. A `RevisionActeur` shares the `identifiant_unique` of the `Acteur` it corrects. When it is created, the related objects of the `Acteur` are copied to it. The correction logic is a coalesce:
+
+- field by field, if the correction is not null and not empty, the correction is used, otherwise the value of the `Acteur` is used
+- `__empty__` keyword is used to erase string fields during the compute of DisplayedActeur and VueActeur
+- for related objects (service propositions, services, labels…), the objects of the correction replace those of the `Acteur`
+
+`RevisionActeur` also supports clustering, used when the same actor is shared by several sources (see [clustering and deduplication](../data-platform/clustering-deduplication.md)):
+
+- a **parent** is a `RevisionActeur` without `Acteur` nor `source` (proxy model `RevisionActeurParent`), created to represent the cluster
+- a **child** is a `RevisionActeur` whose `parent` field points to the parent (`parent_reason` explains why)
+- the related objects are always stored on the children, never on the parent. They are collected from all the children on the parent when `DisplayedActeur` is computed. In `VueActeur`, only sources and perimeters at home are collected on the parent, the other related objects stay on each child
+- for the actor fields, the values of the parent are used
+
+### `VueActeur`: exhaustive view of the actors
+
+`VueActeur` is the exhaustive view of all our actors after correction: actors without revision, corrected actors, parents and children. It is the working base of the data warehouse (dbt models, enrichments, stats), and it helps actor administrators understand the state of an actor in the Django admin.
+
+It adds computed, read-only fields:
+
+- `revision_existe`: a `RevisionActeur` exists for this actor
+- `est_parent`, `liste_enfants`, `nombre_enfants`: clustering information
+- `est_dans_carte`: the actor is in `DisplayedActeur`
+- `est_dans_opendata`: the actor is in the [open data](../opendata/README.md) dataset
+
+`VueActeur.objects.get_visible_acteurs()` returns the actors that are either on the map or in the open data dataset.
+
+### `DisplayedActeur`: displayed actors
+
+`DisplayedActeur` contains the actors displayed on our products (map, form, assistant, API). Only active actors are kept, and children of a cluster are not available: their information has been compiled on their parent. `DisplayedActeur` is identified by its `uuid`, used in public URLs.
+
+### Computation
+
+The `compute_acteurs` DAG computes `VueActeur` and `DisplayedActeur` with dbt (`marts_exhaustive_*` and `marts_carte_*` models), then imports them into the webapp database (see [dbt](../data-platform/dbt.md)).
 
 ```mermaid
 ---
-title: Schema of applying actor corrections
+title: Computation of VueActeur and DisplayedActeur
 ---
 
 flowchart TB
-    subgraph Acteur importé
-        direction LR
-        Acteur --> PropositionService
-    end
-    subgraph Acteur Corrigé
-        direction LR
-        CorrectionEquipeActeur --> CorrectionEquipePropositionService
-    end
-    subgraph Acteur Affiché
-        direction LR
-        DisplayedActeur --> DisplayedPropositionService
+    subgraph imported["Acteur (Imported)"]
+        A["Acteur"]
+        A_rel["PropositionService<br/>LabelQuality, ActeurService<br/>PerimetreADomicile"]
+        A --- A_rel
     end
 
-    Acteur --> CorrectionEquipeActeur --> DisplayedActeur
-    Acteur --> DisplayedActeur
-    PropositionService --> CorrectionEquipePropositionService --> DisplayedPropositionService
-    PropositionService --> DisplayedPropositionService
+    subgraph corrected["RevisionActeur (Corrected)"]
+        RA["RevisionActeur<br/>(orphans, children, parents)"]
+        RA_rel["RevisionPropositionService<br/>LabelQuality, ActeurService<br/>RevisionPerimetreADomicile"]
+        RA --- RA_rel
+        RA -- "parent_id" --> RA
+    end
+
+    subgraph merged["Merged actors (int_acteur, int_*)"]
+        INT["Actor fields:<br/>FULL JOIN on identifiant_unique<br/>revision value if not null and not empty,<br/>otherwise acteur value<br/>parent_id comes from the revision"]
+        INT_rel["Related objects:<br/>if a revision exists, only the revision objects<br/>otherwise the acteur objects<br/>(no merge between both)"]
+    end
+
+    subgraph exhaustive["VueActeur"]
+        direction LR
+        VA["Vue…<br/>Acteur<br/><br/><i>+ extra fields</i>"]
+        VA_rel["Vue…<br/>PropositionService,<br/>LabelQuality,<br/>ActeurService,<br/> PerimetreADomicile<br/><br/><i>children ones collected on the parent</i>"]
+    end
+
+    subgraph displayed["DisplayedActeur"]
+        direction LR
+        F["Displayed…<br/>Acteur"]
+        DA_rel["Displayed…<br/>PropositionService,<br/>LabelQuality,<br/>ActeurService,<br/> PerimetreADomicile<br/><br/><i>children ones collected on the parent</i>"]
+    end
+
+    A --> INT
+    RA --> INT
+    A_rel --> INT_rel
+    RA_rel --> INT_rel
+
+    INT -- "all actors, any statut<br/>orphans, children and parents" --> VA
+    INT_rel -- all related objects --> VA_rel
+    INT -- filtered by:<br/> PROFESSIONNEL only<br/>A DOMICILE only<br/>only ACTIF<br/> children --> F
+    INT_rel -- filtered related --> DA_rel
 ```

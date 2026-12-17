@@ -8,6 +8,24 @@ ARG PYTHON_VERSION
 ARG UV_VERSION
 FROM ghcr.io/astral-sh/uv:${UV_VERSION:?build_through_make_which_reads_.tool-versions} AS uv
 
+# Scaleway CLI, used by DAGs (purge_log_db, ml_deduplication)
+# --- --- --- ---
+# Built from source rather than downloaded: the released binaries lag behind Go and
+# golang.org/x/net security fixes, which Trivy flags in the scheduler image.
+# Pinned tag, rather than the official get.sh installer, which resolves the latest
+# release through an unauthenticated GitHub API call and fails under rate limiting.
+FROM golang:1.27.5-bookworm AS scw-builder
+ARG SCW_CLI_VERSION=2.68.0
+ARG GOLANG_X_NET_VERSION=0.64.0
+WORKDIR /src
+RUN git clone --depth 1 --branch "v${SCW_CLI_VERSION}" \
+    https://github.com/scaleway/scaleway-cli.git . && \
+    go get "golang.org/x/net@v${GOLANG_X_NET_VERSION}" && \
+    go mod tidy && \
+    CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X main.Version=${SCW_CLI_VERSION}" \
+    -o /out/scw ./cmd/scw
+
 # Python dependencies
 # --- --- --- ---
 FROM apache/airflow:slim-${AIRFLOW_VERSION:?pass_--build-arg_AIRFLOW_VERSION}-python${PYTHON_VERSION:?build_through_make_which_reads_.tool-versions} AS python-builder
@@ -116,20 +134,7 @@ RUN mkdir -p /opt/airflow/tmp
 # --- --- --- ---
 FROM pipeline AS scheduler
 
-USER root
-
-# Scaleway CLI, download a pinned version
-# rather than through the official get.sh installer, because it resolves the latest
-# release through an unauthenticated GitHub API call and fails under rate
-# limiting.
-# It is used by a DAG (purge_log_db)
-ARG SCW_CLI_VERSION=2.66.0
-RUN ARCH="$(dpkg --print-architecture)" && \
-    curl -fsSL -o /usr/local/bin/scw \
-    "https://github.com/scaleway/scaleway-cli/releases/download/v${SCW_CLI_VERSION}/scaleway-cli_${SCW_CLI_VERSION}_linux_${ARCH}" && \
-    chmod +x /usr/local/bin/scw
-
-USER ${AIRFLOW_UID:-50000}:0
+COPY --from=scw-builder /out/scw /usr/local/bin/scw
 
 # Before the code, so a code change does not download the dbt packages again
 ENV DBT_PROFILES_DIR=/opt/airflow/dbt \

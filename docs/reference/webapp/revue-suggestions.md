@@ -76,7 +76,9 @@ Rules (`data/revue/cluster.py`, `ReviewPolicy.cluster`):
 - No source suggestion (`Acteur`): no « Acteur importé » column, nothing to report
   nor restore.
 - The header of the groupe sums up the cluster in one line (identifier, exact
-  match, fuzzy fields), expandable to its details (stats, fuzzy details).
+  match, fuzzy fields, distance), expandable to its details: identifier, exact and
+  fuzzy fields, distance (`contexte.distance_in_cluster`, when used), exact match,
+  then the stats (`metadata`, by key).
 - The Localisation tab maps the acteurs by role; dragging the parent saves its
   `(latitude, longitude)` ligne, created when needed.
 
