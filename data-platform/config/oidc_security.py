@@ -26,7 +26,10 @@ from airflow.configuration import conf
 from airflow.providers.fab.auth_manager.security_manager.override import (
     FabAirflowSecurityManagerOverride,
 )
+from airflow.providers.fab.auth_manager.views.auth_oauth import CustomAuthOAuthView
+from authlib.integrations.base_client import OAuthError
 from authlib.integrations.flask_client import FlaskOAuth2App
+from flask import flash, has_request_context
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +46,38 @@ ROLES_MAPPING = {
 }
 # Added to the mapped roles by FAB; grants nothing on its own
 REGISTRATION_ROLE = "Public"
+
+# Shown on the login page when a login is refused, in French like the webapp
+GROUPS_HINT = ", ".join(f"« {group} »" for group in ROLES_MAPPING)
+MESSAGE_NO_GROUP = (
+    "Accès refusé : votre compte n'a aucun des groupes "
+    f"{GROUPS_HINT}. Demandez-en un à un administrateur "
+    "(webapp, Wagtail → Utilisateurs)."
+)
+MESSAGE_NO_EMAIL = (
+    "Accès refusé : votre compte n'a pas d'adresse e-mail dans la webapp. "
+    "Demandez à un administrateur de la renseigner (Wagtail → Utilisateurs)."
+)
+MESSAGE_INACTIVE = (
+    "Accès refusé : votre compte Airflow est désactivé. "
+    "Contactez un administrateur d'Airflow."
+)
+MESSAGE_NOT_CREATED = (
+    "Votre compte Airflow n'a pas pu être créé. "
+    "Contactez un administrateur d'Airflow."
+)
+MESSAGE_REFUSED = "Connexion à Airflow refusée."
+MESSAGE_EXCHANGE_REFUSED = (
+    "La webapp a refusé la connexion d'Airflow ({error}). "
+    "Contactez un administrateur : le client OIDC d'Airflow est sans doute "
+    "mal configuré."
+)
+
+
+def tell_user(message: str) -> None:
+    """Show a message on the login page (no-op outside a request)."""
+    if has_request_context():
+        flash(message, "warning")
 
 
 @dataclass(frozen=True)
@@ -143,9 +178,25 @@ class OidcOAuth2App(FlaskOAuth2App):
         )
         return super().authorize_redirect(redirect_uri, **kwargs)
 
+    def authorize_access_token(self, **kwargs):
+        try:
+            return super().authorize_access_token(**kwargs)
+        except OAuthError as error:
+            # FAB only says "The request to sign in was denied."
+            log.error("OIDC code exchange refused: %s", error)
+            tell_user(MESSAGE_EXCHANGE_REFUSED.format(error=error.error))
+            raise
+
+
+class OidcAuthOAuthView(CustomAuthOAuthView):
+    # FAB adds it after the precise message of OidcSecurityManager, if any
+    invalid_login_message = MESSAGE_REFUSED
+
 
 class OidcSecurityManager(FabAirflowSecurityManagerOverride):
     """FAB security manager that reads the user and their groups from the webapp."""
+
+    authoauthview = OidcAuthOAuthView
 
     def get_oauth_user_info(self, provider: str, resp: dict[str, Any]):
         if provider != PROVIDER_NAME:
@@ -158,6 +209,8 @@ class OidcSecurityManager(FabAirflowSecurityManagerOverride):
             str(id_token_claims["sub"]) != str(claims.get("sub"))
         ):
             raise ValueError("OIDC userinfo sub differs from the id_token")
+        if not claims.get("email"):
+            tell_user(MESSAGE_NO_EMAIL)
         return userinfo_from_claims(claims)
 
     def auth_user_oauth(self, userinfo, rotate_session_id=True):
@@ -174,9 +227,18 @@ class OidcSecurityManager(FabAirflowSecurityManagerOverride):
                 userinfo.get("username"),
                 ", ".join(sorted(self.auth_roles_mapping)),
             )
+            tell_user(MESSAGE_NO_GROUP)
             return None
         self._adopt_account_with_same_email(userinfo)
-        return super().auth_user_oauth(userinfo, rotate_session_id)
+        existing = self.find_user(username=userinfo["username"])
+        user = super().auth_user_oauth(userinfo, rotate_session_id)
+        if user is None:
+            if existing is not None and not existing.is_active:
+                log.warning("OIDC login refused for %s: inactive", existing.username)
+                tell_user(MESSAGE_INACTIVE)
+            elif existing is None:
+                tell_user(MESSAGE_NOT_CREATED)
+        return user
 
     def _adopt_account_with_same_email(self, userinfo) -> None:
         """Give an existing account with the same email (a password account

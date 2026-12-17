@@ -10,8 +10,15 @@ import pytest
 from authlib.integrations.flask_client import OAuth
 from flask import Flask, session
 from flask_appbuilder.const import AUTH_DB, AUTH_OAUTH
+import oidc_security
 from oidc_security import (
     CALLBACK_PATH,
+    MESSAGE_EXCHANGE_REFUSED,
+    MESSAGE_INACTIVE,
+    MESSAGE_NO_EMAIL,
+    MESSAGE_NO_GROUP,
+    MESSAGE_NOT_CREATED,
+    MESSAGE_REFUSED,
     PROVIDER_NAME,
     ROLES_MAPPING,
     SCOPES,
@@ -234,7 +241,23 @@ def security_manager(claims=CLAIMS):
     return manager
 
 
+@pytest.fixture
+def messages(monkeypatch):
+    """Messages shown to the user on the login page."""
+    shown = []
+    monkeypatch.setattr(oidc_security, "tell_user", shown.append)
+    return shown
+
+
 class TestGetOAuthUserInfo:
+    def test_missing_email_is_explained(self, messages):
+        claims = {**CLAIMS, "email": ""}
+        with pytest.raises(ValueError):
+            security_manager(claims).get_oauth_user_info(
+                PROVIDER_NAME, {"userinfo": {"sub": CLAIMS["sub"]}}
+            )
+        assert messages == [MESSAGE_NO_EMAIL]
+
     def test_user_info(self):
         userinfo = security_manager().get_oauth_user_info(
             PROVIDER_NAME, {"userinfo": {"sub": "42"}}
@@ -371,3 +394,40 @@ class TestAuthUserOAuth:
             username="jdoe", email=CLAIMS["email"].lower(), roles=[], is_active=False
         )
         assert self.login(manager, ["airflow-admin"]) is None
+
+    def test_no_mapped_group_is_explained(self, manager, messages):
+        self.login(manager, ["editors"])
+        assert messages == [MESSAGE_NO_GROUP]
+
+    def test_inactive_account_is_explained(self, manager, messages):
+        self.login(manager, ["airflow-admin"])
+        next(iter(manager.users.values())).is_active = False
+        assert self.login(manager, ["airflow-admin"]) is None
+        assert messages == [MESSAGE_INACTIVE]
+
+    def test_failed_creation_is_explained(self, manager, messages):
+        manager._register_user_on_login = lambda **kwargs: None
+        assert self.login(manager, ["airflow-admin"]) is None
+        assert messages == [MESSAGE_NOT_CREATED]
+
+    def test_successful_login_shows_nothing(self, manager, messages):
+        assert self.login(manager, ["airflow-admin"]) is not None
+        assert messages == []
+
+
+def test_generic_refusal_message_is_replaced():
+    assert OidcSecurityManager.authoauthview.invalid_login_message == MESSAGE_REFUSED
+
+
+def test_refused_code_exchange_is_explained(monkeypatch, messages):
+    from authlib.integrations.base_client import OAuthError
+    from authlib.integrations.flask_client import FlaskOAuth2App
+
+    def refuse(self, **kwargs):
+        raise OAuthError(error="invalid_client")
+
+    monkeypatch.setattr(FlaskOAuth2App, "authorize_access_token", refuse)
+    app = OidcOAuth2App.__new__(OidcOAuth2App)
+    with pytest.raises(OAuthError):
+        app.authorize_access_token()
+    assert messages == [MESSAGE_EXCHANGE_REFUSED.format(error="invalid_client")]
