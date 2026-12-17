@@ -1,0 +1,26 @@
+{% extends "identity/base.html" %}
+
+{% block title %}Double authentification | {{ site_title }}{% endblock %}
+
+{% block main %}
+{% include "identity/_form_errors.html" %}
+<p class="identity-help">
+  Saisissez le code à 6 chiffres affiché par votre application d'authentification,
+  ou l'un de vos codes de secours.
+</p>
+<form method="post" id="login-form">
+  {% csrf_token %}
+  <div class="form-row">
+    {{ form.token.label_tag }} {{ form.token }}
+    <input type="hidden" name="next" value="{{ next }}">
+  </div>
+  <div class="submit-row">
+    <input type="submit" value="Valider">
+  </div>
+</form>
+<p class="identity-help">
+  Appareil perdu et plus de code de secours ? Demandez à un·e administrateur·ice
+  de réinitialiser votre double authentification.
+</p>
+{% include "identity/_logout.html" %}
+{% endblock %}

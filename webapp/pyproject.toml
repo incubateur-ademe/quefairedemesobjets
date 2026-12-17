@@ -41,6 +41,9 @@ dependencies = [
   "modelsearch>=1.1.1",
   "wagtailmenus>=4.0.7",
   "django-tasks-db>=0.12.0",
+  "django-oauth-toolkit>=3.4.2,<4",
+  "django-otp>=1.8.0,<2",
+  "qrcode>=8.2,<9",
 ]
 
 [build-system]
@@ -52,6 +55,7 @@ packages = [
   "core",
   "data",
   "dsfr_hacks",
+  "identity",
   "infotri",
   "qfdmd",
   "qfdmo",

@@ -31,7 +31,7 @@ const BAN_STUB_URL_FROM_DJANGO = process.env.CI
 // sample database built by `make e2e-prepare`.
 const WEB_SERVER_COMMAND = process.env.CI
   ? "uv run python manage.py runserver 0.0.0.0:8888"
-  : `docker compose run --rm -p 8888:8888 -e ASSISTANT_V2_STANDALONE_REDIRECT ${LIVE_BAN ? "" : "-e BAN_API_BASE_URL "}webapp python manage.py runserver 0.0.0.0:8888`
+  : `docker compose run --rm -p 8888:8888 -e ASSISTANT_V2_STANDALONE_REDIRECT -e OTP_REQUIRED ${LIVE_BAN ? "" : "-e BAN_API_BASE_URL "}webapp python manage.py runserver 0.0.0.0:8888`
 const LOCAL_SAMPLE_DATABASE_URL =
   "postgres://webapp_sample:webapp_sample@webapp-db:5432/webapp_sample" // pragma: allowlist secret
 
@@ -72,6 +72,8 @@ export const config: PlaywrightTestConfig = {
         ALLOWED_HOSTS: "localhost,127.0.0.1",
         // The tests open the assistant's screens directly, outside any iframe.
         ASSISTANT_V2_STANDALONE_REDIRECT: "False",
+        // The admin tests log in with a password only: no second factor.
+        OTP_REQUIRED: "False",
         ...(LIVE_BAN ? {} : { BAN_API_BASE_URL: BAN_STUB_URL_FROM_DJANGO }),
       },
       cwd: path.resolve(__dirname),

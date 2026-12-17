@@ -30,6 +30,8 @@ from wagtail.contrib.sitemaps.sitemap_generator import Sitemap
 from wagtail.contrib.sitemaps.views import index
 from wagtail.documents import urls as wagtaildocs_urls
 
+from identity.views import login_redirect
+
 from .api import api, api_v1
 from .views import AutocompleteSynonyme, backlink, healthz, robots_txt
 
@@ -81,6 +83,9 @@ urlpatterns = (
     + sitemap_urlpatterns
     + [
         path("admin/", admin.site.urls),
+        # Login and second factor of every back-office, OIDC provider
+        path("auth/", include("identity.urls")),
+        path("oidc/", include("identity.oidc_urls")),
         # Before "api/": Django would otherwise try "v1/…" inside the old API.
         path("api/v1/", api_v1.urls),
         path("api/", api.urls),
@@ -140,6 +145,8 @@ urlpatterns.extend([path("lookbook/", include("django_lookbook.urls"))])
 # Wagtail urls
 urlpatterns.extend(
     [
+        # Wagtail's login form would skip ours: same login as the Django admin.
+        path("cms/login/", login_redirect),
         path("cms/", include(wagtailadmin_urls)),
         path("documents/", include(wagtaildocs_urls)),
         # This URL should not be move above other "" paths in order to prevent

@@ -92,6 +92,23 @@ class TestCacheBypass:
         assert resp.headers.get("X-Cache-Status") in ("MISS", "HIT", "STALE", "EXPIRED")
 
 
+class TestAuthIsNeverCached:
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/oidc/.well-known/openid-configuration",
+            "/oidc/authorize/?client_id=airflow",
+            "/oidc/userinfo/",
+            "/auth/login/",
+        ],
+    )
+    def test_auth_and_oidc_bypass_the_cache(self, path):
+        # Twice: a cached location would answer HIT the second time.
+        for _ in range(2):
+            resp = get(path, headers={"Host": BASE_DOMAIN})
+            assert "X-Cache-Status" not in resp.headers, path
+
+
 class TestCacheKeySecFetchDest:
     @pytest.mark.skipif(CACHE_DISABLED, reason="Only valid when NGINX_DISABLE_CACHE=1")
     def test_iframe_and_document_have_separate_cache_entries(self):

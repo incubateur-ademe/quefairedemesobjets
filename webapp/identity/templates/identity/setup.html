@@ -1,0 +1,26 @@
+{% extends "identity/base.html" %}
+
+{% block title %}Activer la double authentification | {{ site_title }}{% endblock %}
+
+{% block main %}
+{% include "identity/_form_errors.html" %}
+<p class="identity-help">
+  La double authentification est obligatoire. Scannez ce QR code avec une application
+  d'authentification (Aegis, FreeOTP, Google Authenticator, Microsoft Authenticator,
+  Bitwarden, 1Password…), puis saisissez le code qu'elle affiche.
+</p>
+<img class="identity-qr" src="{{ qr_code }}" alt="QR code à scanner avec l'application d'authentification">
+<p class="identity-help">Ou saisissez cette clé dans l'application :</p>
+<p class="identity-key">{{ manual_entry_key }}</p>
+<form method="post" id="login-form">
+  {% csrf_token %}
+  <div class="form-row">
+    {{ form.token.label_tag }} {{ form.token }}
+    <input type="hidden" name="next" value="{{ next }}">
+  </div>
+  <div class="submit-row">
+    <input type="submit" value="Activer">
+  </div>
+</form>
+{% include "identity/_logout.html" %}
+{% endblock %}

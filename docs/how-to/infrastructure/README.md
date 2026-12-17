@@ -11,5 +11,6 @@ Pour opérer ces tutoriels, vous devez avoir les droits d'administration des res
 
 create_db.md
 rotate_db_passwords.md
+oidc-provider.md
 monitoring.md
 ```

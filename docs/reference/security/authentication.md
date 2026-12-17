@@ -8,17 +8,33 @@ Mécanismes d'authentification et de gestion des autorisations sur les différen
 | ---------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Site public**                    | Aucune                         | Accès anonyme à la carte, à l'assistant et à l'API REST `/api/`.                                                                                            |
 | **API REST Django-Ninja**          | Aucune                         | Endpoints publics en lecture (`/api/qfdmo/*`, `/api/stats`).                                                                                                |
-| **Django Admin** (`/admin/`)       | `django.contrib.auth` standard | `LOGIN_URL = "admin:login"`. Helper `core.utils.has_explicit_perm` pour bypasser le « superadmin a toutes les perms ». Pas d'OAuth / SSO / ProConnect.      |
-| **Wagtail Admin** (`/cms/`)        | `django.contrib.auth`          | Permission custom `wagtailadmin.can_see_beta_search` créée par `qfdmd/management/commands/create_assistant_permissions.py`, contrôlée par `BetaMiddleware`. |
-| **Back-office données** (`/data/`) | `LoginRequiredMixin`           | Workflow de validation des suggestions, vues Turbo-Stream.                                                                                                  |
-| **Airflow** (`/`)                  | FAB (basic auth + session)     | Admin créé au bootstrap (`_AIRFLOW_WWW_USER_USERNAME/_PASSWORD/_EMAIL`, rôle `Admin`). JWT pour la communication inter-composants.                          |
+| **Django Admin** (`/admin/`)       | `django.contrib.auth` + TOTP   | Connexion unique `/auth/login/` (`LOGIN_URL = "identity:login"`), puis second facteur obligatoire (voir ci-dessous). Helper `core.utils.has_explicit_perm` pour bypasser le « superadmin a toutes les perms ».                    |
+| **Wagtail Admin** (`/cms/`)        | `django.contrib.auth` + TOTP   | Même connexion (`WAGTAILADMIN_LOGIN_URL`, `/cms/login/` redirige vers `/auth/login/`). Permission custom `wagtailadmin.can_see_beta_search` (`create_assistant_permissions`), contrôlée par `BetaMiddleware`. |
+| **Back-office données** (`/data/`) | `LoginRequiredMixin` + TOTP    | Workflow de validation des suggestions, vues Turbo-Stream. Même connexion, même second facteur ; le configurateur avancé (`/iframe/configurateur`) aussi.                                                                 |
+| **Fournisseur OIDC** (`/oidc/`)    | `django-oauth-toolkit`         | La webapp est le fournisseur d'identité d'Airflow et de Metabase : authorization code + PKCE S256, id_token RS256, claim `groups`. Un code n'est délivré qu'à un compte actif ayant passé le second facteur dans la session. |
+| **Airflow** (`/`)                  | OIDC (webapp) + FAB            | Connexion via le fournisseur OIDC de la webapp ; rôle selon les groupes `airflow-admin` / `airflow-op` / `airflow-viewer`. Admin FAB créé au bootstrap (`_AIRFLOW_WWW_USER_*`) en secours. JWT pour la communication inter-composants. |
+| **Metabase**                       | OIDC (webapp) via oauth2-proxy | Accès réservé au groupe `metabase`.                                                                                                                                                                                        |
 | **Scaleway**                       | CLI + IAM                      | Provisioning OpenTofu/Terragrunt. Administration via le projet `longuevieauxobjets`.                                                                        |
+
+## Connexion et second facteur
+
+Application `identity` (`webapp/identity/`), sur [django-otp](https://django-otp-official.readthedocs.io/) et [django-oauth-toolkit](https://django-oauth-toolkit.readthedocs.io/).
+
+- **Une seule page de connexion**, `/auth/login/`, pour Django Admin, Wagtail, `/data/` et le fournisseur OIDC. Les pages de connexion de Django Admin et de Wagtail y redirigent.
+- **Second facteur obligatoire** à chaque connexion (`OTP_REQUIRED`, vrai par défaut) : code TOTP d'une application d'authentification, ou un des 10 codes de secours à usage unique. Au premier passage sans appareil, enrôlement forcé (QR code) sur `/auth/2fa/setup/`.
+- `identity.middleware.TwoFactorMiddleware` exige le second facteur de tout utilisateur connecté sur `/admin/`, `/cms/`, `/data/`, `/iframe/configurateur` et `/oidc/authorize/` (`OTP_PROTECTED_PATH_PREFIXES`). Le site public ne le demande pas.
+- Les appareils sont ceux de `wagtail-2fa` (même modèle django-otp) : un utilisateur vérifié en ajoute ou en retire depuis le menu de son compte Wagtail.
+- **Réinitialisation** (téléphone et codes perdus) : Django Admin → _Users_ → action « Réinitialiser la double authentification », ou `python manage.py reset_2fa <username>`. L'utilisateur enrôle une nouvelle application à sa connexion suivante.
+- `OTP_REQUIRED=False` coupe le second facteur partout, y compris avant le fournisseur OIDC : réservé au développement local (valeur par défaut de `docker-compose.yml`), aux tests e2e et au secours.
+- Tests : `settings.test` met `OTP_REQUIRED = False` ; les tests du second facteur l'activent avec la fixture `settings` et marquent la session vérifiée (`integration_tests/identity/conftest.py`).
+
+Fournisseur OIDC (issuer `${BASE_URL}/oidc`, clients, clé de signature, rotation) : voir [OpenID Connect provider](../../how-to/infrastructure/oidc-provider.md). nginx (`servers.conf.erb`) ne met jamais en cache `/auth/` ni `/oidc/`, et ces réponses portent `Cache-Control: no-store`.
 
 ## Procédure de revue des comptes Django Admin et Airflow
 
 Réalisée chaque semestre (cf. [`reviews.md`](reviews.md) §Calendrier des revues) sur l'environnement **prod** (et **preprod** si des comptes y sont maintenus hors déploiement automatisé).
 
-Les comptes Django Admin, Wagtail CMS et back-office `/data/` partagent le même modèle `User` de `django.contrib.auth` : une revue couvre les trois surfaces.
+Les comptes Django Admin, Wagtail CMS, back-office `/data/`, Airflow et Metabase (via OIDC) partagent le même modèle `User` de `django.contrib.auth` : une revue couvre ces surfaces. Vérifier aussi les membres des groupes `metabase`, `airflow-admin`, `airflow-op` et `airflow-viewer`.
 
 1. **Inventaire** : lister les utilisateurs
 

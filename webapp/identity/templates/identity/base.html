@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+{% comment %}Pages of the login, with the look of the Django admin login.{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static "admin/css/login.css" %}">
+<style>
+  .identity-help { margin: 0 0 1em; }
+  .identity-qr { display: block; margin: 1em auto; width: 200px; height: 200px; background: #fff; }
+  .identity-key, .identity-codes { font-family: monospace; font-size: 1.1em; word-break: break-all; }
+  .identity-codes { columns: 2; list-style: none; padding: 0; }
+  .identity-secondary { margin-top: 1.5em; text-align: center; }
+  .identity-secondary button { background: none; border: none; color: var(--link-fg); cursor: pointer; padding: 0; text-decoration: underline; }
+</style>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+{% block usertools %}{% endblock %}
+{% block nav-global %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  {% block main %}{% endblock %}
+</div>
+{% endblock %}

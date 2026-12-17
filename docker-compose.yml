@@ -112,6 +112,9 @@ x-webapp-common: &webapp-common
     DEBUG: ${DEBUG:-True}
     WITH_DJANGO_DEBUG_TOOLBAR: ${WITH_DJANGO_DEBUG_TOOLBAR:-True}
     BASE_URL: ${BASE_URL:-http://quefairedemesdechets.localhost}
+    # Second factor of the back-office and of the OIDC provider: set
+    # OTP_REQUIRED=True in .env to try it locally.
+    OTP_REQUIRED: ${OTP_REQUIRED:-False}
     # gunicorn: the upstream name nginx sends as Host for iframe.js and carte.js
     ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,webapp,gunicorn,host.docker.internal}
     DATABASE_URL: ${DATABASE_URL:-postgres://webapp:webapp@webapp-db:5432/webapp} # pragma: allowlist secret

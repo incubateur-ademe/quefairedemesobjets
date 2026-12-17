@@ -1,0 +1,4 @@
+<form class="identity-secondary" action="{% url 'identity:logout' %}" method="post">
+  {% csrf_token %}
+  <button type="submit">Se déconnecter</button>
+</form>
