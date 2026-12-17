@@ -117,7 +117,7 @@ variable "oidc_allowed_groups" {
 }
 
 variable "oidc_gate_skip_auth_routes" {
-  description = "Routes left open by oauth2-proxy besides GET /api/health, in the --skip-auth-route format ([METHOD=]path_regex), e.g. for Metabase public links"
+  description = "Routes left open by oauth2-proxy besides GET /api/health, in the --skip-auth-route format ([METHOD=]path_regex, without a comma), e.g. for Metabase public links"
   type        = list(string)
   default     = []
 }

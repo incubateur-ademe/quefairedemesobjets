@@ -19,6 +19,38 @@ FROM metabase/metabase:${METABASE_VERSION}@${METABASE_DIGEST}
 COPY --from=oauth2-proxy /bin/oauth2-proxy /usr/local/bin/oauth2-proxy
 COPY --chmod=0755 entrypoint.sh /app/oidc-gate-entrypoint.sh
 
+# oauth2-proxy settings that do not depend on the environment. The others are
+# listed in entrypoint.sh.
+ENV OAUTH2_PROXY_HTTP_ADDRESS=0.0.0.0:8080 \
+    OAUTH2_PROXY_UPSTREAMS=http://127.0.0.1:3000/ \
+    # The nginx gateway waits 300 s for Metabase: long queries must not be cut
+    # sooner by the proxy (30 s by default)
+    OAUTH2_PROXY_UPSTREAM_TIMEOUT=300s \
+    # Behind the nginx gateway, which sets X-Forwarded-*
+    OAUTH2_PROXY_REVERSE_PROXY=true \
+    OAUTH2_PROXY_PROVIDER=oidc \
+    OAUTH2_PROXY_SKIP_PROVIDER_BUTTON=true \
+    OAUTH2_PROXY_SCOPE="openid email profile groups" \
+    # Authorization by Django group (OAUTH2_PROXY_ALLOWED_GROUPS), not by email
+    OAUTH2_PROXY_OIDC_GROUPS_CLAIM=groups \
+    OAUTH2_PROXY_EMAIL_DOMAINS=* \
+    # oauth2-proxy sends no nonce by default
+    OAUTH2_PROXY_INSECURE_OIDC_SKIP_NONCE=false \
+    OAUTH2_PROXY_CODE_CHALLENGE_METHOD=S256 \
+    OAUTH2_PROXY_COOKIE_SECURE=true \
+    OAUTH2_PROXY_COOKIE_SAMESITE=lax \
+    # Every 5 minutes the session is refreshed at Django with the refresh
+    # token: the groups are read again, so removing someone from the group, or
+    # deactivating them, takes effect within 5 minutes. 12 hours at most, then
+    # a new login at Django.
+    OAUTH2_PROXY_COOKIE_REFRESH=5m \
+    OAUTH2_PROXY_COOKIE_EXPIRE=12h \
+    # Scaleway probes, which reach Metabase through the proxy
+    OAUTH2_PROXY_SKIP_AUTH_ROUTES="GET=^/api/health$" \
+    # The Metabase frontend gets a 401 rather than a redirect to Django
+    OAUTH2_PROXY_API_ROUTES=^/api/ \
+    OAUTH2_PROXY_SILENCE_PING_LOGGING=true
+
 # oauth2-proxy. Metabase listens on 127.0.0.1:3000, unreachable from outside.
 EXPOSE 8080
 

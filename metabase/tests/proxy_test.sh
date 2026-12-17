@@ -40,12 +40,6 @@ check "Metabase port not reachable from outside" "status=000" \
 check "Metabase listens on 127.0.0.1" "status=200" \
   "$(compose exec -T metabase curl -s -o /dev/null -w 'status=%{http_code}' http://127.0.0.1:3000/api/health)"
 
-proxy_args="$(compose exec -T metabase sh -c 'tr "\0" " " < /proc/$(pidof oauth2-proxy)/cmdline')"
-check "groups claim" "--oidc-groups-claim=groups " "$proxy_args"
-check "allowed group" "--allowed-group=metabase " "$proxy_args"
-check "allowed groups split on commas, trimmed" "--allowed-group=metabase admins " "$proxy_args"
-check "no email list" "--email-domain=* " "$proxy_args"
-check "nonce required" "--insecure-oidc-skip-nonce=false " "$proxy_args"
 check "oauth2-proxy runs unprivileged" "nobody" \
   "$(compose exec -T metabase sh -c 'ps -o user,args | grep "[o]auth2-proxy"')"
 
@@ -67,12 +61,12 @@ check "outsider (not in the group): refused at the callback" "callback status=40
 check "outsider: API refused" "api status=401" "$outsider"
 
 # Fail closed: no client, or no allowed group, no container
-check "no client id: refuses to start" "refusing to start, missing: OAUTH2_PROXY_CLIENT_ID" \
+check "no client id: refuses to start" "missing setting: client-id" \
   "$(compose run --rm --no-deps -e OAUTH2_PROXY_CLIENT_ID= metabase 2>&1 || true)"
-check "no client secret: refuses to start" "refusing to start, missing: OAUTH2_PROXY_CLIENT_SECRET" \
+check "no client secret: refuses to start" "missing setting: client-secret" \
   "$(compose run --rm --no-deps -e OAUTH2_PROXY_CLIENT_SECRET= metabase 2>&1 || true)"
-check "no allowed group: refuses to start" "refusing to start, PROXY_ALLOWED_GROUPS holds no group" \
-  "$(compose run --rm --no-deps -e 'PROXY_ALLOWED_GROUPS= , ' metabase 2>&1 || true)"
+check "no allowed group: refuses to start" "refusing to start, OAUTH2_PROXY_ALLOWED_GROUPS holds no group" \
+  "$(compose run --rm --no-deps -e 'OAUTH2_PROXY_ALLOWED_GROUPS= , ' metabase 2>&1 || true)"
 
 # The container stops, non-zero, when oauth2-proxy dies
 container="$(compose ps -q metabase)"

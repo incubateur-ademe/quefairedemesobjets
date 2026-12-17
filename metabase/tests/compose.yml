@@ -32,7 +32,8 @@ services:
       OAUTH2_PROXY_CLIENT_SECRET: test-secret # pragma: allowlist secret
       OAUTH2_PROXY_COOKIE_SECRET: 0123456789abcdef0123456789abcdef # pragma: allowlist secret
       OAUTH2_PROXY_REDIRECT_URL: https://metabase.test/oauth2/callback
-      PROXY_ALLOWED_GROUPS: "metabase, metabase admins"
+      OAUTH2_PROXY_ALLOWED_GROUPS: "metabase,metabase admins"
+      OAUTH2_PROXY_WHITELIST_DOMAINS: idp.test
       # Metabase on H2: no database needed
       MB_LOAD_SAMPLE_CONTENT: "false"
       # Ignored: Metabase must stay on 127.0.0.1

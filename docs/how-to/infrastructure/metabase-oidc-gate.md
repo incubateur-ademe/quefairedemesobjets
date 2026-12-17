@@ -18,8 +18,8 @@ browser ─▶ nginx gateway (metabase.<domain>) ─▶ Metabase container, port
 
 - Image: `metabase/metabase.Dockerfile`, the upstream Metabase image plus the static oauth2-proxy binary taken from its official image. Both versions are pinned there (tag and digest).
 - `metabase/entrypoint.sh` starts the base image's entrypoint (`/app/run_metabase.sh`) and oauth2-proxy (as `nobody`). It forces `MB_JETTY_HOST=127.0.0.1`: the container's public Scaleway domain only reaches oauth2-proxy, so the gate cannot be bypassed. If either process exits, the container exits non-zero and Scaleway restarts it.
-- The entrypoint refuses to start when a required variable is missing, the OIDC client in particular, or when no allowed group is given: oauth2-proxy would otherwise let in every Django account.
-- Each process only gets its own secrets: Metabase does not see `OAUTH2_PROXY_*` and `PROXY_*`, oauth2-proxy does not see `MB_*`.
+- oauth2-proxy refuses to start without its OIDC client (issuer, client id and secret, cookie secret). The entrypoint refuses to start when no allowed group is given: oauth2-proxy would otherwise let in every Django account.
+- Each process only gets its own secrets: Metabase does not see `OAUTH2_PROXY_*`, oauth2-proxy does not see `MB_*`.
 - `GET /api/health` is left open so that the Scaleway probes reach Metabase through the proxy. Everything else needs a session of a member of an allowed group. Under `/api/`, an unauthenticated request gets a 401 instead of a redirect.
 
 ### What the gate expects from Django
@@ -36,23 +36,23 @@ browser ─▶ nginx gateway (metabase.<domain>) ─▶ Metabase container, port
 
 ### oauth2-proxy settings
 
-Fixed in the entrypoint (any other `OAUTH2_PROXY_*` variable can be added through the environment):
+oauth2-proxy is configured by its own `OAUTH2_PROXY_*` environment variables only, shown below as the flags they stand for. The fixed ones are in `metabase/metabase.Dockerfile`; the client, the allowed groups, the whitelisted domain and the open routes come from the environment (`infrastructure/modules/metabase_containers/metabase.tf`).
 
-| Setting                                                        | Why                                                                                                |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `--provider=oidc`, discovery from the issuer                   | Django is a standard OIDC provider.                                                                |
-| `--scope="openid email profile groups"`                        | `groups` carries the Django groups.                                                                |
-| `--oidc-groups-claim=groups`, `--allowed-group=…`              | From `PROXY_ALLOWED_GROUPS` (`oidc_allowed_groups`, default `metabase`). Checked on every request. |
-| `--email-domain=*`                                             | Authorization is by group, not by email.                                                           |
-| `--insecure-oidc-skip-nonce=false`                             | oauth2-proxy sends no `nonce` by default; the ID token must carry it back.                         |
-| `--code-challenge-method=S256`                                 | PKCE, required by the Django client.                                                               |
-| `--cookie-refresh=5m`, `--cookie-expire=12h`                   | See [Session](#session).                                                                           |
-| `--whitelist-domain=<issuer host>`                             | `/oauth2/sign_out` may redirect to Django, see [Logout](#logout).                                  |
-| `--upstream=http://127.0.0.1:3000/`, `--upstream-timeout=300s` | The gateway waits 300 s for Metabase; the proxy's default (30 s) would cut long queries.           |
-| `--reverse-proxy=true`                                         | Behind the nginx gateway.                                                                          |
-| `--cookie-secure=true`, `--cookie-samesite=lax`                | The session cookie, encrypted, on the public host only.                                            |
-| `--skip-auth-route=GET=^/api/health$`                          | Scaleway probes.                                                                                   |
-| `--api-route=^/api/`                                           | The Metabase frontend gets a 401 instead of a redirect to Django.                                  |
+| Setting                                                        | Why                                                                                                       |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `--provider=oidc`, discovery from the issuer                   | Django is a standard OIDC provider.                                                                       |
+| `--scope="openid email profile groups"`                        | `groups` carries the Django groups.                                                                       |
+| `--oidc-groups-claim=groups`, `--allowed-group=…`              | From `OAUTH2_PROXY_ALLOWED_GROUPS` (`oidc_allowed_groups`, default `metabase`). Checked on every request. |
+| `--email-domain=*`                                             | Authorization is by group, not by email.                                                                  |
+| `--insecure-oidc-skip-nonce=false`                             | oauth2-proxy sends no `nonce` by default; the ID token must carry it back.                                |
+| `--code-challenge-method=S256`                                 | PKCE, required by the Django client.                                                                      |
+| `--cookie-refresh=5m`, `--cookie-expire=12h`                   | See [Session](#session).                                                                                  |
+| `--whitelist-domain=<issuer host>`                             | `/oauth2/sign_out` may redirect to Django, see [Logout](#logout).                                         |
+| `--upstream=http://127.0.0.1:3000/`, `--upstream-timeout=300s` | The gateway waits 300 s for Metabase; the proxy's default (30 s) would cut long queries.                  |
+| `--reverse-proxy=true`                                         | Behind the nginx gateway.                                                                                 |
+| `--cookie-secure=true`, `--cookie-samesite=lax`                | The session cookie, encrypted, on the public host only.                                                   |
+| `--skip-auth-route=GET=^/api/health$`                          | Scaleway probes.                                                                                          |
+| `--api-route=^/api/`                                           | The Metabase frontend gets a 401 instead of a redirect to Django.                                         |
 
 ### Session
 
@@ -134,7 +134,8 @@ If the webapp is down or the gate misbehaves: set `oidc_gate_enabled = false` an
     -e OAUTH2_PROXY_CLIENT_ID=… -e OAUTH2_PROXY_CLIENT_SECRET=… \
     -e OAUTH2_PROXY_COOKIE_SECRET="$(openssl rand -hex 16)" \
     -e OAUTH2_PROXY_REDIRECT_URL=http://localhost:4180/oauth2/callback \
-    -e PROXY_ALLOWED_GROUPS=metabase \
+    -e OAUTH2_PROXY_ALLOWED_GROUPS=metabase \
+    -e OAUTH2_PROXY_WHITELIST_DOMAINS=quefairedemesdechets.localhost \
     metabase-oidc
   ```
 

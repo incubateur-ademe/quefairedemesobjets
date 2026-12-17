@@ -15,8 +15,11 @@ locals {
     OAUTH2_PROXY_OIDC_ISSUER_URL = var.oidc_issuer_url
     OAUTH2_PROXY_CLIENT_ID       = var.OIDC_CLIENT_ID
     OAUTH2_PROXY_REDIRECT_URL    = "https://${var.custom_domain}/oauth2/callback"
-    PROXY_ALLOWED_GROUPS         = join(",", var.oidc_allowed_groups)
-    PROXY_SKIP_AUTH_ROUTES       = join(" ", var.oidc_gate_skip_auth_routes)
+    OAUTH2_PROXY_ALLOWED_GROUPS  = join(",", var.oidc_allowed_groups)
+    # /oauth2/sign_out?rd=<Django end_session_endpoint> also logs out of Django
+    OAUTH2_PROXY_WHITELIST_DOMAINS = split("/", var.oidc_issuer_url)[2]
+    # Replaces the image's value: the Scaleway probes come first
+    OAUTH2_PROXY_SKIP_AUTH_ROUTES = join(",", concat(["GET=^/api/health$"], var.oidc_gate_skip_auth_routes))
   } : {}
 
   oidc_gate_secrets = var.oidc_gate_enabled ? {
