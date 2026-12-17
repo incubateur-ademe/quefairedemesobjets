@@ -1,7 +1,7 @@
 """OpenID Connect provider, mounted at /oidc/: the issuer is BASE_URL + "/oidc".
 
-Only what the clients use: no application management, device flow or
-dynamic client registration (clients are registered by the
+Only what the clients use: no application management, token revocation,
+device flow or dynamic client registration (clients are registered by the
 register_oidc_clients command).
 """
 
@@ -10,7 +10,6 @@ from django.views.decorators.cache import never_cache
 from oauth2_provider.views import (
     ConnectDiscoveryInfoView,
     JwksInfoView,
-    RevokeTokenView,
     RPInitiatedLogoutView,
     TokenView,
     UserInfoView,
@@ -26,7 +25,6 @@ app_name = "oauth2_provider"
 urlpatterns = [
     path("authorize/", never_cache(AuthorizationView.as_view()), name="authorize"),
     path("token/", never_cache(TokenView.as_view()), name="token"),
-    path("revoke_token/", never_cache(RevokeTokenView.as_view()), name="revoke-token"),
     re_path(
         r"^\.well-known/openid-configuration/?$",
         never_cache(ConnectDiscoveryInfoView.as_view()),

@@ -20,9 +20,9 @@ The UI can log in through the Django webapp, which acts as the OpenID Connect pr
 ### How it works
 
 - `data-platform/config/webserver_config.py` is the Flask-AppBuilder (FAB) configuration, read through `AIRFLOW__FAB__CONFIG_FILE` (set in `data-platform/Dockerfile`). Airflow puts `$AIRFLOW_HOME/config` on `sys.path`, so it imports its helpers from `data-platform/config/oidc_security.py`.
-- With the variables set: `AUTH_TYPE = AUTH_OAUTH`, one provider `django` configured from the discovery URL `<webapp>/oidc/.well-known/openid-configuration` (issuer `<webapp>/oidc`). Authorization code flow with PKCE (`S256`), client authentication `client_secret_post`, scopes `openid email profile groups`. Authlib validates the `id_token` (RS256 against the JWKS of the webapp, `iss`, `aud`, `nonce`); the claims are then read from the userinfo endpoint (plain JSON), whose `sub` must match the one of the `id_token`.
+- With the variables set: `AUTH_TYPE = AUTH_OAUTH`, one provider `django` configured from the discovery URL `<webapp>/oidc/.well-known/openid-configuration` (issuer `<webapp>/oidc`). Authorization code flow with PKCE (`S256`), client authentication `client_secret_post`, scopes `openid email profile groups`. Authlib validates the `id_token` (RS256 against the JWKS of the webapp, `iss`, `aud`, `nonce`); the user and their groups are read from its claims.
 - The callback URL is built from `AIRFLOW__API__BASE_URL` when it is set (Scaleway), from the request otherwise (local).
-- User fields: username `django_<sub>` (`sub` is the Django user pk), email, first name (`given_name`), last name (`family_name`). The username comes from `sub`, not from the email: changing an email in Django does not create a second Airflow account, and an OIDC user cannot collide with a local password account. The account is created at the first login. If an Airflow account (a password account from before OIDC) already has the same email, it is renamed `django_<sub>` and reused: FAB requires unique emails, so creating a second account would fail with "Invalid login".
+- User fields: username `django_<sub>` (`sub` is the Django user pk), email, first name (`given_name`), last name (`family_name`). The username comes from `sub`, not from the email: changing an email in Django does not create a second Airflow account, and an OIDC user cannot collide with a local password account. The account is created at the first login. If an Airflow account (a password account from before OIDC) already has the same email, it is renamed `django_<sub>` and reused (never another `django_*` account): FAB requires unique emails, so creating a second account would fail with "Invalid login".
 - Roles come from the Django groups (`groups` claim), synced at each login (`AUTH_ROLES_SYNC_AT_LOGIN = True`, the webapp is the source of truth):
 
   | Django group     | Airflow role |
@@ -57,7 +57,7 @@ Callback URLs to register for the Airflow client in the webapp: `http://localhos
 
 ### Test locally
 
-The browser and the Airflow containers must see the same issuer, `http://quefairedemesdechets.localhost/oidc`. The browser reaches it through the `proxy` service (nginx, port 80). The containers reach it through the same service too: in `docker-compose.yml`, `proxy` has the network alias `quefairedemesdechets.localhost` (`BASE_DOMAIN`), so the back-channel calls of the webserver (discovery, token, JWKS, userinfo) resolve to nginx on the Compose network.
+The browser and the Airflow containers must see the same issuer, `http://quefairedemesdechets.localhost/oidc`. The browser reaches it through the `proxy` service (nginx, port 80). The containers reach it through the same service too: in `docker-compose.yml`, `proxy` has the network alias `quefairedemesdechets.localhost` (`BASE_DOMAIN`), so the back-channel calls of the webserver (discovery, token, JWKS) resolve to nginx on the Compose network.
 
 1. Create the Airflow client in the local webapp, with the callback URL `http://localhost:8080/auth/oauth-authorized/django`, and put your user in `airflow-admin`.
 2. In the root `.env`:

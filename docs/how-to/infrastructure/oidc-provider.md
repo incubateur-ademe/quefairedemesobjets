@@ -43,12 +43,11 @@ Secrets go in the `webapp_container` secret of the environment (`make -C infrast
 | `OIDC_RSA_PRIVATE_KEY_PREVIOUS`                | yes    | Previous key during a rotation, still published in the JWKS                                     |
 | `OIDC_CLIENT_AIRFLOW_SECRET`                   | yes    | Secret of the `airflow` client, also set on the Airflow side                                    |
 | `OIDC_CLIENT_METABASE_SECRET`                  | yes    | Secret of the `metabase` client, also set on the oauth2-proxy side                              |
-| `OIDC_CLIENT_<NAME>_ID`                        | no     | Client id, `airflow` / `metabase` by default                                                    |
 | `OIDC_CLIENT_<NAME>_REDIRECT_URIS`             | no     | Space-separated. Set per environment in `_envcommon/webapp_container.hcl`                       |
 | `OIDC_CLIENT_<NAME>_POST_LOGOUT_REDIRECT_URIS` | no     | Space-separated. Same                                                                           |
 | `WAGTAIL_2FA_REQUIRED`                         | no     | `True` by default. `False` only locally, or as a break-glass (second factor no longer required) |
 
-Without `*_REDIRECT_URIS`, the command registers the defaults of `identity/management/commands/register_oidc_clients.py`, keeping the `http://localhost` ones only when `DEBUG` is on.
+The client id is the lowercase name (`airflow`, `metabase`). Each environment sets its own URIs in `infrastructure/environments/_envcommon/webapp_container.hcl`. Without `*_REDIRECT_URIS`, the client gets the `http://localhost` URIs when `DEBUG` is on, and none otherwise: it cannot log anyone in.
 
 ## Generate the signing key
 

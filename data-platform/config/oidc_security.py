@@ -201,15 +201,11 @@ class OidcSecurityManager(FabAirflowSecurityManagerOverride):
     def get_oauth_user_info(self, provider: str, resp: dict[str, Any]):
         if provider != PROVIDER_NAME:
             return super().get_oauth_user_info(provider, resp)
-        claims = self.oauth_remotes[provider].userinfo()
-        # Authlib has validated the id_token (signature, iss, aud, nonce) and
-        # put its claims in resp["userinfo"]: both must be about the same user
-        id_token_claims = resp.get("userinfo") or {}
-        if not id_token_claims.get("sub") or (
-            str(id_token_claims["sub"]) != str(claims.get("sub"))
-        ):
-            raise ValueError("OIDC userinfo sub differs from the id_token")
-        if not claims.get("email"):
+        # The claims of the id_token, which Authlib has validated (signature,
+        # iss, aud, exp, nonce): the webapp puts the same ones in it as in
+        # userinfo.
+        claims = resp.get("userinfo") or {}
+        if claims.get("sub") and not claims.get("email"):
             tell_user(MESSAGE_NO_EMAIL)
         return userinfo_from_claims(claims)
 
@@ -252,7 +248,8 @@ class OidcSecurityManager(FabAirflowSecurityManagerOverride):
         if not email or self.find_user(username=username):
             return
         user = self.find_user(email=email)
-        if user is None:
+        # Never another OIDC account: two webapp users may share an email
+        if user is None or user.username.startswith(f"{PROVIDER_NAME}_"):
             return
         log.info("OIDC login: account %s renamed to %s", user.username, username)
         user.username = username

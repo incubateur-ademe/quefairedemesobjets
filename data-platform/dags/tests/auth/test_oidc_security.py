@@ -233,12 +233,8 @@ class TestOidcOAuth2App:
         ]
 
 
-def security_manager(claims=CLAIMS):
-    manager = OidcSecurityManager.__new__(OidcSecurityManager)
-    remote = MagicMock()
-    remote.userinfo.return_value = claims
-    manager.oauth_remotes = {PROVIDER_NAME: remote}
-    return manager
+def security_manager():
+    return OidcSecurityManager.__new__(OidcSecurityManager)
 
 
 @pytest.fixture
@@ -250,27 +246,25 @@ def messages(monkeypatch):
 
 
 class TestGetOAuthUserInfo:
-    def test_missing_email_is_explained(self, messages):
-        claims = {**CLAIMS, "email": ""}
-        with pytest.raises(ValueError):
-            security_manager(claims).get_oauth_user_info(
-                PROVIDER_NAME, {"userinfo": {"sub": CLAIMS["sub"]}}
-            )
-        assert messages == [MESSAGE_NO_EMAIL]
+    """The claims are those of the id_token, validated by Authlib."""
 
     def test_user_info(self):
         userinfo = security_manager().get_oauth_user_info(
-            PROVIDER_NAME, {"userinfo": {"sub": "42"}}
+            PROVIDER_NAME, {"userinfo": CLAIMS}
         )
         assert userinfo["username"] == "django_42"
         assert userinfo["role_keys"] == ["airflow-op", "editors"]
 
-    @pytest.mark.parametrize("id_token_claims", [{}, {"sub": "43"}])
-    def test_sub_must_match_the_id_token(self, id_token_claims):
+    def test_missing_email_is_explained(self, messages):
         with pytest.raises(ValueError):
             security_manager().get_oauth_user_info(
-                PROVIDER_NAME, {"userinfo": id_token_claims}
+                PROVIDER_NAME, {"userinfo": {**CLAIMS, "email": ""}}
             )
+        assert messages == [MESSAGE_NO_EMAIL]
+
+    def test_response_without_id_token_is_refused(self):
+        with pytest.raises(ValueError):
+            security_manager().get_oauth_user_info(PROVIDER_NAME, {})
 
 
 class Role:
@@ -388,6 +382,14 @@ class TestAuthUserOAuth:
         assert user.username == f"django_{CLAIMS['sub']}"
         assert {role.name for role in user.roles} == {"Admin", "Public"}
         assert list(manager.users) == [user.username]
+
+    def test_other_oidc_account_with_the_same_email_is_not_adopted(self, manager):
+        other = MagicMock(
+            username="django_7", email=CLAIMS["email"].lower(), is_active=True
+        )
+        manager.users["django_7"] = other
+        self.login(manager, ["airflow-admin"])
+        assert other.username == "django_7"
 
     def test_inactive_account_with_the_same_email_stays_refused(self, manager):
         manager.users["jdoe"] = MagicMock(

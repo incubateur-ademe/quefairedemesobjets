@@ -391,17 +391,18 @@ class TestRegisterClients:
         call_command("register_oidc_clients")
         assert not get_application_model().objects.filter(client_id="metabase")
 
-    def test_default_uris_keep_http_only_in_debug(self, monkeypatch, settings):
+    @pytest.mark.parametrize(
+        "debug, redirect_uris",
+        [(True, "http://localhost:4180/oauth2/callback"), (False, "")],
+    )
+    def test_local_uris_are_the_default_in_debug_only(
+        self, monkeypatch, settings, debug, redirect_uris
+    ):
         monkeypatch.setenv("OIDC_CLIENT_METABASE_SECRET", "s")
-        settings.DEBUG = False
+        settings.DEBUG = debug
         call_command("register_oidc_clients")
         app = get_application_model().objects.get(client_id="metabase")
-        assert app.redirect_uris == (
-            "https://metabase.quefairedemesobjets.ademe.fr/oauth2/callback"
-        )
-        assert app.post_logout_redirect_uris == (
-            "https://metabase.quefairedemesobjets.ademe.fr/"
-        )
+        assert app.redirect_uris == redirect_uris
 
 
 def test_tool_groups_exist_with_wagtail_admin_access():
