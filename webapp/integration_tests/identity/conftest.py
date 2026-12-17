@@ -17,8 +17,8 @@ def totp_token(device: TOTPDevice) -> str:
 
 
 def verify_session(client, user) -> None:
-    """Mark the client's session as having passed the second factor, as the
-    verify view does, without typing a code."""
+    """Mark the client's session as having passed the second factor, as
+    wagtail-2fa does, without typing a code."""
     device, _ = TOTPDevice.objects.get_or_create(
         user=user, name="test", defaults={"confirmed": True}
     )
@@ -29,7 +29,6 @@ def verify_session(client, user) -> None:
 
 @pytest.fixture
 def otp_required(settings):
-    settings.OTP_REQUIRED = True
     settings.WAGTAIL_2FA_REQUIRED = True
 
 
@@ -51,6 +50,11 @@ def staff_user(db):
     return get_user_model().objects.create_user(
         "admin-test", password=PASSWORD, is_staff=True, is_superuser=True
     )
+
+
+@pytest.fixture
+def password():
+    return PASSWORD
 
 
 @pytest.fixture

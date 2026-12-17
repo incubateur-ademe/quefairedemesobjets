@@ -266,10 +266,10 @@ server {
         add_header X-Robots-Tag "noindex, nofollow" always;
     }
 
-    # Login, second factor and OpenID Connect provider: authorization codes,
-    # tokens, userinfo behind a Bearer token that the cache key does not hold.
-    # Never cached, whatever the cookies.
-    location ~ ^/(auth|oidc)/ {
+    # OpenID Connect provider: authorization codes, tokens, userinfo behind a
+    # Bearer token that the cache key does not hold. Never cached, whatever the
+    # cookies. (The Wagtail login under /cms/ answers no-cache: never stored.)
+    location /oidc/ {
         proxy_pass <%= upstream_tls ? "https" : "http" %>://gunicorn;
         proxy_http_version 1.1;
         proxy_set_header Connection "";

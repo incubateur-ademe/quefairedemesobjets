@@ -12,7 +12,7 @@ class TestSuggestionGroupeAccess:
     def test_anonymous_user_is_sent_to_login(self, client, url):
         response = client.get(url)
         assert response.status_code == 302
-        assert response.url.startswith("/auth/login/")
+        assert response.url.startswith("/cms/login/")
 
     @pytest.mark.parametrize("url", SUGGESTION_GROUPE_URLS)
     def test_non_staff_user_is_refused(self, client, django_user_model, url):

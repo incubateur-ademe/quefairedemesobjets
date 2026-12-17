@@ -53,7 +53,6 @@ MIDDLEWARE = [
 
 # The tests that check the second factor turn it on with the `settings`
 # fixture; the others log in with force_login and skip it.
-OTP_REQUIRED = False
 WAGTAIL_2FA_REQUIRED = False
 
 # A key for the OIDC provider tests, generated once per test run.

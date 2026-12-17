@@ -99,14 +99,19 @@ class TestAuthIsNeverCached:
             "/oidc/.well-known/openid-configuration",
             "/oidc/authorize/?client_id=airflow",
             "/oidc/userinfo/",
-            "/auth/login/",
         ],
     )
-    def test_auth_and_oidc_bypass_the_cache(self, path):
+    def test_oidc_bypasses_the_cache(self, path):
         # Twice: a cached location would answer HIT the second time.
         for _ in range(2):
             resp = get(path, headers={"Host": BASE_DOMAIN})
             assert "X-Cache-Status" not in resp.headers, path
+
+    def test_wagtail_login_is_never_stored(self):
+        # Under the default location, but the view answers no-cache.
+        for _ in range(2):
+            resp = get("/cms/login/", headers={"Host": BASE_DOMAIN})
+            assert resp.headers.get("X-Cache-Status") != "HIT"
 
 
 class TestCacheKeySecFetchDest:

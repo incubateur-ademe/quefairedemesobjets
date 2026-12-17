@@ -68,7 +68,7 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 - [ ] **Scaleway** : créer un compte IAM dans le projet `longuevieauxobjets` avec le rôle adapté.
 - [ ] **Django Admin / Wagtail CMS / back-office `/data/`** : créer l'utilisateur via Django Admin (adresse e-mail professionnelle, prénom, nom) et lui assigner les groupes/permissions adaptés.
 - [ ] **Airflow et Metabase** (connexion via la webapp, OIDC) : ajouter l'utilisateur aux groupes Django de la matrice — `airflow-admin`, `airflow-op` ou `airflow-viewer` pour le rôle Airflow (Admin, Op, Viewer), `metabase` pour Metabase. Pas de compte à créer côté Airflow / Metabase : il est créé à la première connexion.
-- [ ] **Double authentification** : demander au nouveau membre de se connecter **sans attendre** sur `/auth/login/` et d'enrôler une application d'authentification (QR code), puis de ranger ses codes de secours dans son gestionnaire de mots de passe. Tant qu'il ne l'a pas fait, quiconque connaît son mot de passe pourrait enrôler son propre appareil.
+- [ ] **Double authentification** : demander au nouveau membre de se connecter **sans attendre** sur `/cms/login/` et d'enrôler une application d'authentification (QR code). Tant qu'il ne l'a pas fait, quiconque connaît son mot de passe pourrait enrôler son propre appareil.
 - [ ] **Metabase** : si la porte OIDC est active, ajouter l'utilisateur Django du membre au groupe `metabase` (voir [Metabase behind the OIDC gate](../infrastructure/metabase-oidc-gate.md#grant-or-revoke-access)) ; créer son compte Metabase.
 - [ ] **Sentry** : inviter dans l'organisation beta.gouv (projet `que-faire-de-mes-objets`).
 - [ ] **PostHog EU** : inviter dans le workspace.
@@ -82,7 +82,7 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 
 ### Réinitialiser la double authentification
 
-Un membre qui a perdu son téléphone et ses codes de secours : vérifier son identité par un autre canal, puis Django Admin → _Users_ → sélectionner le compte → action « Réinitialiser la double authentification » (ou `python manage.py reset_2fa <username>`). Il enrôle une nouvelle application à sa connexion suivante. Voir [OpenID Connect provider](../infrastructure/oidc-provider.md#second-factor).
+Un membre qui a perdu son téléphone : vérifier son identité par un autre canal, puis Wagtail → _Utilisateurs_ → _Manage 2FA_ sur son compte → supprimer l'appareil. Il enrôle une nouvelle application à sa connexion suivante. Voir [OpenID Connect provider](../infrastructure/oidc-provider.md#second-factor).
 
 ### 3. Documenter & accompagner
 
@@ -115,7 +115,7 @@ Pour chaque ligne de la matrice où le rôle avait un accès :
 - [ ] **GitHub Environments** : retirer des reviewers / approbateurs `preprod`, `prod`.
 - [ ] **Scaleway** : supprimer le compte IAM et révoquer les clés API actives.
 - [ ] **Django Admin / Wagtail CMS / `/data/`** : désactiver l'utilisateur (`is_active = False`) — préférer la désactivation à la suppression pour conserver l'historique d'audit. Cela coupe aussi Airflow et Metabase : plus de connexion OIDC, plus de rafraîchissement de jeton (au plus 10 min pour un jeton déjà délivré).
-- [ ] Retirer l'utilisateur des groupes `metabase` et `airflow-*`, et réinitialiser sa double authentification (action « Réinitialiser la double authentification » ou `python manage.py reset_2fa <username>`).
+- [ ] Retirer l'utilisateur des groupes `metabase` et `airflow-*`, et supprimer ses appareils de double authentification (Wagtail → _Utilisateurs_ → _Manage 2FA_).
 - [ ] **Airflow** : désactiver l'utilisateur FAB (créé à sa première connexion).
 - [ ] **Metabase** : retirer l'utilisateur Django du groupe `metabase` (ou le désactiver : étape Django ci-dessus), effectif sous 5 minutes ; désactiver son compte Metabase.
 - [ ] **Sentry** : retirer du projet.

@@ -8,14 +8,15 @@ class QfdmoAdminSite(AdminSite):
     outside Django admin (e.g. the suggestions review screen)."""
 
     def login(self, request, extra_context=None):
-        # One login, followed by the second factor, for every back-office.
-        # Imported here: this module is loaded with the app registry.
-        from identity.views import login_redirect
+        # No login form of its own: everyone logs in through the Wagtail
+        # (sites-conformes) one, followed by its second factor. Imported here:
+        # this module is loaded with the app registry.
+        from django.contrib.auth.views import redirect_to_login
 
-        if "next" not in request.GET:
-            request.GET = request.GET.copy()
-            request.GET["next"] = reverse("admin:index", current_app=self.name)
-        return login_redirect(request)
+        next_url = request.GET.get("next") or reverse(
+            "admin:index", current_app=self.name
+        )
+        return redirect_to_login(next_url)
 
     def get_app_list(self, request, app_label=None):
         app_list = super().get_app_list(request, app_label)

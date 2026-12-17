@@ -218,8 +218,7 @@ MIDDLEWARE = [
     "qfdmd.middleware.RequestEnhancementMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-    # Second factor on the back-office and the OIDC provider, see OTP_REQUIRED
-    "identity.middleware.TwoFactorMiddleware",
+    "sites_conformes.dashboard.middleware.VerifyUserStaticFilesMiddleware",
     "qfdmd.middleware.BetaMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -487,10 +486,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# One login for the Django admin, Wagtail, /data/ and the OIDC provider, see
-# identity/ and "Authentication" below.
-LOGIN_URL = "identity:login"
-LOGIN_REDIRECT_URL = "admin:index"
+# One login, the Wagtail (sites-conformes) one, followed by its second factor,
+# for the Wagtail and Django admins, /data/ and the OIDC provider.
+LOGIN_URL = "wagtailadmin_login"
 
 
 # Internationalization
@@ -725,7 +723,6 @@ INSTALLED_APPS.extend(
         "wagtail_2fa",
         "django_otp",
         "django_otp.plugins.otp_totp",
-        "django_otp.plugins.otp_static",
         "wagtail.contrib.typed_table_block",
         "wagtail",
         "wagtail.contrib.routable_page",
@@ -750,8 +747,10 @@ RELEASES_URL = "https://github.com/numerique-gouv/sites-conformes/releases"
 ADVERTISE_LATEST_VERSION = False
 WAGTAIL_ENABLE_UPDATE_CHECK = False
 SF_DISABLE_TUTORIALS = decouple.config("SF_DISABLE_TUTORIALS", default=False, cast=bool)
-# identity.middleware.TwoFactorMiddleware enforces the second factor (see
-# OTP_REQUIRED below), on Wagtail too: this only tells wagtail-2fa's menu hooks.
+# Second factor (TOTP) required of every Wagtail admin, staff or superuser on the
+# whole site, and before the OIDC provider issues a code. Turned off by the
+# local stack and the e2e tests.
+WAGTAIL_2FA_REQUIRED = decouple.config("WAGTAIL_2FA_REQUIRED", default=True, cast=bool)
 WAGTAIL_2FA_OTP_TOTP_NAME = WAGTAIL_SITE_NAME
 
 # Image model shipped by sites-conformes: its migrations depend on it.
@@ -760,24 +759,6 @@ WAGTAILIMAGES_IMAGE_MODEL = "sites_conformes_customimages.CustomImage"
 SF_CONTENTPAGE_MODEL = "qfdmd.ContentPage"
 WAGTAILIMAGES_EXTENSIONS = ["gif", "jpg", "jpeg", "png", "webp", "svg"]
 
-
-# Authentication
-# --------------
-# Password, then a second factor (TOTP authenticator app or backup code), for
-# every back-office and before the OIDC provider issues a code. On by default;
-# turned off by the local stack and the e2e tests. Off, nobody is asked for a
-# second factor and the OIDC provider issues codes after the password alone.
-OTP_REQUIRED = decouple.config("OTP_REQUIRED", default=True, cast=bool)
-WAGTAIL_2FA_REQUIRED = OTP_REQUIRED
-OTP_PROTECTED_PATH_PREFIXES = (
-    "/admin/",
-    f"/{WAGTAILADMIN_PATH}",
-    "/data/",
-    "/iframe/configurateur",
-    "/oidc/authorize/",
-)
-OTP_TOTP_ISSUER = WAGTAIL_SITE_NAME
-WAGTAILADMIN_LOGIN_URL = LOGIN_URL
 
 # OpenID Connect provider (django-oauth-toolkit), for Airflow and Metabase
 # ------------------------------------------------------------------------
