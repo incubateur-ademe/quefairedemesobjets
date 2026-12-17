@@ -5,6 +5,8 @@ import { clearSearchTermCookie, setSearchTermCookie } from "../../js/helpers"
 import { initSentry } from "../../js/sentry"
 
 const IFRAME_REFERRER_SESSION_KEY = "qf_ifr"
+// Tools that open the assistant themselves name themselves in its URL.
+const OUTILS_FROM_URL = ["infotri"]
 
 type PersonProperties = {
   iframe: boolean
@@ -182,10 +184,15 @@ export default class extends Controller<HTMLElement> {
     const { pageType, pageSlug } = this.#iframePageProperties()
     posthog.register({
       isIframe: this.personProperties.iframe,
-      outil: pageType,
+      outil: this.#outilFromUrl() ?? pageType,
       pageSlug,
       ref: this.personProperties.iframeReferrer ?? null,
     })
+  }
+
+  #outilFromUrl(): string | null {
+    const outil = new URLSearchParams(window.location.search).get("outil")
+    return outil && OUTILS_FROM_URL.includes(outil) ? outil : null
   }
 
   // The iframe URL parameter is not always set :

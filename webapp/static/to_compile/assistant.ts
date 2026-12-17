@@ -20,4 +20,20 @@ document.addEventListener("turbo:load", () => {
     posthog.capture("$pageview")
   }
   isFirstLoad = false
+  dispatchActeurViewed()
 })
+
+// The analytics controller turns this event into `acteur_viewed`, as on the carte.
+function dispatchActeurViewed() {
+  const lieu = document.querySelector<HTMLElement>("article[data-acteur-uuid]")
+  if (!lieu) return
+  document.documentElement.dispatchEvent(
+    new CustomEvent("acteur-details:viewed", {
+      detail: {
+        acteurUuid: lieu.dataset.acteurUuid,
+        acteurType: lieu.dataset.acteurType,
+        sources: lieu.dataset.acteurSources?.split(",").filter(Boolean) ?? [],
+      },
+    }),
+  )
+}

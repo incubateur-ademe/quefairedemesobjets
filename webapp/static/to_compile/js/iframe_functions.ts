@@ -55,6 +55,8 @@ interface IframeResizerOptions {
   license?: string
   checkOrigin?: boolean
   log?: boolean | "expanded" | "collapsed" | number
+  /** Returns false when it scrolls by itself, instead of the host page. */
+  onScroll?: () => boolean
 }
 
 /**

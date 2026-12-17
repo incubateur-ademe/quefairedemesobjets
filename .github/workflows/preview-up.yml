@@ -84,6 +84,8 @@ jobs:
       image_tag: ${{ needs.resolve.outputs.image_tag }}
       environment: preview
       ref: ${{ needs.resolve.outputs.sha }}
+      # Same host as in infrastructure/environments/preview/_template/container/terragrunt.hcl
+      base_url: https://qfdmodpreview6b0061c2-lvao-pr-${{ needs.resolve.outputs.pr_number }}-webapp.functions.fnc.fr-par.scw.cloud
 
   apply:
     name: 🧱 Apply preview infra
