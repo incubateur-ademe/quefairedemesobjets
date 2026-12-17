@@ -386,6 +386,15 @@ def main():
                 n_pairs_total += len(df_positive_tmp)
                 if len(df_positive_tmp) > 0:
                     positive_frames.append(df_positive_tmp)
+        # The loop only keeps positive frames: blocking may have produced no
+        # candidate pair at all (e.g. over an include_sources pool with no
+        # cross-source overlap). Exit gracefully like the non-batched path
+        # below — `pl.concat` on an empty list would raise ValueError.
+        if not positive_frames:
+            logger.warning(
+                "No candidate pairs above threshold. Nothing to cluster; exiting."
+            )
+            raise SystemExit(0)
     else:
         # Non-batched path: the full pairs frame is built and scored at
         # once. Only suitable for small inputs (see --batch-size).

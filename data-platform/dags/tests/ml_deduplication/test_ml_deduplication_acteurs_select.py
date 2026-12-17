@@ -48,12 +48,14 @@ def _patch_create_temporary_table(monkeypatch):
 def _config(
     limit_acteurs: int | None = None,
     include_sources: list[str] | None = None,
+    include_inactive: bool = False,
     mapping_sources: dict[str, int] | None = None,
 ) -> MLDeduplicationConfig:
     return MLDeduplicationConfig.model_validate(
         {
             "dry_run": False,
             "include_sources": include_sources or [],
+            "include_inactive": include_inactive,
             "include_acteur_types": ["ess (id=1)"],
             "dedup_enrich_fields": [],
             "dedup_enrich_exclude_sources": [],
@@ -139,6 +141,65 @@ class TestMLDeduplicationActeursSelect:
         assert linkage_column == ""
         # No temp table written when nothing was selected.
         assert created == []
+
+
+@pytest.mark.django_db
+class TestIncludeInactiveSourceIds:
+    """The pool selection relaxes the ACTIF filter for the candidate sources
+    when the ``include_inactive`` param is checked (INACTIF acteurs of those
+    sources, e.g. OSM, join the pool but stay unpublished). Classic dedup
+    runs (param unchecked) must not relax anything."""
+
+    def test_no_relaxation_by_default(self, monkeypatch):
+        captured = _patch_read_base(
+            monkeypatch,
+            pd.DataFrame(
+                [{"identifiant_unique": "a1", "nom": "Alpha", "source_id": 1}]
+            ),
+        )
+        _patch_create_temporary_table(monkeypatch)
+
+        ml_deduplication_acteurs_select(config=_config(), run_id="ml_test")
+
+        assert captured["kwargs"]["include_inactive_source_ids"] is None
+
+    def test_include_inactive_relaxes_the_filter_for_the_candidates(self, monkeypatch):
+        captured = _patch_read_base(
+            monkeypatch,
+            pd.DataFrame(
+                [{"identifiant_unique": "e1", "nom": "Eco A", "source_id": 252}]
+            ),
+        )
+        _patch_create_temporary_table(monkeypatch)
+
+        ml_deduplication_acteurs_select(
+            config=_config(include_sources=["ecopae (id=252)"], include_inactive=True),
+            run_id="ml_test",
+        )
+
+        # The candidate sources are relaxed: their INACTIF acteurs join the
+        # pool (they stay INACTIF, so they are not published).
+        assert captured["kwargs"]["include_inactive_source_ids"] == [252]
+
+    def test_include_inactive_without_include_sources_relaxes_all_sources(
+        self, monkeypatch
+    ):
+        # The config validator expands an empty include_sources to ALL source
+        # ids, so checking include_inactive without include_sources relaxes
+        # every source (documented param behaviour).
+        captured = _patch_read_base(
+            monkeypatch,
+            pd.DataFrame(
+                [{"identifiant_unique": "a1", "nom": "Alpha", "source_id": 1}]
+            ),
+        )
+        _patch_create_temporary_table(monkeypatch)
+
+        ml_deduplication_acteurs_select(
+            config=_config(include_inactive=True), run_id="ml_test"
+        )
+
+        assert captured["kwargs"]["include_inactive_source_ids"] == [1, 252]
 
 
 @pytest.mark.django_db
