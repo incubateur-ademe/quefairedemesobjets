@@ -1575,13 +1575,26 @@ input[type="checkbox"] {
   margin: 0;
 }
 
-.cluster__details > dl > dt {
+.cluster__details > dl > dt,
+.cluster__inline > dt {
   color: var(--muted);
   font-weight: 600;
 }
 
 .cluster__details > dl > dd {
   margin: 0 0 6px;
+}
+
+/* short values (cluster, fields, distance): label and value on one line */
+.cluster__inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin-bottom: 6px;
+}
+
+.cluster__inline > dd {
+  margin: 0;
 }
 
 /* long identifiers (uuid, fuzzy details) break rather than widen the groupe header */
@@ -1659,22 +1672,37 @@ input[type="checkbox"] {
 /* collapsed, the summary is as high as the tab buttons next to it (1.8em of
  * 12px, see `.stream .gmeta wa-button`) */
 .gmeta--cluster .cluster {
+  margin-bottom: 0;
+  padding: 0 6px; /* instead of the 13px of the Web Awesome details */
   border-radius: var(--wa-form-control-border-radius);
   font-size: 12px;
+}
+
+.gmeta--cluster .cluster[open] {
+  padding-bottom: 6px;
+}
+
+.gmeta--cluster .cluster__details {
+  padding-right: 2px;
 }
 
 .gmeta--cluster .cluster > summary {
   box-sizing: border-box;
   align-items: center;
   height: calc(1.8em - 2px); /* 1px border of the details */
+  margin: 0 -6px; /* full width, over the padding of the details */
   padding: 0 8px;
 }
 
-/* nested key / value lists (stats…): the keys wrap, the values never break */
+/* nested key / value lists (stats…) */
 .cluster__details .metagrid {
-  grid-template-columns: minmax(0, auto) max-content;
+  grid-template-columns: max-content max-content;
+  gap: 2px 8px;
+  font-size: 11px;
 }
 
+/* the keys (stats labels) and the values each on one line */
+.cluster__details .metagrid dt,
 .cluster__details .metagrid dd {
   white-space: nowrap;
   word-break: normal;

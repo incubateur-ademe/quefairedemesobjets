@@ -3544,6 +3544,20 @@
           },
           "fuzzy_details": {
             "title": "Fuzzy Details"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
           }
         },
         "required": [

@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 import { Marker } from "../../__mocks__/maplibre"
 import type { GroupeDetail } from "../../api/types"
 import { fakeApi, renderApp } from "../../test-utils"
-import { clusterSummary } from "./ClusterSummary"
+import { ClusterSummary, clusterSummary } from "./ClusterSummary"
 import { CohorteScreen } from "./CohorteScreen"
 import { clusterGroupe, COHORTE_CLUSTER, page, STATS } from "./fixtures"
 import { tupleKey, tupleLabel } from "./TuplesBar"
@@ -81,11 +81,42 @@ describe("Cluster", () => {
       summary.querySelector(".cluster__line"),
     )
     expect(summary.querySelector(".cluster__line")).toHaveTextContent(
-      "cluster c1 · 🎯 code_postal = 53000, ville = laval · 〰️ nom",
+      "cluster c1 · 🎯 code_postal = 53000, ville = laval · 〰️ nom · 📏 30 m",
     )
-    // Details: exact match, fuzzy fields, stats
-    expect(within(summary).getByText("📊 Statistiques du cluster")).toBeInTheDocument()
+    // Details: short values inline, exact match, stats last
+    const details = summary.querySelector(".cluster__details > dl")!
+    expect(
+      [...details.querySelectorAll(".cluster__inline")].map((item) => item.textContent),
+    ).toEqual([
+      "Clusterc1",
+      "🎯 Champs exactscode_postal, ville",
+      "〰️ Champs fuzzynom",
+      "📏 Distance30 m",
+    ])
+    expect(
+      [...details.querySelectorAll(":scope > dt")].map((dt) => dt.textContent),
+    ).toEqual(["🎯 Correspondance exacte", "📊 Statistiques du cluster"])
     expect(within(summary).getByText("nombre d'acteurs")).toBeInTheDocument()
+    // Not shown: the parent (header of the groupe), the fuzzy details, the hint
+    expect(within(summary).queryByText("Parent")).not.toBeInTheDocument()
+    expect(within(summary).queryByText("identifiant_unique")).not.toBeInTheDocument()
+    expect(within(summary).queryByText(/détacher/)).not.toBeInTheDocument()
+  })
+
+  it("hides the empty fields and the unused distance", () => {
+    const cluster = {
+      ...clusterGroupe().cluster!,
+      champs_exact: [],
+      champs_fuzzy: [],
+      distance: null,
+    }
+    render(<ClusterSummary cluster={cluster} />)
+    expect(screen.queryByText("🎯 Champs exacts")).not.toBeInTheDocument()
+    expect(screen.queryByText("〰️ Champs fuzzy")).not.toBeInTheDocument()
+    expect(screen.queryByText("📏 Distance")).not.toBeInTheDocument()
+    expect(clusterSummary(cluster)).toBe(
+      "cluster c1 · 🎯 code_postal = 53000, ville = laval",
+    )
   })
 
   it("shows the acteurs by role, without the source columns", async () => {

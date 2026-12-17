@@ -133,6 +133,9 @@ def _admin_url(name: str, identifiant_unique: str | None) -> str | None:
 
 
 def field_values(instance, champs: list[str]) -> dict[str, str]:
+    # from_acteur reads every field (and their relations) when given none
+    if not champs:
+        return {}
     model = SuggestionSourceModel.from_acteur(instance, fields_to_include=champs)
     return {champ: getattr(model, champ, None) or "" for champ in champs}
 
@@ -190,6 +193,10 @@ class _GroupeContext:
         self.groupe = groupe
         self.policy = policy
         self.sus = list(groupe.suggestion_unitaires.all())
+        # SU by ligne (champs, target), read for every ligne of the groupe
+        self.sus_by_ligne: dict[tuple, list[SuggestionUnitaire]] = defaultdict(list)
+        for su in self.sus:
+            self.sus_by_ligne[(tuple(su.champs), ligne_target(su, policy))].append(su)
         self.acteur = groupe.get_acteur_or_none()
         self.revision = groupe.get_revision_acteur_or_none()
         self.parent = groupe.get_parent_revision_acteur_or_none()
@@ -263,11 +270,7 @@ class _GroupeContext:
     def sus_of(
         self, champs: tuple[str, ...], target: str | None = None
     ) -> list[SuggestionUnitaire]:
-        return [
-            su
-            for su in self.sus
-            if tuple(su.champs) == champs and ligne_target(su, self.policy) == target
-        ]
+        return list(self.sus_by_ligne.get((tuple(champs), target), []))
 
     def suggested(self, modele: str, champs: list[str]) -> str | None:
         """Value suggested by the source (SU Acteur) for a champ."""

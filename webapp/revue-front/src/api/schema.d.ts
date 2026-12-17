@@ -1218,6 +1218,8 @@ export interface components {
       metadata?: unknown
       /** Fuzzy Details */
       fuzzy_details?: unknown
+      /** Distance */
+      distance?: number | null
     }
     /**
      * ClusterRoleOut

@@ -6,6 +6,8 @@ out of the cluster by emptying its parent_id."""
 import json
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from data.models.suggestion import SuggestionAction, SuggestionStatut
 from django.contrib.auth.models import User
 from qfdmo.models.acteur import ActeurStatus, RevisionActeur
@@ -82,12 +84,13 @@ def cluster():
             "cluster_fields_exact": ["ville"],
             "cluster_fields_fuzzy": ["nom"],
             "fuzzy_details": [{"nom": "enfant ~ orphelin"}],
+            "distance_in_cluster": 30,
             "acteurs": [
                 {"identifiant_unique": i, "ville": "laval"}
                 for i in ["P1", "CHILD", "ORPHAN", "MOVED", "P2"]
             ],
         },
-        metadata={"nombre d'acteurs": 5},
+        metadata={"2) acteurs": 5, "1) clusters": 1},
     )
     SuggestionUnitaireFactory(
         suggestion_groupe=groupe,
@@ -203,6 +206,22 @@ class TestCohortes:
 
 @pytest.mark.django_db
 class TestSerialization:
+    def test_acteur_relations_not_read(self, client, cluster):
+        """A cluster reads no field of SuggestionSourceModel: no query per acteur
+        for its relations (labels, services, propositions…)"""
+        cohorte, _ = cluster
+        with CaptureQueriesContext(connection) as queries:
+            get(client, f"/cohortes/{cohorte.id}/groupes", afficher="tout")
+        tables = " ".join(query["sql"] for query in queries.captured_queries)
+        for table in [
+            "qfdmo_labelqualite",
+            "qfdmo_acteurservice",
+            "qfdmo_propositionservice",
+            "qfdmo_revisionpropositionservice",
+            "qfdmo_perimetreadomicile",
+        ]:
+            assert table not in tables
+
     def test_groupe(self, client, cluster):
         cohorte, groupe = cluster
         status, body = get(client, f"/cohortes/{cohorte.id}/groupes", afficher="tout")
@@ -220,15 +239,25 @@ class TestSerialization:
             "exact_match": {"ville": "laval"},
             "champs_exact": ["ville"],
             "champs_fuzzy": ["nom"],
-            "metadata": {"nombre d'acteurs": 5},
+            "metadata": {"1) clusters": 1, "2) acteurs": 5},
             "fuzzy_details": [{"nom": "enfant ~ orphelin"}],
+            "distance": 30,
         }
         # By section (parent, acteurs, parent to delete), the acteurs by tag
         # (kept, changing cluster, added)
         assert [ligne["key"] for ligne in item["lignes"]] == all_keys(groupe)
+        assert list(item["cluster"]["metadata"]) == ["1) clusters", "2) acteurs"]
         assert item["lignes_total"] == 5
         assert not item["capacites"]["reporter_correction"]
         assert not item["capacites"]["reporter_parent"]
+
+    @pytest.mark.parametrize("distance", [0, None])
+    def test_distance_not_used(self, client, cluster, distance):
+        cohorte, groupe = cluster
+        groupe.contexte["distance_in_cluster"] = distance
+        groupe.save()
+        _, body = get(client, f"/cohortes/{cohorte.id}/groupes", afficher="tout")
+        assert body["items"][0]["cluster"]["distance"] is None
 
     def test_lignes(self, client, cluster):
         cohorte, groupe = cluster

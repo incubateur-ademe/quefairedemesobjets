@@ -68,9 +68,20 @@ def cluster_resume(groupe: SuggestionGroupe) -> dict:
         "exact_match": exact_match if isinstance(exact_match, dict) else {},
         "champs_exact": list(contexte.get("cluster_fields_exact") or []),
         "champs_fuzzy": list(contexte.get("cluster_fields_fuzzy") or []),
-        "metadata": groupe.metadata or None,
+        "metadata": _sorted(groupe.metadata) or None,
         "fuzzy_details": contexte.get("fuzzy_details"),
+        # Distance (in meters) used by the DAG to group the acteurs, None when
+        # not used (0) or written before it was stored
+        "distance": contexte.get("distance_in_cluster") or None,
     }
+
+
+def _sorted(metadata):
+    """Stats by key: jsonb does not keep the order of the keys, numbered by the
+    DAG ("1) …", "2) …")."""
+    if isinstance(metadata, dict):
+        return dict(sorted(metadata.items()))
+    return metadata
 
 
 def _str_or_none(value) -> str | None:

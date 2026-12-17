@@ -254,6 +254,7 @@ class ClusterOut(Schema):
     champs_fuzzy: list[str]
     metadata: Any = None
     fuzzy_details: Any = None
+    distance: int | float | None = None
 
 
 class GroupeCapacitesOut(Schema):
