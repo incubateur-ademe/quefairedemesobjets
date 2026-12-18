@@ -92,6 +92,28 @@ class TestCacheBypass:
         assert resp.headers.get("X-Cache-Status") in ("MISS", "HIT", "STALE", "EXPIRED")
 
 
+class TestAuthIsNeverCached:
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/oidc/.well-known/openid-configuration",
+            "/oidc/authorize/?client_id=airflow",
+            "/oidc/userinfo/",
+        ],
+    )
+    def test_oidc_bypasses_the_cache(self, path):
+        # Twice: a cached location would answer HIT the second time.
+        for _ in range(2):
+            resp = get(path, headers={"Host": BASE_DOMAIN})
+            assert "X-Cache-Status" not in resp.headers, path
+
+    def test_wagtail_login_is_never_stored(self):
+        # Under the default location, but the view answers no-cache.
+        for _ in range(2):
+            resp = get("/cms/login/", headers={"Host": BASE_DOMAIN})
+            assert resp.headers.get("X-Cache-Status") != "HIT"
+
+
 class TestCacheKeySecFetchDest:
     @pytest.mark.skipif(CACHE_DISABLED, reason="Only valid when NGINX_DISABLE_CACHE=1")
     def test_iframe_and_document_have_separate_cache_entries(self):

@@ -68,6 +68,60 @@ test.describe("🏷️ Configurateur Info-tri", () => {
     expect(response.headers()["content-type"]).toContain("text/javascript")
   })
 
+  test("Un clic sur l'Info-tri ouvre l'assistant dans une modale de la page hôte", async ({
+    page,
+  }) => {
+    await page.goto("/lookbook/preview/tests/t_19_infotri_responsive", {
+      waitUntil: "domcontentloaded",
+    })
+
+    const infotri = page.frameLocator("iframe#infotri").first()
+    const lien = infotri.locator("[data-ouvre-assistant]")
+    await expect(lien).toHaveAttribute("aria-haspopup", "dialog")
+    await expect(lien.getByTestId("infotri-bouton")).toBeVisible()
+    await lien.click()
+
+    const modale = page.locator("dialog#quefairedemesdechets-infotri-assistant")
+    await expect(modale).toBeVisible()
+    await expect(modale.locator("iframe")).toHaveAttribute(
+      "src",
+      /\/dechet\?.*outil=infotri/,
+    )
+
+    await modale.getByRole("button", { name: "Fermer" }).click()
+    await expect(modale).toBeHidden()
+  })
+
+  test("Dans un conteneur étroit, le cadre de l'Info-tri n'est pas rogné", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 200, height: 300 })
+    await page.goto("/infotri/embed?categorie=chaussures&consigne=3", {
+      waitUntil: "domcontentloaded",
+    })
+
+    const cadre = page
+      .getByRole("img", { name: "Cartouche France" })
+      .locator("xpath=..")
+    await expect(cadre).toBeVisible()
+    const { droite, contourExterieur } = await cadre.evaluate((element) => ({
+      droite: element.getBoundingClientRect().right,
+      contourExterieur: getComputedStyle(element).boxShadow,
+    }))
+    expect(droite).toBeLessThanOrEqual(200)
+    expect(contourExterieur).toBe("none")
+  })
+
+  test("Sans le script, l'Info-tri reste un lien vers le site", async ({ page }) => {
+    await page.goto("/infotri/embed?categorie=chaussures&consigne=3", {
+      waitUntil: "domcontentloaded",
+    })
+
+    const lien = page.locator("[data-ouvre-assistant]")
+    await expect(lien).not.toHaveAttribute("aria-haspopup")
+    await expect(lien).toHaveAttribute("target", "_blank")
+  })
+
   const categories = [
     { label: "Tous", value: "tous" },
     { label: "Textiles d'habillement", value: "textile" },

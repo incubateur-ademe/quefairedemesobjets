@@ -23,6 +23,7 @@ class TestClusterActeursSuggestionsToDbGroupes(
             identifiant_execution=id_execution,
             cluster_fields_exact=legacy.CLUSTER_FIELDS_EXACT,
             cluster_fields_fuzzy=legacy.CLUSTER_FIELDS_FUZZY,
+            distance_in_cluster=30,
         )
 
     @pytest.fixture
@@ -61,6 +62,7 @@ class TestClusterActeursSuggestionsToDbGroupes(
         assert ids == set(cluster["identifiant_unique"])
         assert groupe.contexte["exact_match"] == {"ville": "laval"}
         assert groupe.contexte["cluster_fields_fuzzy"] == ["adresse"]
+        assert groupe.contexte["distance_in_cluster"] == 30
 
     def test_parent_is_groupe_parent(self, groupe_by_cluster_id):
         assert groupe_by_cluster_id[legacy.C1].parent_revision_acteur_id == "c1pcreate"

@@ -33,7 +33,8 @@ Légende :
 | **Scaleway** — projet `longuevieauxobjets` (IAM)                                                      | Read (Warehouse)       | Admin                  | —                      | —      | —      |
 | **Django Admin** (`/admin/`)                                                                          | Superuser              | Superuser              | —                      | —      | —      |
 | **Wagtail CMS** (`/cms/`)                                                                             | —                      | Superuser              | Editor                 | —      | Editor |
-| **Airflow UI** (`webserver`)                                                                          | Admin                  | Admin                  | —                      | —      | —      |
+| **Airflow UI** (`webserver`, via la connexion webapp) — groupe Django                                 | `airflow-admin`        | `airflow-admin`        | —                      | —      | —      |
+| **Metabase** (via la connexion webapp) — groupe Django                                                | `metabase`             | `metabase`             | `metabase`             | —      | —      |
 | **Scaleway Container Registry** `ns-qfdmo`                                                            | —                      | Push/Pull              | —                      | —      | —      |
 | **Scaleway Object Storage** (`qfdmo-interface`, `lvao-opendata`…)                                     | Read (opendata)        | Admin                  | —                      | —      | —      |
 | **OpenTofu / Terragrunt** (Secret Manager `/terraform`, bucket `lvao-terraform-state`)                | —                      | Admin                  | —                      | —      | —      |
@@ -64,8 +65,10 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 
 - [ ] **GitHub** : inviter l'utilisateur dans l'organisation `incubateur-ademe` et au repo `quefairedemesobjets` avec le niveau approprié.
 - [ ] **Scaleway** : créer un compte IAM dans le projet `longuevieauxobjets` avec le rôle adapté.
-- [ ] **Django Admin / Wagtail CMS / back-office `/data/`** : créer l'utilisateur via Django Admin et lui assigner les groupes/permissions adaptés.
-- [ ] **Airflow** : créer l'utilisateur FAB avec le rôle adapté (`Viewer`, `User`, `Admin`).
+- [ ] **Django Admin / Wagtail CMS / back-office `/data/`** : créer l'utilisateur via Django Admin (adresse e-mail professionnelle, prénom, nom) et lui assigner les groupes/permissions adaptés.
+- [ ] **Airflow et Metabase** (connexion via la webapp, OIDC) : ajouter l'utilisateur aux groupes Django de la matrice — `airflow-admin`, `airflow-op` ou `airflow-viewer` pour le rôle Airflow (Admin, Op, Viewer), `metabase` pour Metabase. Pas de compte à créer côté Airflow / Metabase : il est créé à la première connexion.
+- [ ] **Double authentification** : demander au nouveau membre de se connecter **sans attendre** sur `/cms/login/` et d'enrôler une application d'authentification (QR code). Tant qu'il ne l'a pas fait, quiconque connaît son mot de passe pourrait enrôler son propre appareil.
+- [ ] **Metabase** : si la porte OIDC est active, ajouter l'utilisateur Django du membre au groupe `metabase` (voir [Metabase behind the OIDC gate](../infrastructure/metabase-oidc-gate.md#grant-or-revoke-access)) ; créer son compte Metabase.
 - [ ] **Sentry** : inviter dans l'organisation beta.gouv (projet `que-faire-de-mes-objets`).
 - [ ] **PostHog EU** : inviter dans le workspace.
 - [ ] **Cockpit Scaleway (Grafana)** : ajouter au dashboard.
@@ -74,6 +77,10 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 - [ ] **Tally** : ajouter comme collaborateur si pertinent.
 - [ ] **Coffre de secrets** (DEV uniquement) : partager les credentials nécessaires via le canal sécurisé en vigueur.
 - [ ] **Dashlord** : pas de gestion individuelle (public).
+
+### Réinitialiser la double authentification
+
+Un membre qui a perdu son téléphone : vérifier son identité par un autre canal, puis Wagtail → _Utilisateurs_ → _Manage 2FA_ sur son compte → supprimer l'appareil. Il enrôle une nouvelle application à sa connexion suivante. Voir [OpenID Connect provider](../infrastructure/oidc-provider.md#second-factor).
 
 ### 3. Documenter & accompagner
 
@@ -105,8 +112,10 @@ Pour chaque ligne de la matrice où le rôle avait un accès :
 - [ ] **GitHub** : retirer de l'organisation `incubateur-ademe`. Vérifier qu'aucune branche / PR ouverte ne dépend exclusivement du membre.
 - [ ] **GitHub Environments** : retirer des reviewers / approbateurs `preprod`, `prod`.
 - [ ] **Scaleway** : supprimer le compte IAM et révoquer les clés API actives.
-- [ ] **Django Admin / Wagtail CMS / `/data/`** : désactiver l'utilisateur (`is_active = False`) — préférer la désactivation à la suppression pour conserver l'historique d'audit.
-- [ ] **Airflow** : désactiver l'utilisateur FAB.
+- [ ] **Django Admin / Wagtail CMS / `/data/`** : désactiver l'utilisateur (`is_active = False`) — préférer la désactivation à la suppression pour conserver l'historique d'audit. Cela coupe aussi Airflow et Metabase : plus de connexion OIDC, plus de rafraîchissement de jeton (au plus 10 min pour un jeton déjà délivré).
+- [ ] Retirer l'utilisateur des groupes `metabase` et `airflow-*`, et supprimer ses appareils de double authentification (Wagtail → _Utilisateurs_ → _Manage 2FA_).
+- [ ] **Airflow** : désactiver l'utilisateur FAB (créé à sa première connexion).
+- [ ] **Metabase** : retirer l'utilisateur Django du groupe `metabase` (ou le désactiver : étape Django ci-dessus), effectif sous 5 minutes ; désactiver son compte Metabase.
 - [ ] **Sentry** : retirer du projet.
 - [ ] **PostHog** : retirer du workspace.
 - [ ] **Cockpit Scaleway** : retirer.

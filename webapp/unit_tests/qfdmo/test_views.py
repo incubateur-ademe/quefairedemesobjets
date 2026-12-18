@@ -10,17 +10,24 @@ class TestConfigurateur:
     def test_anonymous_user_cannot_access_configurateur(self, client):
         response = client.get("/iframe/configurateur")
         assert response.status_code == 302
-        assert response.url.startswith("/admin")
+        assert response.url.startswith("/cms/login/")
 
-    def test_authenticated_user_can_access_configurateur(
-        self, client, django_user_model
-    ):
+    def test_staff_user_can_access_configurateur(self, client, django_user_model):
         user = django_user_model.objects.create_user(
-            username="Jean-Michel", password="accedeauconfigurateur"
+            username="Jean-Michel", password="accedeauconfigurateur", is_staff=True
         )
         client.force_login(user)
         response = client.get("/iframe/configurateur")
         assert response.status_code == 200
+
+    def test_non_staff_user_cannot_access_configurateur(
+        self, client, django_user_model
+    ):
+        # Any active user can log in since the webapp is an OIDC provider
+        user = django_user_model.objects.create_user(username="metabase-only")
+        client.force_login(user)
+        response = client.get("/iframe/configurateur")
+        assert response.status_code == 403
 
 
 @pytest.fixture

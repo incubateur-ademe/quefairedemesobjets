@@ -5,9 +5,6 @@ cd /app/webapp
 
 python manage.py createcachetable
 python manage.py migrate
-# No-op once the menus are converted.
-# TODO: remove once every environment has been through it.
-python manage.py convert_wagtailmenus
 python manage.py populate_libelle_court
 
 python manage.py seed_lieux_de_depot
@@ -22,6 +19,9 @@ python manage.py enable_unaccent
 python manage.py enable_trigram
 
 python manage.py clearsessions
+# OIDC clients (Airflow, Metabase) from OIDC_CLIENT_* variables. Skips a client
+# whose secret is not set.
+python manage.py register_oidc_clients
 python manage.py clear_cache --all
 # Schemas dbt reads across the two databases: a preview has no warehouse.
 if [[ -n "${DB_WAREHOUSE:-}" ]]; then

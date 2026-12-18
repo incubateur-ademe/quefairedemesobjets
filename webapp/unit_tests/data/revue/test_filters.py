@@ -128,7 +128,7 @@ class TestValidation:
         [
             (tree(cond("inconnu", "eq", "x")), "inconnu"),
             (tree(cond("identifiant_action", "gt", "x")), "Opérateur"),
-            (tree(cond("type_action", "eq", "CLUSTERING")), "Valeur inconnue"),
+            (tree(cond("type_action", "eq", "INCONNU")), "Valeur inconnue"),
             (tree(cond("id", "eq", "12")), "Nombre"),
             (tree(cond("cree_le", "eq", "12/01/2026")), "Date"),
             (tree(cond("identifiant_action", "in", [])), "liste"),

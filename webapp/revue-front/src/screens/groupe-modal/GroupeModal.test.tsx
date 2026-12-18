@@ -227,6 +227,7 @@ describe("GroupeModal", () => {
             suggestion_modele: "RevisionActeur",
             champs: ["latitude", "longitude"],
             valeurs: { latitude: "45.123457", longitude: "4.987654" },
+            cle: "1:latitude,longitude",
             expected_modifie_le: "2026-10-09T10:00:00.000Z",
           },
         },

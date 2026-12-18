@@ -238,8 +238,9 @@ server {
         gzip_types application/x-protobuf;
     }
 
-    location /admin {
-        # Longer timeout for admin operations (imports, exports, Wagtail)
+    # Back offices: Django admin and Wagtail (WAGTAILADMIN_PATH)
+    location ~ ^/(admin|cms)(/|$) {
+        # Longer timeout than the public pages: imports, exports, page previews
         proxy_pass <%= upstream_tls ? "https" : "http" %>://gunicorn;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
@@ -248,7 +249,7 @@ server {
         <%= upstream_tls_proxy %>
 <% end %>
 <% if ENV["NGINX_ADMIN_MAX_BODY_SIZE"] %>
-        # Imports
+        # Imports, images and documents
         client_max_body_size <%= ENV["NGINX_ADMIN_MAX_BODY_SIZE"] %>;
 <% end %>
         proxy_read_timeout 120s;
@@ -263,6 +264,25 @@ server {
         proxy_set_header Host $http_host;
 <% end %>
         add_header X-Cache-Status $upstream_cache_status always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    # OpenID Connect provider: authorization codes, tokens, userinfo behind a
+    # Bearer token that the cache key does not hold. Never cached, whatever the
+    # cookies. (The Wagtail login under /cms/ answers no-cache: never stored.)
+    location /oidc/ {
+        proxy_pass <%= upstream_tls ? "https" : "http" %>://gunicorn;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+<% if upstream_tls %>
+        <%= upstream_tls_proxy %>
+<% else %>
+        proxy_set_header Host $http_host;
+<% end %>
+        proxy_read_timeout 30s;
+        proxy_connect_timeout 15s;
+        proxy_cache off;
         add_header X-Robots-Tag "noindex, nofollow" always;
     }
 
