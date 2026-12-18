@@ -22,7 +22,7 @@
   "constraints": {
     "npm": ">=11.10.0"
   },
-  "enabledManagers": ["pep621", "npm", "github-actions", "terraform"],
+  "enabledManagers": ["asdf", "pep621", "npm", "github-actions", "terraform"],
   "ignorePaths": [
     "**/node_modules/**",
     "docs/**",
@@ -127,6 +127,12 @@
       "matchManagers": ["npm"],
       "matchPackageNames": ["@babel/*"],
       "groupName": "babel"
+    },
+    {
+      "description": "Python is declared in .tool-versions (Docker images and CI, through versions.mk) and in requires-python (which Ruff and Black also read): bump them together.",
+      "matchManagers": ["asdf", "pep621"],
+      "matchDepNames": ["python"],
+      "groupName": "python-runtime"
     },
     {
       "matchManagers": ["github-actions"],
