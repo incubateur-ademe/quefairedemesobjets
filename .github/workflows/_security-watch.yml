@@ -175,8 +175,7 @@ jobs:
         with:
           version: ${{ steps.uv.outputs.file == '' && '0.14.x' || '' }}
           version-file: ${{ steps.uv.outputs.file }}
-          # `uv lock` may run a package's build code: nothing it could write
-          # to the Actions cache, which the image builds read too.
+          # Only to know the version: `uv lock` runs in a container below.
           enable-cache: false
 
       - name: Update the lock
@@ -186,7 +185,20 @@ jobs:
           mkdir -p /tmp/fix
           cp "$lock" /tmp/base.lock
           mapfile -t cmd < <(python3 .github/security/security.py update-command "$PACKAGE" "$TO" | jq -r '.[]')
-          (cd "$(jq -r .ecosystem.directory .github/security.json)" && "${cmd[@]}")
+          # In a container, on a copy of the repository: build code that
+          # `uv lock` may run cannot reach the runner (its cache token), nor
+          # write anything this job runs afterwards. Only the lock comes back,
+          # read as data. The image of the uv set up above, as the images use.
+          version=$(uv --version | awk '{ print $2 }')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::uv version $version"; exit 1; }
+          work="$RUNNER_TEMP/lock"
+          mkdir -p "$work"
+          git archive HEAD | tar -x -C "$work"
+          docker run --rm -v "$work:/w" -w "/w/$(jq -r .ecosystem.directory .github/security.json)" \
+            --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,exec,mode=1777 \
+            -e HOME=/tmp -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PYTHON_INSTALL_DIR=/tmp/python \
+            "ghcr.io/astral-sh/uv:$version-trixie-slim" "${cmd[@]}"
+          cp "$work/$lock" "$lock"
           python3 .github/security/security.py lock-diff /tmp/base.lock "$lock" | tee /tmp/fix/diff.json
           if ! jq -e --arg p "$PACKAGE" --arg v "$TO" '.changed[] | select(.name == $p and .to == $v)' /tmp/fix/diff.json > /dev/null; then
             echo "::error::$PACKAGE could not move to $TO"
