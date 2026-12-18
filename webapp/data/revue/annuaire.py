@@ -150,7 +150,7 @@ def _etablissement(data: dict, nom_entreprise: str | None) -> dict:
 def _float(value) -> float | None:
     try:
         return float(value) if value not in (None, "") else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
