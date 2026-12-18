@@ -27,7 +27,7 @@ jobs:
     if: ${{ inputs.code }}
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node environment
         uses: ./.github/actions/setup-node
@@ -50,7 +50,7 @@ jobs:
     name: 📝 API types up to date
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Django (GeoDjango) is loaded to export the OpenAPI schema
       - name: Install GIS packages
@@ -74,7 +74,7 @@ jobs:
     if: ${{ inputs.code }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node environment
         uses: ./.github/actions/setup-node

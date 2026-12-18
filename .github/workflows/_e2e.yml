@@ -39,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.compare && 'main' || github.ref }}
       # The regression test files and GitHub actions may not exist on the
@@ -47,7 +47,7 @@ jobs:
       # and overlay them onto the working tree so both baseline and compare jobs
       # use the same test definitions and action definitions.
       - name: Checkout regression test files from PR branch
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
           sparse-checkout: |
@@ -72,7 +72,7 @@ jobs:
           base-url: ${{ inputs.base-url || 'http://localhost:8888' }}
 
       - name: Download build artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: e2e-build-artifacts
 
@@ -84,7 +84,7 @@ jobs:
 
       - name: Download baseline screenshots
         if: inputs.compare
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: screenshots-*
           merge-multiple: true
@@ -102,14 +102,14 @@ jobs:
 
       - name: Upload baseline screenshots
         if: ${{ !inputs.compare }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots-${{ matrix.shard }}
           path: ${{ env.SCREENSHOTS_BASE_PATH }}
 
       - name: Upload report
         if: ${{ !inputs.compare }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blob-report-${{ matrix.shard }}
           path: webapp/blob-report
@@ -117,7 +117,7 @@ jobs:
 
       - name: Upload Playwright diffs on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-diffs-${{ matrix.shard }}
           if-no-files-found: ignore
@@ -131,8 +131,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v7.0.1
-    - uses: actions/setup-node@v7.2.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: ".tool-versions"
     - name: Install dependencies
@@ -140,7 +140,7 @@ jobs:
       working-directory: webapp
 
     - name: Download blob reports from GitHub Actions Artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         path: all-blob-reports
         pattern: blob-report-*
@@ -150,7 +150,7 @@ jobs:
       run: npx playwright merge-reports --reporter html ./all-blob-reports
 
     - name: Upload HTML report
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: html-report--attempt-${{ github.run_attempt }}
         path: playwright-report

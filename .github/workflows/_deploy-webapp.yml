@@ -54,6 +54,36 @@ jobs:
       environment: ${{ inputs.environment }}
       stack: nginx_containers
 
+  # Through the public hostname, so the whole chain is tested, on pages
+  # /healthz/ does not reach: templates, admin, 404.
+  smoke:
+    name: 🔥 Smoke-test production
+    needs: [gateway]
+    if: ${{ inputs.environment == 'prod' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/security/smoke.sh "$(jq -r .production.url .github/security.json)"
+
+  # Any failed job above: no backup, a failed post-deploy or rollout, or smoke
+  # tests that fail on the new release.
+  notify:
+    name: 📣 Discord on failure
+    needs: [build, apply, gateway, smoke]
+    if: ${{ failure() && inputs.environment == 'prod' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          SECURITY_WEBHOOK_URL: ${{ secrets.SECURITY_WEBHOOK_URL }}
+        run: >-
+          .github/security/notify.sh "🚨 Déploiement de la webapp en production en échec, commit \`${GITHUB_SHA::12}\` :
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
 # Address actions/missing-workflow-permissions rule in
 # code scanning alerts
 permissions:
