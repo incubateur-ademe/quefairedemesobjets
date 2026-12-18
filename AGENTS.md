@@ -15,7 +15,7 @@
 | `webapp/nginx/`              | Local nginx (HTTP on `.localhost`)                         | nginx                                                                       |
 | `Makefile`                   | Root command aliases (delegates to subprojects)            | Make                                                                        |
 | `scripts/`                   | Scripts outside the webapp (DB restore, backups)           | bash, SQL                                                                   |
-| `pyproject.toml` / `uv.lock` | uv workspace (Python 3.12)                                 | uv                                                                          |
+| `pyproject.toml` / `uv.lock` | uv workspace (Python 3.14)                                 | uv                                                                          |
 
 **Python:** uv workspace at the repo root (`members = ["webapp", "data-platform"]`), single `uv.lock`. The root project depends only on the webapp member. `uv sync` alone does **not** install data-platform.
 
