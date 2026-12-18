@@ -180,7 +180,7 @@ Toutes les ressources suivent la nomenclature `lvao-{env}-{nom}` où `env ∈ {p
 
 #### Container as a Service (CaaS)
 
-Trois Serverless Containers distincts pour Airflow 3 (`apache/airflow:slim-<version>-python3.12`, version de `apache-airflow` dans `data-platform/pyproject.toml`), construits depuis `data-platform/Dockerfile` (une cible par image), plus un gateway nginx par environnement et, en preprod et en prod, la webapp et son worker :
+Trois Serverless Containers distincts pour Airflow 3 (`apache/airflow:slim-<version>-python3.14`, version de `apache-airflow` dans `data-platform/pyproject.toml`), construits depuis `data-platform/Dockerfile` (une cible par image), plus un gateway nginx par environnement et, en preprod et en prod, la webapp et son worker :
 
 | Container                    | Image                                                  | Rôle                                                                                                                                                                                                                                                                                                           |
 | ---------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
