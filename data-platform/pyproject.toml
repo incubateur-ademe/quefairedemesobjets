@@ -2,7 +2,7 @@
 name = "data-platform"
 version = "0.0.0"
 description = "Data platform - Airflow DAGs, dbt"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.15,<3.16"
 dependencies = [
   "apache-airflow-providers-amazon>=9.31.0",
   "apache-airflow-providers-fab>=3.7.0",
