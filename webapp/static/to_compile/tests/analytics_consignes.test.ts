@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom"
 import { Application } from "@hotwired/stimulus"
 import AnalyticsController from "../controllers/shared/analytics"
 
@@ -106,6 +107,21 @@ describe("Analytics: lecture des consignes", () => {
 
     expect(capturedEvents()).toEqual(["consignes_viewed", "consignes_read"])
     expect(conversionScore()).toBe(1)
+  })
+
+  it("shows the score in the debug banner", async () => {
+    const [grid] = await setupPage([3])
+    document.body.insertAdjacentHTML(
+      "afterbegin",
+      '<span id="posthog-banner-conversion-score"></span>',
+    )
+    observerCallback([entry(grid, true, 500)])
+    observerCallback([entry(grid, false, -10)])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(
+      document.getElementById("posthog-banner-conversion-score"),
+    ).toHaveTextContent("1")
   })
 
   it("does not count a grid left through the bottom", async () => {

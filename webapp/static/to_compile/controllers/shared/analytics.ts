@@ -368,8 +368,9 @@ export default class extends Controller<HTMLElement> {
       "#posthog-banner-conversion-score",
     )
     if (posthogBannerConversionScore) {
-      posthogBannerConversionScore.textContent =
-        this.userConversionScoreValue.toString()
+      posthogBannerConversionScore.textContent = String(
+        this.#computeConversionScoreFromActions(),
+      )
     }
   }
 
