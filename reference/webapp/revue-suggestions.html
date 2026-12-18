@@ -365,8 +365,9 @@
           <section id="review-screen-of-the-source-suggestions">
 <h1>Review screen of the SOURCE suggestions<a class="headerlink" href="#review-screen-of-the-source-suggestions" title="Lien vers cette rubrique">¶</a></h1>
 <p>A dedicated screen, for superusers only, to review the suggestions of the
-<strong>SOURCE</strong> cohortes (<code class="docutils literal notranslate"><span class="pre">SOURCE_AJOUT</span></code>, <code class="docutils literal notranslate"><span class="pre">SOURCE_MODIFICATION</span></code>, <code class="docutils literal notranslate"><span class="pre">SOURCE_SUPRESSION</span></code>)
-quickly: thousands of groupes, keyboard first, mass actions, optimistic UI.</p>
+<strong>SOURCE</strong> cohortes (<code class="docutils literal notranslate"><span class="pre">SOURCE_AJOUT</span></code>, <code class="docutils literal notranslate"><span class="pre">SOURCE_MODIFICATION</span></code>, <code class="docutils literal notranslate"><span class="pre">SOURCE_SUPRESSION</span></code>),
+of the enrich cohortes and of the <strong>CLUSTERING</strong> cohortes quickly: thousands of
+groupes, keyboard first, mass actions, optimistic UI.</p>
 <ul class="simple">
 <li><p>URL: <code class="docutils literal notranslate"><span class="pre">/data/revue/</span></code> (client-side routing below this path)</p></li>
 <li><p>API: <code class="docutils literal notranslate"><span class="pre">/api/suggestions/</span></code> (see <a class="reference internal" href="../apis/suggestions.html"><span class="std std-doc">the API reference</span></a>)</p></li>
@@ -524,28 +525,31 @@ task (the <code class="docutils literal notranslate"><span class="pre">db_worker
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">policies.py</span></code></p></td>
 <td><p>Review policy per <code class="docutils literal notranslate"><span class="pre">type_action</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">filters.py</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cluster.py</span></code></p></td>
+<td><p>CLUSTERING cohortes: context, roles, current values, map, edits</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">filters.py</span></code></p></td>
 <td><p>Structured filters engine (whitelist, operators, compilation to <code class="docutils literal notranslate"><span class="pre">Q</span></code>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cohortes.py</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cohortes.py</span></code></p></td>
 <td><p>Screen 1: cohortes, logs</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">revue.py</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">revue.py</span></code></p></td>
 <td><p>Screen 2: filters of the groupes and lignes, querysets, counters</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lignes.py</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lignes.py</span></code></p></td>
 <td><p>Serialization of the groupes, lignes and capabilities</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">services.py</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">services.py</span></code></p></td>
 <td><p>Unit writes (lock, conflict check, capabilities)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">masse.py</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">masse.py</span></code></p></td>
 <td><p>Selection, preview and run of the mass actions, report task</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">detail.py</span></code>, <code class="docutils literal notranslate"><span class="pre">annuaire.py</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">detail.py</span></code>, <code class="docutils literal notranslate"><span class="pre">annuaire.py</span></code></p></td>
 <td><p>Modal: displayed acteur, map points, Annuaire des entreprises proxy</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">exports.py</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">exports.py</span></code></p></td>
 <td><p>Excel export of the logs</p></td>
 </tr>
 </tbody>
