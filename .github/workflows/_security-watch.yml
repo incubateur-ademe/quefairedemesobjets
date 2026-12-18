@@ -198,6 +198,8 @@ jobs:
             --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,exec,mode=1777 \
             -e HOME=/tmp -e UV_CACHE_DIR=/tmp/uv-cache -e UV_PYTHON_INSTALL_DIR=/tmp/python \
             "ghcr.io/astral-sh/uv:$version-trixie-slim" "${cmd[@]}"
+          # A regular file only: build code could leave a link to a file of the runner.
+          [ -f "$work/$lock" ] && [ ! -L "$work/$lock" ] || { echo "::error::$lock is not a regular file"; exit 1; }
           cp "$work/$lock" "$lock"
           python3 .github/security/security.py lock-diff /tmp/base.lock "$lock" | tee /tmp/fix/diff.json
           if ! jq -e --arg p "$PACKAGE" --arg v "$TO" '.changed[] | select(.name == $p and .to == $v)' /tmp/fix/diff.json > /dev/null; then

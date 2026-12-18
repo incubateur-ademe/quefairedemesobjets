@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Whether production runs REF (default: main, as it is now): prints the JSON of
+# Whether production runs REF (default: the branch main, as it is now): prints the JSON of
 # `security.py deployed`, plus "ref", the commit REF was resolved to.
 #
 #   production.sh [REF]
@@ -22,21 +22,25 @@ event=$(jq -r '.deployment.event // "push"' "$config")
 on_main=(--branch main)
 [ "$event" = push ] || on_main=()
 
-ref=$(gh api "repos/$GITHUB_REPOSITORY/commits/${1:-main}" --jq .sha)
+# heads/main: the branch, never a tag of the same name.
+ref=$(gh api "repos/$GITHUB_REPOSITORY/commits/${1:-heads/main}" --jq .sha)
 [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected commit $ref" >&2; exit 1; }
 
-# The latest run whose deploy job ran: a run that deployed nothing (skipped
-# job) or was replaced in the queue (no job) says nothing about production.
-run=null
-ids=$(gh run list --workflow "$workflow" "${on_main[@]}" --event "$event" --limit 30 --json databaseId --jq '.[].databaseId')
-for id in $ids; do
-    found=$(gh run view "$id" --json headSha,jobs | jq -c --arg j "$job" \
-        '.headSha as $sha | [.jobs[] | select(.name == $j and .conclusion != "skipped") | {sha: $sha, status, conclusion}] | first // empty')
-    if [ -n "$found" ]; then
-        run=$found
-        break
-    fi
-done
+# The deploy job that started last, across the latest runs: a re-run of an
+# older release (a rollback) keeps its run's place in the list, not its job's
+# time. A run not over yet whose job is not listed or not over (jobs of a
+# reusable workflow appear late) is a deployment in progress. A finished run
+# without the job deployed nothing (skipped) or was replaced in the queue.
+ids=$(gh run list --workflow "$workflow" "${on_main[@]}" --event "$event" --limit 10 --json databaseId --jq '.[].databaseId')
+run=$(for id in $ids; do
+    gh run view "$id" --json headSha,status,jobs | jq -c --arg j "$job" '
+        . as $r | ([.jobs[] | select(.name == $j and .conclusion != "skipped")] | first) as $job
+        | if $job and $job.status == "completed" then
+            {sha: $r.headSha, status: "completed", conclusion: $job.conclusion, started: $job.startedAt}
+          elif $job or $r.status != "completed" then
+            {sha: $r.headSha, status: "in_progress", conclusion: null, started: "9999"}
+          else empty end'
+done | jq -sc 'sort_by(.started) | last // null | if . then del(.started) else . end')
 
 changed=$(mktemp)
 compare=$(mktemp)

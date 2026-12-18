@@ -503,17 +503,19 @@ jobs:
           sha=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No merge commit"; exit 1; }
           for _ in $(seq $((minutes * 2))); do
-            id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty') || { why="runs de $workflow illisibles"; break; }
             found=null
-            [ -z "$id" ] || found=$(gh run view "$id" --json jobs | jq -c --arg j "$job" '[.jobs[] | select(.name == $j)] | first')
+            if [ -n "$id" ]; then
+              found=$(gh run view "$id" --json jobs | jq -c --arg j "$job" '[.jobs[] | select(.name == $j)] | first') || { why="run $id illisible"; break; }
+            fi
             if [ "$(jq -r '.status // empty' <<< "$found")" = completed ]; then
               if [ "$(jq -r .conclusion <<< "$found")" != success ]; then
                 why="le job « $job » de $workflow est $(jq -r .conclusion <<< "$found")"
                 break
               fi
-              # Assigned first: a failed call stops the step (set -e).
-              main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-              parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha')
+              # Any failure is said below, as any refusal.
+              main=$(gh api "repos/$GITHUB_REPOSITORY/commits/heads/main" --jq .sha) || { why="main illisible"; break; }
+              parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha') || { why="commit de fusion illisible"; break; }
               if [ "$main" != "$sha" ]; then
                 why="main a avancé depuis la fusion"
                 break
@@ -525,7 +527,10 @@ jobs:
               fi
               # Production still runs the main checked: no rollback, no
               # failed deployment since.
-              .github/security/production.sh "$CHECKED_MAIN" > "$RUNNER_TEMP/production.json"
+              if ! .github/security/production.sh "$CHECKED_MAIN" > "$RUNNER_TEMP/production.json"; then
+                why="impossible de vérifier de nouveau la prod"
+                break
+              fi
               if [ "$(jq -r .ok "$RUNNER_TEMP/production.json")" != true ]; then
                 why="la prod ne tourne plus sur le main vérifié ($(jq -r .reason "$RUNNER_TEMP/production.json"))"
                 break
@@ -570,6 +575,12 @@ jobs:
             -F draft=false -f target_commitish="$SHA" -f make_latest=true > /dev/null
           .github/security/pr-comment.sh "$PR" "🛡️ Release $tag publiée sur \`${SHA::12}\` : déploiement en production en cours. $RUN"
           .github/security/notify.sh "🚀 Release $tag publiée pour le correctif $SUMMARY, déploiement en production en cours : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
+
+      # Merged, but a step above stopped on an error before it could say why.
+      - name: Say so when the release could not be published
+        if: ${{ failure() && steps.merge.outputs.merged == 'true' }}
+        run: |
+          .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, mais la release n’a pas pu être publiée : à publier à la main. $RUN"
 
       - name: Say so when the window was cancelled
         if: ${{ cancelled() }}
