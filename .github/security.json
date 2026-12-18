@@ -74,9 +74,12 @@
     "trivy_check": "🔍 Trivy lockfiles"
   },
   "deployment": {
-    "$comment": "Production runs main when the job of the latest run of this workflow (on `event`) that reached it succeeded, and none of these paths changed on main since: the files a release deploys (webapp, Airflow, nginx). event release: production is deployed by publishing a release; after an automatic merge, the gate publishes release-drafter's draft, pinned to the merge commit.",
+    "$comment": "Production runs main when the job of the run of this workflow (on one of `events`) that started last succeeded, and none of these paths changed on main since: the files a release deploys (webapp, Airflow, nginx). release: production is deployed by publishing a release (workflow_dispatch too, a rollback for instance); after an automatic merge, the gate publishes release-drafter's draft, pinned to the merge commit.",
     "workflow": "deploy.yml",
-    "event": "release",
+    "events": [
+      "release",
+      "workflow_dispatch"
+    ],
     "job": "🔴 Deploy webapp / 🔥 Smoke-test production",
     "release": {
       "workflow": "cd.yml",
