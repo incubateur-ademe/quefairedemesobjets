@@ -286,41 +286,12 @@ jobs:
         id: deployed
         run: |
           set -euo pipefail
-          workflow=$(jq -r .deployment.workflow .github/security.json)
-          job=$(jq -r .deployment.job .github/security.json)
           minutes=$(jq -r .gate.deploy_wait_minutes .github/security.json)
-          # push: every push to main deploys. release: production is deployed
-          # by publishing a release, whose run is on the tag, not on main.
-          event=$(jq -r '.deployment.event // "push"' .github/security.json)
-          on_main=(--branch main)
-          [ "$event" = push ] || on_main=()
           for _ in $(seq "$minutes"); do
-            # The latest run on main whose deploy job ran: a run that deployed
-            # nothing of the CMS (skipped job) or was replaced in the queue
-            # (no job) says nothing about production.
-            run=null
-            for id in $(gh run list --workflow "$workflow" "${on_main[@]}" --event "$event" --limit 30 --json databaseId --jq '.[].databaseId'); do
-              found=$(gh run view "$id" --json headSha,jobs | jq -c --arg j "$job" \
-                '.headSha as $sha | [.jobs[] | select(.name == $j and .conclusion != "skipped") | {sha: $sha, status, conclusion}] | first // empty')
-              if [ -n "$found" ]; then run=$found; break; fi
-            done
-            : > /tmp/changed.txt
-            sha=$(jq -r '.sha // empty' <<< "$run")
-            # main pinned now: the re-check and the release compare against it.
-            main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-            if [ -n "$sha" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$main" > /tmp/compare.json
-              # A deployed commit that is not an ancestor of main (its own
-              # commits would not be listed), or 300 files and more (the API
-              # lists no more): no decision, a human looks.
-              if ! jq -e '(.status == "ahead" or .status == "identical") and (.files | length) < 300' /tmp/compare.json > /dev/null; then
-                run=$(jq -c '.conclusion = "not comparable with main"' <<< "$run")
-              fi
-              jq -r '.files[].filename' /tmp/compare.json > /tmp/changed.txt
-            fi
-            $SEC deployed --run "$run" --changed-since /tmp/changed.txt | tee /tmp/deployed.json
+            .github/security/production.sh | tee /tmp/deployed.json
             if [ "$(jq -r .ok /tmp/deployed.json)" = true ]; then
-              echo "main=$main" >> "$GITHUB_OUTPUT"
+              # The main checked: the re-check and the release compare against it.
+              echo "main=$(jq -r .ref /tmp/deployed.json)" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if [ "$(jq -r '.wait // false' /tmp/deployed.json)" = true ]; then sleep 60; continue; fi
@@ -432,15 +403,21 @@ jobs:
           why=""
           # The files themselves, not the compare API (300 files at most, and a
           # pipe whose failure would read as "unchanged"): any error stops here.
+          [[ "$CHECKED_MAIN" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No main checked"; exit 1; }
           raw() { gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=main" -H "Accept: application/vnd.github.raw"; }
           raw "$lock" > "$RUNNER_TEMP/main.lock"
           raw "$manifest" > "$RUNNER_TEMP/main-manifest.toml"
           if ! cmp -s "$RUNNER_TEMP/main.lock" gate/base.lock || ! cmp -s "$RUNNER_TEMP/main-manifest.toml" gate/base-manifest.toml; then
             why="le lock ou le manifeste ont changé sur main depuis la décision"
           # Anything merged since production was checked would ship with the
-          # fix, the release included.
-          elif [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$CHECKED_MAIN" ]; then
+          # fix, the release included; a rollback or a failed deployment since
+          # would ship everything up to main.
+          elif ! .github/security/production.sh > "$RUNNER_TEMP/production.json"; then
+            why="impossible de vérifier de nouveau la prod"
+          elif [ "$(jq -r .ref "$RUNNER_TEMP/production.json")" != "$CHECKED_MAIN" ]; then
             why="main a avancé depuis la vérification de la prod"
+          elif [ "$(jq -r .ok "$RUNNER_TEMP/production.json")" != true ]; then
+            why="la prod ne tourne plus sur main ($(jq -r .reason "$RUNNER_TEMP/production.json"))"
           else
             $SEC advisories --lock gate/base.lock --lock gate/head.lock > gate/advisories.json
             $SEC release-info --base-lock gate/base.lock --head-lock gate/head.lock > gate/releases.json
@@ -522,7 +499,9 @@ jobs:
           [ -n "$workflow" ] || exit 0
           job=$(jq -r .deployment.release.job .github/security.json)
           minutes=$(jq -r .deployment.release.timeout_minutes .github/security.json)
+          [[ "$CHECKED_MAIN" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No main checked"; exit 1; }
           sha=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No merge commit"; exit 1; }
           for _ in $(seq $((minutes * 2))); do
             id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
             found=null
@@ -532,13 +511,23 @@ jobs:
                 why="le job « $job » de $workflow est $(jq -r .conclusion <<< "$found")"
                 break
               fi
-              if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$sha" ]; then
+              # Assigned first: a failed call stops the step (set -e).
+              main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+              parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha')
+              if [ "$main" != "$sha" ]; then
                 why="main a avancé depuis la fusion"
                 break
               fi
               # A merge by someone else between the re-check and this merge.
-              if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha')" != "$CHECKED_MAIN" ]; then
+              if [ "$parent" != "$CHECKED_MAIN" ]; then
                 why="la fusion ne suit pas le commit de main vérifié"
+                break
+              fi
+              # Production still runs the main checked: no rollback, no
+              # failed deployment since.
+              .github/security/production.sh "$CHECKED_MAIN" > "$RUNNER_TEMP/production.json"
+              if [ "$(jq -r .ok "$RUNNER_TEMP/production.json")" != true ]; then
+                why="la prod ne tourne plus sur le main vérifié ($(jq -r .reason "$RUNNER_TEMP/production.json"))"
                 break
               fi
               echo "sha=$sha" >> "$GITHUB_OUTPUT"

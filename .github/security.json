@@ -100,6 +100,7 @@
       "servers.conf.erb",
       ".tool-versions",
       ".dockerignore",
+      ".npmrc",
       ".github/workflows/deploy.yml",
       ".github/workflows/_deploy-*",
       ".github/workflows/_*build-and-push-docker.yml",
