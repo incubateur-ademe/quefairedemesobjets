@@ -1,8 +1,9 @@
 # Review screen of the SOURCE suggestions
 
 A dedicated screen, for superusers only, to review the suggestions of the
-**SOURCE** cohortes (`SOURCE_AJOUT`, `SOURCE_MODIFICATION`, `SOURCE_SUPRESSION`)
-quickly: thousands of groupes, keyboard first, mass actions, optimistic UI.
+**SOURCE** cohortes (`SOURCE_AJOUT`, `SOURCE_MODIFICATION`, `SOURCE_SUPRESSION`),
+of the enrich cohortes and of the **CLUSTERING** cohortes quickly: thousands of
+groupes, keyboard first, mass actions, optimistic UI.
 
 - URL: `/data/revue/` (client-side routing below this path)
 - API: `/api/suggestions/` (see [the API reference](../apis/suggestions.md))
@@ -127,6 +128,7 @@ filters, `Échap` closes. The list is in the « ? raccourcis » tooltip.
 | `auth.py`                  | `SuperuserSessionAuth`: Django session + CSRF; 401 anonymous, 403 non superuser |
 | `views.py`, `urls.py`      | Django page `/data/revue/…` serving the React application                       |
 | `policies.py`              | Review policy per `type_action`                                                 |
+| `cluster.py`               | CLUSTERING cohortes: context, roles, current values, map, edits                 |
 | `filters.py`               | Structured filters engine (whitelist, operators, compilation to `Q`)            |
 | `cohortes.py`              | Screen 1: cohortes, logs                                                        |
 | `revue.py`                 | Screen 2: filters of the groupes and lignes, querysets, counters                |

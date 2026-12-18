@@ -6,6 +6,7 @@ from data.models.suggestion import (
     SuggestionLog,
     SuggestionUnitaire,
 )
+from data.models.suggestions.cluster import SuggestionGroupeTypeCluster
 from data.models.suggestions.source import SuggestionGroupeTypeSource
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -51,11 +52,26 @@ class TestSeedRevueSuggestions:
             parent_revision_acteur__isnull=False
         ).exists()
 
+    def test_seed_creates_a_clustering_cohorte(self):
+        call_command("seed_revue_suggestions")
+
+        cohorte = SuggestionCohorte.objects.get(
+            identifiant_action="seed_revue_clustering"
+        )
+        assert cohorte.type_action == SuggestionAction.CLUSTERING
+        assert cohorte.suggestion_groupes.count() == 6
+        for groupe in cohorte.suggestion_groupes.all():
+            # Readable by the admin
+            SuggestionGroupeTypeCluster.from_suggestion_groupe(
+                groupe
+            ).to_comparison_table()
+
     def test_seeded_groupes_are_readable_by_the_source_model(self):
         call_command("seed_revue_suggestions")
 
         for cohorte in SuggestionCohorte.objects.filter(
-            identifiant_action__startswith="seed_revue_"
+            identifiant_action__startswith="seed_revue_",
+            type_action__in=SOURCE_TYPE_ACTIONS,
         ):
             for groupe in cohorte.suggestion_groupes.all():
                 SuggestionGroupeTypeSource.from_suggestion_groupe(
@@ -69,7 +85,7 @@ class TestSeedRevueSuggestions:
             SuggestionCohorte.objects.filter(
                 identifiant_action__startswith="seed_revue_"
             ).count()
-            == 3
+            == 4
         )
 
         call_command("seed_revue_suggestions", "--reset")

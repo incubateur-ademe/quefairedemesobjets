@@ -39,6 +39,11 @@ class ReviewPolicy:
     # when a SIRET is proposed)
     identifiants_target: tuple[str, ...] = ()
     badge: str | None = None
+    # The comparison table has the source columns (Acteur importé and ▶)
+    colonne_acteur: bool = True
+    # CLUSTERING: 1 groupe per cluster, edited and displayed with the cluster
+    # rules of SuggestionGroupeTypeCluster (data.revue.cluster)
+    cluster: bool = False
 
     def describe(self) -> dict:
         return {
@@ -54,6 +59,8 @@ class ReviewPolicy:
             "lignes_by_acteur": self.lignes_by_acteur,
             "tabs": list(self.tabs),
             "badge": self.badge,
+            "colonne_acteur": self.colonne_acteur,
+            "cluster": self.cluster,
         }
 
 
@@ -121,6 +128,25 @@ ENRICH_PAR_LIGNE = tuple(
     )
 )
 
+# Clustering (DAG cluster_acteur_suggestions): 1 groupe per cluster, 1 ligne per
+# acteur and champs: the fields of the parent to create or keep, the parent_id of
+# each acteur to attach (or already child), the parents to delete (no champ). The
+# whole cluster is applied or nothing (SuggestionGroupeTypeCluster.apply ignores
+# the statut of the SU): a ligne is never refused alone, an acteur is taken out of
+# the cluster by emptying its parent_id (« détacher »). No source suggestion
+# (Acteur): nothing to report nor restore.
+CLUSTERING = ReviewPolicy(
+    SuggestionAction.CLUSTERING.value,
+    lignes_by_acteur=True,
+    can_reject_line=False,
+    editable_models=(REVISION, PARENT),
+    shows_acteur_diff=False,
+    can_restore=False,
+    tabs=(LOCALISATION,),
+    colonne_acteur=False,
+    cluster=True,
+)
+
 POLICIES = {
     policy.type_action: policy
     for policy in (
@@ -130,6 +156,7 @@ POLICIES = {
         ENRICH_ACTEURS_CLOSED,
         ENRICH_ACTEURS_RGPD,
         *ENRICH_PAR_LIGNE,
+        CLUSTERING,
     )
 }
 

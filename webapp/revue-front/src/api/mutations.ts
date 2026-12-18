@@ -100,6 +100,7 @@ const NO_LIGNE_ACTION: Ligne["capacites"] = {
   empty_correction: false,
   supprimer_correction: false,
   supprimer_parent: false,
+  detacher: false,
 }
 
 /** Optimistic state: new statut, actions disabled until the server answers. */
@@ -389,6 +390,8 @@ export function useGroupeActions(cohorteId: number) {
                   suggestion_modele: modele,
                   champs: ligne.champs,
                   valeurs,
+                  // Required when the groupe gathers several acteurs (cluster)
+                  cle: ligne.key,
                   ...expected(modifieLe),
                 },
               }),

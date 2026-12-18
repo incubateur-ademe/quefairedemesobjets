@@ -7,6 +7,8 @@ Creates, with the prefix `seed_revue_`:
 - a SOURCE_MODIFICATION cohorte with more than 100 groupes and 500 lignes
   (to exercise pagination and « select all matching the filter »),
 - a SOURCE_AJOUT cohorte and a SOURCE_SUPPRESSION cohorte,
+- a CLUSTERING cohorte (parents to create or keep, acteurs to attach, already
+  children, parents to delete),
 - the acteurs, corrections (RevisionActeur) and parents they rely on,
 - mixed statuts and SuggestionLog of every level.
 
@@ -45,6 +47,13 @@ FORBIDDEN_ENVIRONMENTS = ["production", "staging", "preprod"]
 NB_GROUPES_MODIFICATION = 140
 NB_GROUPES_AJOUT = 20
 NB_GROUPES_SUPPRESSION = 15
+NB_GROUPES_CLUSTERING = 6
+# Changes of a cluster (SuggestionUnitaire.parametres.change_model_name)
+CREATE_AS_PARENT = "acteur_create_as_parent"
+KEEP_AS_PARENT = "acteur_keep_as_parent"
+UPDATE_PARENT_ID = "acteur_update_parent_id"
+VERIFY_REVISION = "acteur_verify_presence_in_revision"
+DELETE_AS_PARENT = "acteur_delete_as_parent"
 
 NOMS = [
     "Ressourcerie",
@@ -138,6 +147,7 @@ class Command(BaseCommand):
                 self.create_modification_cohorte(),
                 self.create_ajout_cohorte(),
                 self.create_suppression_cohorte(),
+                self.create_clustering_cohorte(),
             ]
             for cohorte in cohortes:
                 cohorte.recompute_cohorte_statut()
@@ -413,4 +423,120 @@ class Command(BaseCommand):
                 champs=["statut"],
                 valeurs=[ActeurStatus.SUPPRIME],
             )
+        return cohorte
+
+    def create_clustering_cohorte(self) -> SuggestionCohorte:
+        """Clusters of 3 acteurs of a same ville: the even clusters create their
+        parent and take an acteur from an old parent (to delete), the odd ones keep
+        their parent, one acteur being already its child."""
+        cohorte = self.create_cohorte(SuggestionAction.CLUSTERING, "clustering")
+        acteurs, parents, revisions, specs = [], [], [], []
+        for cluster in range(NB_GROUPES_CLUSTERING):
+            prefix = f"{PREFIX}cluster_{cluster}_"
+            values = self.acteur_values(1000 + cluster)
+            keep = cluster % 2 == 1
+            parent_id = f"{prefix}parent"
+            old_parent_id = f"{prefix}ancien_parent"
+            members = [f"{prefix}{n}" for n in range(3)]
+            for n, identifiant_unique in enumerate(members):
+                acteurs.append(
+                    self.build_acteur(
+                        Acteur,
+                        identifiant_unique,
+                        {**values, "nom": f"{values['nom']} ({n + 1})"},
+                    )
+                )
+            # The first acteur already has a parent: the kept one, or the old one
+            current_parent_id = parent_id if keep else old_parent_id
+            parents.append(self.build_acteur(RevisionActeur, current_parent_id, values))
+            revision = self.build_acteur(RevisionActeur, members[0], values)
+            revision.parent_id = current_parent_id
+            revisions.append(revision)
+            specs.append((cluster, values, keep, parent_id, old_parent_id, members))
+
+        Acteur.objects.bulk_create(acteurs)
+        RevisionActeur.objects.bulk_create(parents)
+        RevisionActeur.objects.bulk_create(revisions)
+
+        for cluster, values, keep, parent_id, old_parent_id, members in specs:
+            statut = SuggestionStatut.AVALIDER if cluster else SuggestionStatut.ATRAITER
+            groupe = SuggestionGroupe.objects.create(
+                suggestion_cohorte=cohorte,
+                statut=statut,
+                parent_revision_acteur_id=parent_id,
+                contexte={
+                    "title": "📦 Cluster/dédup",
+                    "cluster_id": f"{values['code_postal']}_{cluster}",
+                    "parent_id": parent_id,
+                    "exact_match": {
+                        "code_postal": values["code_postal"],
+                        "ville": values["ville"],
+                    },
+                    "cluster_fields_exact": ["code_postal", "ville"],
+                    "cluster_fields_fuzzy": ["nom"],
+                    "fuzzy_details": [
+                        {"nom": f"{values['nom']} ({n + 1})", "score": 0.9}
+                        for n in range(len(members))
+                    ],
+                    "acteurs": [
+                        {
+                            "identifiant_unique": identifiant_unique,
+                            "nom": values["nom"],
+                            "ville": values["ville"],
+                            "code_postal": values["code_postal"],
+                        }
+                        for identifiant_unique in members
+                    ],
+                },
+                metadata={"nombre d'acteurs": len(members), "nombre de champs": 3},
+                **self.decision(statut),
+            )
+            parent_change = KEEP_AS_PARENT if keep else CREATE_AS_PARENT
+            unitaires = [
+                SuggestionUnitaire(
+                    suggestion_modele="ParentRevisionActeur",
+                    parent_revision_acteur_id=parent_id,
+                    champs=champs,
+                    valeurs=[
+                        f"{values['nom']} (parent)" if champ == "nom" else values[champ]
+                        for champ in champs
+                    ],
+                    ordre=1,
+                    raison="Parent du cluster",
+                    parametres={"change_model_name": parent_change},
+                )
+                for champs in (["nom"], ["latitude", "longitude"], ["ville"])
+            ]
+            for position, identifiant_unique in enumerate(members):
+                change = VERIFY_REVISION if keep and position == 0 else UPDATE_PARENT_ID
+                unitaires.append(
+                    SuggestionUnitaire(
+                        suggestion_modele="RevisionActeur",
+                        acteur_id=identifiant_unique,
+                        revision_acteur_id=identifiant_unique,
+                        champs=["parent_id"],
+                        valeurs=[parent_id],
+                        ordre=position + 2,
+                        raison="Acteur du cluster",
+                        parametres={"change_model_name": change},
+                    )
+                )
+            if not keep:
+                unitaires.append(
+                    SuggestionUnitaire(
+                        suggestion_modele="ParentRevisionActeur",
+                        parent_revision_acteur_id=old_parent_id,
+                        champs=[],
+                        valeurs=[],
+                        ordre=len(members) + 2,
+                        raison="Ancien parent sans enfant",
+                        parametres={"change_model_name": DELETE_AS_PARENT},
+                    )
+                )
+            for unitaire in unitaires:
+                unitaire.suggestion_groupe = groupe
+                unitaire.statut = statut
+                for field, value in self.decision(statut).items():
+                    setattr(unitaire, field, value)
+            SuggestionUnitaire.objects.bulk_create(unitaires)
         return cohorte

@@ -270,6 +270,7 @@ describe("CohorteScreen", () => {
           suggestion_modele: "RevisionActeur",
           champs: ["url"],
           valeurs: { url: "pas une url" },
+          cle: "1:url",
           expected_modifie_le: "2026-10-09T10:00:00.000Z",
         },
       },

@@ -25,13 +25,13 @@ function setupWorker() {
 /** Marker of the map: a point of the groupe, or the localisation of the
  * établissement in the Annuaire des entreprises. */
 export type MarkerKey = Point["key"] | "AnnuaireEntreprises"
-export type MapPoint = Omit<Point, "key"> & { key: MarkerKey }
+export type MarkerStyle = { color: string; text: string; label: string }
+/** A point: a marker of MARKERS, or any key with its own `marker` (cluster). */
+export type MapPoint = Omit<Point, "key"> &
+  ({ key: MarkerKey; marker?: MarkerStyle } | { key: string; marker: MarkerStyle })
 
 /** Markers of the localisation tab, as in the admin (suggestion-map-update). */
-export const MARKERS: Record<
-  MarkerKey,
-  { color: string; text: string; label: string }
-> = {
+export const MARKERS: Record<MarkerKey, MarkerStyle> = {
   Origin: {
     color: "var(--mk-grey)",
     text: "",
@@ -76,14 +76,15 @@ const OSM_STYLE = {
   layers: [{ type: "raster" as const, id: "osm", source: "osm" }],
 }
 
-function markerElement(key: MarkerKey, draggable: boolean) {
+function markerElement(point: MapPoint) {
+  const style = point.marker ?? MARKERS[point.key as MarkerKey]
   const element = document.createElement("div")
-  element.className = `pin${draggable ? " pin--drag" : ""}`
-  element.dataset.markerKey = key
-  element.title = MARKERS[key].label
-  element.style.setProperty("--pin-color", MARKERS[key].color)
+  element.className = `pin${point.draggable ? " pin--drag" : ""}`
+  element.dataset.markerKey = point.key
+  element.title = style.label
+  element.style.setProperty("--pin-color", style.color)
   element.innerHTML = `<span class="pin__head"><span class="pin__text"></span></span>`
-  element.querySelector(".pin__text")!.textContent = MARKERS[key].text
+  element.querySelector(".pin__text")!.textContent = style.text
   return element
 }
 
@@ -98,13 +99,13 @@ export function LocalisationMap({
   onFocus,
 }: {
   points: MapPoint[]
-  focused?: MarkerKey | null
-  onMove: (key: MarkerKey, latitude: number, longitude: number) => void
-  onFocus?: (key: MarkerKey) => void
+  focused?: string | null
+  onMove: (key: string, latitude: number, longitude: number) => void
+  onFocus?: (key: string) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<Map | null>(null)
-  const markers = useRef<Partial<Record<MarkerKey, HTMLElement>>>({})
+  const markers = useRef<Record<string, HTMLElement>>({})
   const callbacks = useRef({ onMove, onFocus })
   useEffect(() => {
     callbacks.current = { onMove, onFocus }
@@ -140,7 +141,7 @@ export function LocalisationMap({
     markers.current = {}
     const added: Marker[] = []
     for (const point of points) {
-      const element = markerElement(point.key, point.draggable)
+      const element = markerElement(point)
       element.addEventListener("click", () => callbacks.current.onFocus?.(point.key))
       markers.current[point.key] = element
       const marker = new Marker({
