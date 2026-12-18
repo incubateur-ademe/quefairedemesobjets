@@ -1,0 +1,309 @@
+name: 🛡️ Security watch (reusable)
+
+# The watch of docs/security-updates.md. Each run compares the whole current
+# state (advisories, issues, pull requests, branches) with main and does what
+# is missing, so a cron that is late or skipped loses nothing:
+# - an issue `[ID] package — severity` (label sécurité) per advisory that
+#   affects main, closed once main is no longer affected;
+# - an issue and a notification per pre-announced release (someone should be
+#   around; nothing automatic follows);
+# - the fix pull request of a trusted package (django, wagtail) at once, of any
+#   other package only if Renovate has not opened one after fallback_after_hours;
+# - around an announced release, the poll loop (security-poll.yml).
+# Every value comes from .github/security.json; decisions from security.py.
+on:
+  workflow_call:
+    secrets:
+      SECURITY_APP_PRIVATE_KEY:
+        required: false
+      SECURITY_WEBHOOK_URL:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: 🛡️ Watch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      # To start the poll loop: a dispatch made with GITHUB_TOKEN does start a run.
+      actions: write
+    outputs:
+      needs_fix: ${{ steps.watch.outputs.needs_fix }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SECURITY_WEBHOOK_URL: ${{ secrets.SECURITY_WEBHOOK_URL }}
+      SEC: python3 .github/security/security.py
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the state
+        run: |
+          set -euo pipefail
+          mkdir -p state
+          lock=$(jq -r .ecosystem.lock .github/security.json)
+          $SEC advisories --lock "$lock" > state/advisories.json
+          $SEC releases > state/releases.json
+          # Pre-announcements: the discussions of each trusted package's
+          # announcement category.
+          echo '[]' > state/discussions.json
+          jq -r '.trusted | to_entries[] | select((.value | type) == "object" and .value.notices) | "\(.value.notices.repository) \(.value.notices.category)"' \
+            .github/security.json | while read -r repo category; do
+            cid=$(gh api graphql -f query='query($o:String!,$n:String!){repository(owner:$o,name:$n){discussionCategories(first:50){nodes{id name}}}}' \
+              -f o="${repo%/*}" -f n="${repo#*/}" --jq ".data.repository.discussionCategories.nodes[] | select(.name == \"$category\") | .id")
+            gh api graphql -f query='query($o:String!,$n:String!,$c:ID!){repository(owner:$o,name:$n){discussions(first:10,categoryId:$c,orderBy:{field:CREATED_AT,direction:DESC}){nodes{number title createdAt url body authorAssociation}}}}' \
+              -f o="${repo%/*}" -f n="${repo#*/}" -f c="$cid" --jq '.data.repository.discussions.nodes' > state/d.json
+            jq -s 'add' state/discussions.json state/d.json > state/all.json && mv state/all.json state/discussions.json
+          done
+          $SEC notices --discussions state/discussions.json > state/notices.json
+          label=$(jq -r .labels.security .github/security.json)
+          gh issue list --label "$label" --state all --limit 1000 --json number,title,state,createdAt,author > state/issues.json
+          gh pr list --state open --limit 200 --json number,title,headRefName,author,isCrossRepository > state/prs.json
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/security/" --jq '.[].ref | sub("^refs/heads/"; "")' > state/branches.txt
+
+      - name: Decide
+        id: watch
+        run: |
+          set -euo pipefail
+          $SEC watch --lock "$(jq -r .ecosystem.lock .github/security.json)" --advisories state/advisories.json \
+            --issues state/issues.json --prs state/prs.json --branches state/branches.txt \
+            --releases state/releases.json --notices state/notices.json > state/actions.json
+          jq . state/actions.json
+          echo "needs_fix=$(jq -c .needs_fix state/actions.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Open an issue per new advisory
+        run: |
+          set -euo pipefail
+          labels=$(jq -r '[.labels.security, .labels.dependencies] | join(",")' .github/security.json)
+          docs=$(jq -r '.docs // "docs/security-updates.md"' .github/security.json)
+          jq -c '.new_advisories[]' state/actions.json | while read -r a; do
+            body=$(jq -r --arg docs "$docs" '"**\(.package) \(.version)** est concerné : \(.title)\n\nSévérité : \(.severity). Avis : \(.link)\n\n" +
+              (if .fix then "Corrigé dans \(.fix). " else "Aucune version corrigée dans cette série pour l’instant. " end) +
+              (if .trusted then "Paquet de confiance : la veille ouvre la PR de correctif elle-même." else "Renovate ouvre la PR ; sinon la veille en ouvre une après le délai de secours." end) +
+              "\n\nCette issue se ferme seule quand `main` n’est plus concerné (\($docs))."' <<< "$a")
+            gh issue create --title "$(jq -r .issue_title <<< "$a")" --label "$labels" --body "$body"
+          done
+          count=$(jq '.new_advisories | length' state/actions.json)
+          if [ "$count" -gt 0 ]; then
+            .github/security/notify.sh "🛡️ $count nouvel(s) avis de sécurité sur \`main\` :
+          $(jq -r '.new_advisories[] | "- \(.issue_title) : \(.title)" + (if .fix then " → \(.fix)" else "" end)' state/actions.json)
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/issues?q=label%3As%C3%A9curit%C3%A9"
+          fi
+
+      - name: Open an issue per pre-announced release
+        run: |
+          set -euo pipefail
+          label=$(jq -r .labels.security .github/security.json)
+          jq -c '.new_notices[]' state/actions.json | while read -r n; do
+            at=$(jq -r '.at // "heure non lue, voir l’annonce"' <<< "$n")
+            gh issue create --label "$label" --title "[$(jq -r .id <<< "$n")] $(jq -r .title <<< "$n")" --body "Release de sécurité annoncée : $at (UTC).
+
+          $(jq -r .link <<< "$n")
+
+          Rien d’automatique ici : prévoir quelqu’un de disponible à cette heure pour suivre la PR de correctif et le déploiement. La veille passe toutes les 5 min autour de l’heure annoncée."
+            .github/security/notify.sh "📣 Release de sécurité annoncée pour $at UTC : $(jq -r .title <<< "$n"). Prévoir quelqu’un de disponible. $(jq -r .link <<< "$n")"
+          done
+
+      - name: Close the issues main is no longer affected by
+        run: |
+          set -euo pipefail
+          for n in $(jq -r '.resolved[]' state/actions.json); do
+            gh issue close "$n" --comment "\`main\` n’est plus concerné par cet avis (vu par la veille, run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          done
+
+      # A single loop at a time: the watch starts it only if none is queued or running.
+      - name: Poll around an announced release
+        run: |
+          set -euo pipefail
+          until=$(jq -r '.poll_until // empty' state/actions.json)
+          [ -n "$until" ] || exit 0
+          busy=$(gh run list --workflow security-poll.yml --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$busy" = 0 ]; then
+            gh workflow run security-poll.yml -f until="$until"
+            echo "Poll loop started until $until"
+          fi
+
+      # Once per outage, not every 15 min: only when the previous run passed.
+      - name: Say so when the watch failed
+        if: ${{ failure() }}
+        run: |
+          previous=$(gh run list --workflow security-watch.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion // "success"')
+          [ "$previous" != success ] || .github/security/notify.sh "⚠️ La veille de sécurité a échoué (prochain message quand elle refonctionnera puis échouera de nouveau) : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  # The fix pull request, in two jobs. The lock is updated with the
+  # ecosystem's own command in a job without any secret: `uv lock` may run the
+  # build code of a package from PyPI. Only the lock file goes on, as an
+  # artifact, to the job that holds the App's token; it commits it through the
+  # API: GitHub signs that commit (main's ruleset requires signatures), and,
+  # made by the App and not by GITHUB_TOKEN, it starts the CI and the gate.
+  fix_lock:
+    name: 🩹 Lock (${{ matrix.fix.package }} ${{ matrix.fix.to }})
+    needs: watch
+    if: ${{ needs.watch.outputs.needs_fix != '[]' && needs.watch.outputs.needs_fix != '' && vars.SECURITY_APP_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: ${{ fromJSON(needs.watch.outputs.needs_fix) }}
+    env:
+      # From security.py, which only emits lock names and parsed versions; read
+      # through the environment, never interpolated into a script.
+      PACKAGE: ${{ matrix.fix.package }}
+      TO: ${{ matrix.fix.to }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The uv that writes the lock everywhere else (ecosystem.uv_version_file):
+      # another version could rewrite more of the lock than the package.
+      - name: uv's version
+        id: uv
+        run: echo "file=$(jq -r '.ecosystem.uv_version_file // empty' .github/security.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ steps.uv.outputs.file == '' && '0.14.x' || '' }}
+          version-file: ${{ steps.uv.outputs.file }}
+
+      - name: Update the lock
+        run: |
+          set -euo pipefail
+          lock=$(jq -r .ecosystem.lock .github/security.json)
+          mkdir -p /tmp/fix
+          cp "$lock" /tmp/base.lock
+          mapfile -t cmd < <(python3 .github/security/security.py update-command "$PACKAGE" "$TO" | jq -r '.[]')
+          (cd "$(jq -r .ecosystem.directory .github/security.json)" && "${cmd[@]}")
+          python3 .github/security/security.py lock-diff /tmp/base.lock "$lock" | tee /tmp/fix/diff.json
+          if ! jq -e --arg p "$PACKAGE" --arg v "$TO" '.changed[] | select(.name == $p and .to == $v)' /tmp/fix/diff.json > /dev/null; then
+            echo "::error::$PACKAGE could not move to $TO"
+            exit 1
+          fi
+          cp "$lock" /tmp/fix/lock
+          git rev-parse HEAD > /tmp/fix/base
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fix-${{ matrix.fix.package }}
+          path: /tmp/fix/
+          retention-days: 1
+
+  fix_pr:
+    name: 🩹 Pull request (${{ matrix.fix.package }} ${{ matrix.fix.to }})
+    needs: [watch, fix_lock]
+    # Each package of the matrix on its own: a failed lock skips only its PR.
+    if: ${{ !cancelled() && needs.watch.result == 'success' && needs.watch.outputs.needs_fix != '[]' && needs.watch.outputs.needs_fix != '' && vars.SECURITY_APP_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Only to say once, on the advisory's issue, that the fix failed.
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: ${{ fromJSON(needs.watch.outputs.needs_fix) }}
+    env:
+      SECURITY_WEBHOOK_URL: ${{ secrets.SECURITY_WEBHOOK_URL }}
+      PACKAGE: ${{ matrix.fix.package }}
+      FROM: ${{ matrix.fix.from }}
+      TO: ${{ matrix.fix.to }}
+      BRANCH: ${{ matrix.fix.branch }}
+      IDS: ${{ join(matrix.fix.ids, ', ') }}
+    steps:
+      # main's scripts and configuration; only the lock comes from fix_lock.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        id: lock
+        continue-on-error: true
+        with:
+          name: fix-${{ matrix.fix.package }}
+          path: /tmp/fix
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        if: ${{ steps.lock.outcome == 'success' }}
+        with:
+          client-id: ${{ vars.SECURITY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Commit through the API and open the pull request
+        id: pr
+        if: ${{ steps.lock.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          lock=$(jq -r .ecosystem.lock .github/security.json)
+          base=$(cat /tmp/fix/base)
+          summary=$(jq -r '.changed[] | "- `\(.name)` \(.from) → \(.to)"' /tmp/fix/diff.json)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$base" > /dev/null
+          echo "branch=created" >> "$GITHUB_OUTPUT"
+          # From a file: the lock, in base64, is longer than one argument may
+          # be (128 KiB).
+          base64 -w0 /tmp/fix/lock > /tmp/lock.b64
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg branch "$BRANCH" --arg head "$base" --arg path "$lock" \
+            --rawfile contents /tmp/lock.b64 --arg title "fix(sécurité): $PACKAGE $FROM → $TO" --arg body "$IDS" '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+              variables: {input: {
+                branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+                expectedHeadOid: $head,
+                message: {headline: $title, body: $body},
+                fileChanges: {additions: [{path: $path, contents: $contents}]}
+              }}
+            }' > /tmp/commit.json
+          gh api graphql --input /tmp/commit.json --jq .data.createCommitOnBranch.commit.oid
+          labels=$(jq -r '[.labels.security, .labels.dependencies] | join(",")' .github/security.json)
+          docs=$(jq -r '.docs // "docs/security-updates.md"' .github/security.json)
+          url=$(gh pr create --base main --head "$BRANCH" --label "$labels" \
+            --title "fix(sécurité): $PACKAGE $FROM → $TO" \
+            --body "Ouverte par la veille de sécurité ($docs) pour : $IDS.
+
+          $summary
+
+          Seul le lock change, par \`uv lock --upgrade-package $PACKAGE==$TO\`. La porte (🛡️ Security gate) dit si elle peut partir seule.")
+          echo "branch=done" >> "$GITHUB_OUTPUT"
+          .github/security/notify.sh "🩹 PR de correctif ouverte : $PACKAGE $FROM → $TO ($IDS) $url"
+
+      # A branch without its pull request would stop the watch from trying
+      # again (it skips the branches it already made).
+      - name: Remove the branch of a pull request that could not be opened
+        if: ${{ failure() && steps.pr.outputs.branch == 'created' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
+
+      # The watch tries again every hour (a later uv, or a new release, may
+      # succeed): the issue holds a marker, so this is said only once.
+      - name: Say so once when the fix could not be prepared
+        if: ${{ failure() || steps.lock.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          marker="<!-- fix-failed:$PACKAGE-$TO -->"
+          issue=$(gh issue list --state open --search "\"[${IDS%%,*}]\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ] && grep -qF -- "$marker" <<< "$(gh issue view "$issue" --json comments --jq '.comments[].body')"; then
+            exit 0
+          fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          [ -z "$issue" ] || gh issue comment "$issue" --body "$marker
+          La veille n’a pas pu préparer le correctif $PACKAGE $FROM → $TO : revue humaine. $run"
+          .github/security/notify.sh "⚠️ Correctif $PACKAGE $FROM → $TO impossible à préparer automatiquement, revue humaine : $run"
