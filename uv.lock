@@ -370,6 +370,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/bc/65/1baf5e27b689cb5cb13abb5603c45a51d5b1229f2b5a66b8784d9422e98e/apache_airflow_providers_fab-3.11.1-py3-none-any.whl", hash = "sha256:c892612dde88bc473d2af943a5d809b9b1afb5045a73493cdedfbc90b120635d", size = 617158, upload-time = "2026-11-23T19:16:24.562Z" },
 ]
 
+[package.optional-dependencies]
+oauth = [
+    { name = "authlib" },
+]
+
 [[package]]
 name = "apache-airflow-providers-http"
 version = "6.4.0"
@@ -566,6 +571,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz", hash = "sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32", size = 952055, upload-time = "2026-03-19T14:22:25.026Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl", hash = "sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309", size = 67548, upload-time = "2026-03-19T14:22:23.645Z" },
+]
+
+[[package]]
+name = "authlib"
+version = "1.9.11"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "joserfc" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fe/90/66bac4268b50e1c8add4ee9a3173aaf978d211c882db059feaa3cb3d7f3b/authlib-1.9.11.tar.gz", hash = "sha256:be5949a75d1b6c561098f2d4c79bba58ccfd162efdf94848331378c75de99636", size = 184519, upload-time = "2026-12-02T15:18:09.582Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fc/76/ed78e62e0a85214b7f951c68491125581d6eca945c868e78f7e08e6ef5f8/authlib-1.9.11-py2.py3-none-any.whl", hash = "sha256:d1948a155562ffe4090ff68f3475d1708f141fc3774ae7d45ccfb3fdaa8fa5b0", size = 267900, upload-time = "2026-12-02T15:18:08.333Z" },
 ]
 
 [[package]]
@@ -980,7 +998,7 @@ source = { virtual = "data-platform" }
 dependencies = [
     { name = "apache-airflow" },
     { name = "apache-airflow-providers-amazon" },
-    { name = "apache-airflow-providers-fab" },
+    { name = "apache-airflow-providers-fab", extra = ["oauth"] },
     { name = "apache-airflow-providers-postgres" },
     { name = "apache-airflow-providers-standard" },
     { name = "boto3" },
@@ -1004,7 +1022,7 @@ dependencies = [
 requires-dist = [
     { name = "apache-airflow", specifier = "==3.3.2" },
     { name = "apache-airflow-providers-amazon", specifier = ">=9.31.0" },
-    { name = "apache-airflow-providers-fab", specifier = ">=3.7.0" },
+    { name = "apache-airflow-providers-fab", extras = ["oauth"], specifier = ">=3.7.0" },
     { name = "apache-airflow-providers-postgres", specifier = ">=6.8.0,<7" },
     { name = "apache-airflow-providers-standard", specifier = ">=1.15.0" },
     { name = "boto3", specifier = ">=1.43.36" },
@@ -1499,6 +1517,22 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/8d/53/3453836e6246b5d4b0e55c36d2dfab4cad6091d08483bdc4505906a1197c/django_ninja-1.8.0.tar.gz", hash = "sha256:0f043a1aebd2c45e2a124a83e5bd0961491b18cdf81ea57c6abd80607b2c6ef8", size = 2347023, upload-time = "2026-11-08T10:52:03.703Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f1/d5/fbfdae4ab7a81f4980cec09ef17f86d4ac2d96058787bd6282d775be91bc/django_ninja-1.8.0-py3-none-any.whl", hash = "sha256:132f37a36ac5ec9569fdc141da6984c1806bdd08af36f855980fab6cdcb10038", size = 2382930, upload-time = "2026-11-08T10:52:01.541Z" },
+]
+
+[[package]]
+name = "django-oauth-toolkit"
+version = "3.4.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "jwcrypto" },
+    { name = "oauthlib" },
+    { name = "requests" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ea/80/4e142c6261380da27f10f58cf1ffd7d4d7fe3f21e6962315a9f883b15877/django_oauth_toolkit-3.4.2.tar.gz", hash = "sha256:045682946a954d95ac16f6bf9db8830cb4310d0dc70b808493aa7c9e2f496a37", size = 262289, upload-time = "2026-12-03T14:50:32.48Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/da/86671d0833781039dc66e709fb57d15a91f4411da977bb4e7b5826fd61d1/django_oauth_toolkit-3.4.2-py3-none-any.whl", hash = "sha256:d0106f46e3c49b25a06048483eb1690665b1b728f0909181693af3fbfdb6e83f", size = 166573, upload-time = "2026-12-03T14:50:31.379Z" },
 ]
 
 [[package]]
@@ -2372,6 +2406,18 @@ wheels = [
 ]
 
 [[package]]
+name = "joserfc"
+version = "1.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/74/31/5c3f27e82c92a7bbe1f028033ff19e0251540395c9be244c01a50de42bdb/joserfc-1.8.0.tar.gz", hash = "sha256:cbf03cb2c6db8cc5289f1ef8718842e53dba244b4c0de5fefa0c0eaee4bde8db", size = 241023, upload-time = "2026-11-03T10:45:57.948Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/7e/7ffaae13415e8f51c8e8d5d1845f2de7a27ebf2717e97a38d7e7446d6030/joserfc-1.8.0-py3-none-any.whl", hash = "sha256:176b836ac7ed9a46a88629e24076314b475f33a75d0bad7f26146e572eed7c79", size = 73147, upload-time = "2026-11-03T10:45:56.531Z" },
+]
+
+[[package]]
 name = "jsonpath-ng"
 version = "1.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2405,6 +2451,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
+]
+
+[[package]]
+name = "jwcrypto"
+version = "1.6.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/fd/fa/92e27bc1b178bd367c304ea0eb3be4228e1c2f2651ded39ae5d7a2d07957/jwcrypto-1.6.3.tar.gz", hash = "sha256:a1e7c6bfffc40c57e2994271834eed1ba87184b1c211a1c817a28ecc88b0f569", size = 121372, upload-time = "2026-12-02T14:29:57.143Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/45/01e38f13323111fd99b52a21b995ea55bfbf14740111ec2ea22ea44cb915/jwcrypto-1.6.3-py3-none-any.whl", hash = "sha256:36c4e1a187a034b7f14172c88970d8c6e0cdbc411eef1adcd6bf289ec2ae7598", size = 126122, upload-time = "2026-12-02T14:29:56.049Z" },
 ]
 
 [[package]]
@@ -2892,6 +2951,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/76/8c/2ba3902e1a0fc1c74962ea9bb33a534bb05984ad7ff9515bf8d07527cadd/numpy-1.26.4-cp312-cp312-musllinux_1_1_x86_64.whl", hash = "sha256:1dda2e7b4ec9dd512f84935c5f126c8bd8b9f2fc001e9f54af255e8c5f16b0e0", size = 17786643, upload-time = "2024-02-05T23:57:56.585Z" },
     { url = "https://files.pythonhosted.org/packages/28/4a/46d9e65106879492374999e76eb85f87b15328e06bd1550668f79f7b18c6/numpy-1.26.4-cp312-cp312-win32.whl", hash = "sha256:50193e430acfc1346175fcbdaa28ffec49947a06918b7b92130744e81e640110", size = 5677803, upload-time = "2024-02-05T23:58:08.963Z" },
     { url = "https://files.pythonhosted.org/packages/16/2e/86f24451c2d530c88daf997cb8d6ac622c1d40d19f5a031ed68a4b73a374/numpy-1.26.4-cp312-cp312-win_amd64.whl", hash = "sha256:08beddf13648eb95f8d867350f6a018a4be2e5ad54c8d8caed89ebca558b2818", size = 15517754, upload-time = "2024-02-05T23:58:36.364Z" },
+]
+
+[[package]]
+name = "oauthlib"
+version = "4.0.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/17/2bb072de0b990303c985f26869fd47bb179024a051f47e7f9d208eb92f8e/oauthlib-4.0.1.tar.gz", hash = "sha256:3d73febdb6faa00f277c81fb04be7b7586fb96fc3b7f0b9c772dada69a25ede7", size = 191219, upload-time = "2026-10-31T09:52:58.008Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/ef/3b8adde1b32a6f540758bff734d3442c621734c83708e5f02b0ba2f43b84/oauthlib-4.0.1-py3-none-any.whl", hash = "sha256:498a298876e996301950a5b053d12c31628bb7b895db03666430c69ce182eb61", size = 161934, upload-time = "2026-10-31T09:52:56.206Z" },
 ]
 
 [[package]]
@@ -5100,6 +5168,7 @@ dependencies = [
     { name = "django-import-export", extra = ["xls", "xlsx"] },
     { name = "django-lookbook" },
     { name = "django-ninja" },
+    { name = "django-oauth-toolkit" },
     { name = "django-storages" },
     { name = "django-tasks-db" },
     { name = "django-widget-tweaks" },
@@ -5140,6 +5209,7 @@ requires-dist = [
     { name = "django-import-export", extras = ["xls", "xlsx"], specifier = ">=4.4.1,<5" },
     { name = "django-lookbook", specifier = ">=1.0.2,<2" },
     { name = "django-ninja", specifier = ">=1.6.2,<2" },
+    { name = "django-oauth-toolkit", specifier = ">=3.4.2,<4" },
     { name = "django-storages", specifier = ">=1.14.6,<2" },
     { name = "django-tasks-db", specifier = ">=0.12.0" },
     { name = "django-widget-tweaks", specifier = ">=1.5.0,<2" },

@@ -13,8 +13,10 @@ def pytest_configure(config):
 
     data_platform_path = project_root / "data-platform"
     dags_root_path = data_platform_path / "dags"
+    # $AIRFLOW_HOME/config in the images: webserver_config.py and its helpers
+    config_path = data_platform_path / "config"
 
-    for path in (data_platform_path, dags_root_path):
+    for path in (data_platform_path, dags_root_path, config_path):
         path_str = str(path)
         if path_str not in sys.path:
             sys.path.insert(0, path_str)

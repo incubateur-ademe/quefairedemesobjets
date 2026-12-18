@@ -27,7 +27,8 @@
 
                 {# Category box with French flag and icons #}
                 {% if form.categorie.value %}
-                    <div class="qf-min-w-0 qf-relative qf-flex qf-items-center qf-gap-1v qf-rounded-lg qf-px-1w qf-pt-1v qf-ring-2 max-[250px]:qf-ring-1 qf-ring-black">
+                    {# A border, not a ring: a ring is drawn outside the box, where a narrow iframe crops it #}
+                    <div class="qf-min-w-0 qf-relative qf-flex qf-items-center qf-gap-1v qf-rounded-lg qf-px-1w qf-pt-1v qf-border-2 max-[250px]:qf-border qf-border-solid qf-border-black">
                         {# French flag cartouche #}
                         {% include "ui/components/infotri/svg/cartouche-fr.html" %}
 
@@ -52,6 +53,11 @@
             <div class="qf-flex qf-justify-center qf-mt-1w">
                 {% include "ui/components/infotri/svg/backlink.html" %}
             </div>
+
+            {# Looks like a button, but the whole Info-tri is the link #}
+            <span class="qf-mt-1w qf-max-w-full qf-rounded qf-bg-black qf-px-2w qf-py-1w qf-text-center qf-text-sm qf-text-white" data-testid="infotri-bouton">
+                Comment leur donner une seconde vie ?
+            </span>
         </div>
     {% endif %}
     </div>

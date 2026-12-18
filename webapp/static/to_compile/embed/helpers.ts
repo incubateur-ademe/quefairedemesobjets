@@ -1,3 +1,6 @@
+/** Message the Info-tri iframe posts to its host page when its label is clicked. */
+export const INFOTRI_OUVRIR_ASSISTANT = "infotri_ouvrir_assistant"
+
 export type BacklinkKey = "assistant" | "carte" | "formulaire" | "infotri-configurator"
 export async function generateBackLink(
   iframe: HTMLIFrameElement,

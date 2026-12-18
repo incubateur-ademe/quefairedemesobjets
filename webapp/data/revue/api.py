@@ -266,6 +266,7 @@ def upsert_proposition(request: HttpRequest, groupe_id: int, payload: Propositio
         payload.champs,
         payload.valeurs,
         payload.expected_modifie_le,
+        cle=payload.cle,
     )
 
 

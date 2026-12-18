@@ -9,6 +9,7 @@
 - `data` : object used by the backoffice to handle data
 - `infotri` : info tri widget
 - `stats` : stats api
+- `identity` : OpenID Connect provider of Airflow and Metabase (login and second factor are Wagtail's, with wagtail-2fa)
 - `dsfr-hacks` : tooling to help about using DSFR
 
 ### Django Tips

@@ -9,7 +9,9 @@ PAGE = "/data/revue/"
 
 @pytest.fixture
 def superuser():
-    return User.objects.create_user(username="revue-admin", is_superuser=True)
+    return User.objects.create_user(
+        username="revue-admin", is_superuser=True, is_staff=True
+    )
 
 
 @pytest.fixture

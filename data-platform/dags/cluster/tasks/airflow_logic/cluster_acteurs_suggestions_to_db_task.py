@@ -59,9 +59,11 @@ def cluster_acteurs_suggestions_to_db_wrapper(ti, params, dag, run_id) -> None:
     if config.use_legacy_suggestions:
         logger.warning("use_legacy_suggestions=True")
         to_db = cluster_acteurs_suggestions_to_db
+        context_kwargs = {}
     else:
         logger.warning("use_legacy_suggestions=False")
         to_db = cluster_acteurs_suggestions_to_db_groupes
+        context_kwargs = {"distance_in_cluster": config.distance_in_cluster}
 
     to_db(
         df_clusters=df_clusters,
@@ -73,6 +75,7 @@ def cluster_acteurs_suggestions_to_db_wrapper(ti, params, dag, run_id) -> None:
         # data for the Django Admin UI
         cluster_fields_exact=config.cluster_fields_exact,
         cluster_fields_fuzzy=config.cluster_fields_fuzzy,
+        **context_kwargs,
     )
 
     logger.info(log.banner_string("🏁 Résultat final de cette tâche"))

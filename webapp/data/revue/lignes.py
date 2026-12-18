@@ -25,6 +25,16 @@ from data.models.suggestion import (
 )
 from data.models.suggestions.source import SuggestionSourceModel
 from data.revue.choix import EDITABLE
+from data.revue.cluster import (
+    PARENT_ID,
+    cluster_libelle,
+    cluster_resume,
+    current_values,
+    role,
+    role_rank,
+    snapshots,
+    target_value,
+)
 from data.revue.policies import PARENT, REVISION, ReviewPolicy
 from django.contrib.admin.utils import quote
 from django.core.exceptions import FieldDoesNotExist
@@ -123,6 +133,9 @@ def _admin_url(name: str, identifiant_unique: str | None) -> str | None:
 
 
 def field_values(instance, champs: list[str]) -> dict[str, str]:
+    # from_acteur reads every field (and their relations) when given none
+    if not champs:
+        return {}
     model = SuggestionSourceModel.from_acteur(instance, fields_to_include=champs)
     return {champ: getattr(model, champ, None) or "" for champ in champs}
 
@@ -158,9 +171,12 @@ def load_targets(groupes: Iterable[SuggestionGroupe]) -> Targets:
         }
         - {""}
     )
+    # The source and the type are shown with the acteurs of a cluster
     return Targets(
-        acteurs=Acteur.objects.in_bulk(ids),
-        revisions=RevisionActeur.objects.in_bulk(ids),
+        acteurs=Acteur.objects.select_related("source", "acteur_type").in_bulk(ids),
+        revisions=RevisionActeur.objects.select_related(
+            "source", "acteur_type"
+        ).in_bulk(ids),
     )
 
 
@@ -177,13 +193,25 @@ class _GroupeContext:
         self.groupe = groupe
         self.policy = policy
         self.sus = list(groupe.suggestion_unitaires.all())
+        # SU by ligne (champs, target), read for every ligne of the groupe
+        self.sus_by_ligne: dict[tuple, list[SuggestionUnitaire]] = defaultdict(list)
+        for su in self.sus:
+            self.sus_by_ligne[(tuple(su.champs), ligne_target(su, policy))].append(su)
         self.acteur = groupe.get_acteur_or_none()
         self.revision = groupe.get_revision_acteur_or_none()
         self.parent = groupe.get_parent_revision_acteur_or_none()
         self.nb_enfants = nb_enfants
-        champs = sorted({champ for su in self.sus for champ in su.champs})
+        # A cluster reads the current values itself (data.revue.cluster): its
+        # champs (parent_id) are not all fields of SuggestionSourceModel
+        champs = (
+            []
+            if policy.cluster
+            else sorted({champ for su in self.sus for champ in su.champs})
+        )
         self.objects = _Objects(self.acteur, self.revision, self.parent, champs)
         self.objects_by_target: dict[str, _Objects] = {}
+        # Acteurs of the cluster as read by the DAG
+        self.snapshots = snapshots(groupe) if policy.cluster else {}
         if policy.lignes_by_acteur:
             self._load_targets(champs, targets or load_targets([groupe]))
 
@@ -212,19 +240,37 @@ class _GroupeContext:
         """(target, champs) of the lignes: by acteur, then in the admin order."""
         keys = {(ligne_target(su, self.policy), tuple(su.champs)) for su in self.sus}
         order = {fields: index for index, fields in enumerate(ORDERED_FIELDS)}
+        # A cluster by section (parent, acteurs, parents to delete), the acteurs by
+        # tag (kept, changing cluster, added), then in the order of the changes
+        rank: dict[str, tuple] = {}
+        if self.policy.cluster:
+            rank = {
+                target: role_rank(self.cluster_role(target))
+                for target in {target_of(su) for su in self.sus}
+            }
         return sorted(
             keys,
-            key=lambda c: (c[0] or "", order.get(c[1], len(order)), c[1]),
+            key=lambda c: (
+                rank.get(c[0] or "", ()),
+                c[0] or "",
+                order.get(c[1], len(order)),
+                c[1],
+            ),
+        )
+
+    def cluster_role(self, target: str) -> dict | None:
+        """Role of an acteur of the cluster, tagged from its current parent."""
+        revision = self.objects_of(target).revision
+        return role(
+            (su for su in self.sus if target_of(su) == target),
+            current_parent=(revision.parent_id or "") if revision else "",
+            cluster_parent=self.groupe.parent_revision_acteur_id or "",
         )
 
     def sus_of(
         self, champs: tuple[str, ...], target: str | None = None
     ) -> list[SuggestionUnitaire]:
-        return [
-            su
-            for su in self.sus
-            if tuple(su.champs) == champs and ligne_target(su, self.policy) == target
-        ]
+        return list(self.sus_by_ligne.get((tuple(champs), target), []))
 
     def suggested(self, modele: str, champs: list[str]) -> str | None:
         """Value suggested by the source (SU Acteur) for a champ."""
@@ -255,12 +301,22 @@ def ligne_statut(groupe_statut: str, sus: list[SuggestionUnitaire]) -> str:
     return SuggestionStatut.AVALIDER
 
 
+def _decided(sus: list[SuggestionUnitaire]) -> SuggestionUnitaire | None:
+    return max(
+        (su for su in sus if su.decision_le),
+        key=lambda su: su.decision_le,
+        default=None,
+    )
+
+
 def _serialize_ligne(
     context: _GroupeContext,
     champs: tuple[str, ...],
     policy: ReviewPolicy,
     target: str | None = None,
 ) -> dict:
+    if policy.cluster:
+        return _serialize_cluster_ligne(context, champs, target or "")
     groupe = context.groupe
     sus = context.sus_of(champs, target)
     objects = context.objects_of(target)
@@ -271,11 +327,7 @@ def _serialize_ligne(
     )
     by_modele = {su.suggestion_modele: su for su in sus}
     statut = ligne_statut(groupe.statut, sus)
-    decided = max(
-        (su for su in sus if su.decision_le),
-        key=lambda su: su.decision_le,
-        default=None,
-    )
+    decided = _decided(sus)
     pick = lambda values: (  # noqa: E731
         {champ: values.get(champ, "") for champ in champs}
         if values is not None
@@ -370,7 +422,113 @@ def _serialize_ligne(
             "supprimer_parent": has_parent
             and reportable(PARENT)
             and PARENT in by_modele,
+            "detacher": False,
         },
+    }
+
+
+def _serialize_cluster_ligne(
+    context: _GroupeContext, champs: tuple[str, ...], target: str
+) -> dict:
+    """A ligne of a cluster: the fields of the parent (column Parent), the
+    parent_id of an acteur (column Correction) or a parent to delete (no champ).
+    The whole cluster is applied or refused: a ligne is only validated, and the
+    suggested values are edited like in the admin."""
+    groupe = context.groupe
+    policy = context.policy
+    sus = context.sus_of(champs, target)
+    objects = context.objects_of(target)
+    by_modele = {su.suggestion_modele: su for su in sus}
+    statut = ligne_statut(groupe.statut, sus)
+    decided = _decided(sus)
+    ligne_open = (
+        groupe.statut == SuggestionStatut.AVALIDER
+        and statut == SuggestionStatut.AVALIDER
+    )
+    revision_su = by_modele.get(REVISION)
+    parent_su = by_modele.get(PARENT)
+    corriger_correction = (
+        ligne_open
+        and REVISION in policy.editable_models
+        and revision_su is not None
+        and bool(champs)
+    )
+    return {
+        "key": ligne_key(groupe.id, champs, target),
+        "champs": list(champs),
+        "target": _cluster_target_identity(context, target, objects, sus),
+        "statut": statut,
+        "decision_par": _user(decided.decision_par) if decided else None,
+        "decision_le": decided.decision_le if decided else None,
+        "acteur": _cell(None, None, "vide"),
+        "correction": (
+            _cell(
+                # No correction yet: no parent
+                current_values(objects.revision, champs)
+                or {champ: "" for champ in champs},
+                revision_su,
+                "pas_de_correction",
+            )
+            if revision_su
+            else _cell(None, None, "pas_de_correction")
+        ),
+        "parent": (
+            # None when the parent does not exist yet (parent to create)
+            _cell(current_values(objects.parent, champs), parent_su, "vide")
+            if parent_su
+            else None
+        ),
+        "capacites": {
+            "valider": ligne_open,
+            "refuser": False,
+            "remettre_a_valider": statut == SuggestionStatut.ATRAITER
+            and groupe.statut in (SuggestionStatut.AVALIDER, SuggestionStatut.ATRAITER),
+            "remettre_groupe_a_valider": groupe.statut == SuggestionStatut.REJETEE,
+            "corriger_correction": corriger_correction,
+            "corriger_parent": ligne_open
+            and PARENT in policy.editable_models
+            and parent_su is not None
+            and bool(champs),
+            "reporter_correction": False,
+            "reporter_parent": False,
+            "restore_correction": False,
+            "empty_correction": False,
+            "supprimer_correction": False,
+            "supprimer_parent": False,
+            # Take the acteur out of the cluster: empty parent_id
+            "detacher": corriger_correction
+            and champs == (PARENT_ID,)
+            and any(revision_su.valeurs),
+        },
+    }
+
+
+def _cluster_target_identity(
+    context: _GroupeContext,
+    target: str,
+    objects: _Objects,
+    sus: list[SuggestionUnitaire],
+) -> dict:
+    """Acteur of a ligne of a cluster: its role and tag (as read by the DAG when
+    it does not exist yet)."""
+    identity = _target_identity(target, objects, sus, context.policy)
+    snapshot = context.snapshots.get(target, {})
+    suggested = {
+        champ: valeur
+        for su in context.sus
+        if target_of(su) == target and su.suggestion_modele == PARENT
+        for champ, valeur in zip(su.champs, su.valeurs)
+    }
+    for champ in ("nom", "ville"):
+        identity[champ] = (
+            identity[champ]
+            or target_value([], snapshot, champ)
+            or suggested.get(champ, "")
+        )
+    return {
+        **identity,
+        "role": context.cluster_role(target),
+        "identifiants": [],
     }
 
 
@@ -392,6 +550,7 @@ def _target_identity(
 
     return {
         "identifiant_unique": target,
+        "role": None,
         "nom": current("nom"),
         "ville": current("ville"),
         "identifiants": [
@@ -414,9 +573,37 @@ def _libelle(groupe: SuggestionGroupe) -> str:
     return " · ".join(f"{key} : {value}" for key, value in contexte.items())
 
 
+def _cluster_identity(context: _GroupeContext) -> dict:
+    """Identity of a cluster: its parent (to create or kept)."""
+    groupe = context.groupe
+    parent_id = groupe.parent_revision_acteur_id or ""
+    snapshot = context.snapshots.get(parent_id, {})
+    instances = [context.parent]
+
+    def value(champ: str) -> str:
+        return target_value(instances, snapshot, champ) or (
+            context.suggested(PARENT, [champ]) or ""
+        )
+
+    return {
+        "identifiant_unique": parent_id,
+        "identifiant_externe": value("identifiant_externe"),
+        "nom": value("nom"),
+        "ville": value("ville"),
+        "admin_urls": {
+            "importe": None,
+            "affiche": _admin_url("displayedacteur", parent_id),
+            "corrige": None,
+            "parent": _admin_url("revisionacteur", context.parent and parent_id),
+        },
+    }
+
+
 def _identity(context: _GroupeContext) -> dict:
     """Identity of the acteur: from the DB, or suggested by the source (AJOUT)."""
     groupe = context.groupe
+    if context.policy.cluster:
+        return _cluster_identity(context)
     values = {
         champ: (getattr(context.acteur, champ, None) if context.acteur else None)
         or context.suggested(ACTEUR, [champ])
@@ -473,7 +660,12 @@ def serialize_groupe(
         "decision_par": _user(groupe.decision_par),
         "decision_le": groupe.decision_le,
         "acteur": _identity(context),
-        "libelle": _libelle(groupe) if policy.lignes_by_acteur else None,
+        "libelle": (
+            cluster_libelle(groupe)
+            if policy.cluster
+            else _libelle(groupe) if policy.lignes_by_acteur else None
+        ),
+        "cluster": cluster_resume(groupe) if policy.cluster else None,
         "is_new": policy.badge is not None and context.acteur is None,
         "has_correction": context.revision is not None,
         "parent": parent,

@@ -28,8 +28,13 @@ export function ChampsCell({ ligne }: { ligne: Ligne }) {
             {champ}
           </span>
         ))}
+        {/* Cluster: a parent to delete has no champ */}
+        {!ligne.champs.length && <span className="champ">suppression du parent</span>}
       </span>
-      {ligne.target && <TargetInfo target={ligne.target} />}
+      {/* Cluster: the parent is shown once, on the row of its section */}
+      {ligne.target && ligne.target.role?.section !== "parent" && (
+        <TargetInfo target={ligne.target} />
+      )}
     </>
   )
 }
@@ -45,9 +50,14 @@ export function TargetInfo({ target }: { target: NonNullable<Ligne["target"]> })
   const identifiants = target.identifiants.filter(({ valeur }) => valeur)
   return (
     <span className="target">
+      {target.role?.tag && (
+        // Cluster: what the cluster changes for the acteur
+        <ClusterTag tag={target.role.tag} title={target.role.raison} />
+      )}
       <span className="nom">{target.nom || "—"}</span>
       <span className="sub mono">{target.identifiant_unique}</span>
-      {(target.ville || identifiants.length > 0) && (
+      {/* Cluster: no line of city and identifiers */}
+      {!target.role && (target.ville || identifiants.length > 0) && (
         // City and identifiers on the same line (ex: SIREN of the acteur when a
         // SIRET is proposed)
         <span className="sub">
@@ -85,6 +95,33 @@ export function TargetInfo({ target }: { target: NonNullable<Ligne["target"]> })
   )
 }
 
+type ClusterTagCode = NonNullable<NonNullable<Ligne["target"]>["role"]>["tag"]
+
+/** Tags of the acteurs of a cluster. */
+export const CLUSTER_TAGS: Record<
+  NonNullable<ClusterTagCode>,
+  { label: string; tone: string }
+> = {
+  kept: { label: "kept in cluster", tone: "p-ok" },
+  changing: { label: "changing cluster", tone: "p-warn" },
+  added: { label: "add in cluster", tone: "p-accent" },
+  removed: { label: "removed parent", tone: "p-danger" },
+}
+
+export function ClusterTag({
+  tag,
+  title,
+}: {
+  tag: NonNullable<ClusterTagCode>
+  title?: string
+}) {
+  return (
+    <span className={`pill ${CLUSTER_TAGS[tag].tone} ctag`} title={title || undefined}>
+      {CLUSTER_TAGS[tag].label}
+    </span>
+  )
+}
+
 /** Acteur importé: suggestion of the source, never corrected. */
 export function ActeurCell({ ligne }: { ligne: Ligne }) {
   const { actuel, propose } = ligne.acteur
@@ -95,6 +132,36 @@ export function ActeurCell({ ligne }: { ligne: Ligne }) {
         <DiffValue actuel={actuel?.[champ]} propose={propose?.[champ]} empty="—" />
       )}
     />
+  )
+}
+
+/** Cluster: takes the acteur out of the cluster (empty parent_id). */
+export function DetachButton({
+  groupe,
+  ligne,
+  actions,
+}: {
+  groupe: Groupe
+  ligne: Ligne
+  actions: GroupeActions
+}) {
+  if (!ligne.capacites.detacher) {
+    return null
+  }
+  return (
+    <WaButton
+      size="small"
+      appearance="outlined"
+      title="Vider le parent_id : l’acteur sort du cluster"
+      onClick={(event) => {
+        event.stopPropagation()
+        actions
+          .upsertProposition(groupe, ligne, "RevisionActeur", { parent_id: "" })
+          .catch(() => {})
+      }}
+    >
+      Détacher du cluster
+    </WaButton>
   )
 }
 
@@ -205,8 +272,16 @@ export function TargetCell({
 }) {
   const [editing, setEditing] = useState(false)
   const cell = ligne[TARGETS[modele].column]
+  // Cluster: a ligne is either on the acteur (parent_id) or on the parent
+  const cluster = Boolean(ligne.target?.role)
   if (!cell) {
-    return <span className="inherit">pas de parent</span>
+    return cluster ? null : <span className="inherit">pas de parent</span>
+  }
+  if (cluster && !cell.propose && !cell.actuel) {
+    return null
+  }
+  if (cluster && !ligne.champs.length) {
+    return <span className="del-parent">supprimé après application du cluster</span>
   }
   if (editing) {
     return (
@@ -221,8 +296,11 @@ export function TargetCell({
       />
     )
   }
-  const empty =
-    modele === "RevisionActeur"
+  const empty = cluster
+    ? cell.actuel
+      ? "vide"
+      : "à créer"
+    : modele === "RevisionActeur"
       ? cell.actuel
         ? "hérite de l’acteur"
         : "pas de correction"

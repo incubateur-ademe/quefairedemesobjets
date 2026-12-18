@@ -3287,6 +3287,14 @@
               }
             ],
             "title": "Badge"
+          },
+          "colonne_acteur": {
+            "title": "Colonne Acteur",
+            "type": "boolean"
+          },
+          "cluster": {
+            "title": "Cluster",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3301,7 +3309,9 @@
           "can_restore",
           "lignes_by_acteur",
           "tabs",
-          "badge"
+          "badge",
+          "colonne_acteur",
+          "cluster"
         ],
         "title": "PolicyOut",
         "type": "object"
@@ -3474,6 +3484,134 @@
         "title": "CellOut",
         "type": "object"
       },
+      "ClusterOut": {
+        "description": "Context of a cluster (CLUSTERING cohorte), as written by the DAG.",
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "cluster_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "exact_match": {
+            "additionalProperties": true,
+            "title": "Exact Match",
+            "type": "object"
+          },
+          "champs_exact": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champs Exact",
+            "type": "array"
+          },
+          "champs_fuzzy": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Champs Fuzzy",
+            "type": "array"
+          },
+          "metadata": {
+            "title": "Metadata"
+          },
+          "fuzzy_details": {
+            "title": "Fuzzy Details"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          }
+        },
+        "required": [
+          "title",
+          "cluster_id",
+          "parent_id",
+          "exact_match",
+          "champs_exact",
+          "champs_fuzzy"
+        ],
+        "title": "ClusterOut",
+        "type": "object"
+      },
+      "ClusterRoleOut": {
+        "description": "Change applied to an acteur of a cluster.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "ordre": {
+            "title": "Ordre",
+            "type": "integer"
+          },
+          "raison": {
+            "title": "Raison",
+            "type": "string"
+          },
+          "section": {
+            "enum": ["parent", "enfants", "suppression"],
+            "title": "Section",
+            "type": "string"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "enum": ["kept", "changing", "added", "removed"],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          }
+        },
+        "required": ["code", "label", "ordre", "raison", "section", "tag"],
+        "title": "ClusterRoleOut",
+        "type": "object"
+      },
       "GroupeCapacitesOut": {
         "properties": {
           "valider": {
@@ -3558,6 +3696,16 @@
             ],
             "title": "Libelle"
           },
+          "cluster": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClusterOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "is_new": {
             "title": "Is New",
             "type": "boolean"
@@ -3607,6 +3755,7 @@
           "decision_le",
           "acteur",
           "libelle",
+          "cluster",
           "is_new",
           "has_correction",
           "parent",
@@ -3694,6 +3843,10 @@
           "supprimer_parent": {
             "title": "Supprimer Parent",
             "type": "boolean"
+          },
+          "detacher": {
+            "title": "Detacher",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3708,7 +3861,8 @@
           "restore_correction",
           "empty_correction",
           "supprimer_correction",
-          "supprimer_parent"
+          "supprimer_parent",
+          "detacher"
         ],
         "title": "LigneCapacitesOut",
         "type": "object"
@@ -3838,6 +3992,16 @@
             "title": "Identifiant Unique",
             "type": "string"
           },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClusterRoleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "nom": {
             "title": "Nom",
             "type": "string"
@@ -3863,6 +4027,7 @@
         },
         "required": [
           "identifiant_unique",
+          "role",
           "nom",
           "ville",
           "identifiants",
@@ -4078,6 +4243,46 @@
         "title": "AnnuaireOut",
         "type": "object"
       },
+      "ClusterPointOut": {
+        "description": "Acteur of a cluster on the map, by role: parent after the cluster\n(draggable), current localisation of the parent when it moves, acteur to\nattach, acteur already child, parent to delete.",
+        "properties": {
+          "identifiant_unique": {
+            "title": "Identifiant Unique",
+            "type": "string"
+          },
+          "nom": {
+            "title": "Nom",
+            "type": "string"
+          },
+          "kind": {
+            "enum": ["parent", "parent_actuel", "rattache", "enfant", "supprime"],
+            "title": "Kind",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "draggable": {
+            "title": "Draggable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "identifiant_unique",
+          "nom",
+          "kind",
+          "latitude",
+          "longitude",
+          "draggable"
+        ],
+        "title": "ClusterPointOut",
+        "type": "object"
+      },
       "GroupeDetailOut": {
         "properties": {
           "id": {
@@ -4128,6 +4333,16 @@
               }
             ],
             "title": "Libelle"
+          },
+          "cluster": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClusterOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "is_new": {
             "title": "Is New",
@@ -4184,6 +4399,7 @@
           "decision_le",
           "acteur",
           "libelle",
+          "cluster",
           "is_new",
           "has_correction",
           "parent",
@@ -4231,6 +4447,21 @@
             },
             "title": "Points",
             "type": "array"
+          },
+          "cluster_points": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ClusterPointOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cluster : les acteurs du cluster sur la carte",
+            "title": "Cluster Points"
           },
           "ligne": {
             "anyOf": [
@@ -4393,6 +4624,18 @@
               }
             ],
             "title": "Expected Modifie Le"
+          },
+          "cle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Clé de la ligne, requise quand le groupe rassemble plusieurs acteurs (cluster)",
+            "title": "Cle"
           }
         },
         "required": ["suggestion_modele", "champs", "valeurs"],

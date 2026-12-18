@@ -1124,6 +1124,10 @@ export interface components {
       tabs: ("localisation" | "annuaire")[]
       /** Badge */
       badge: string | null
+      /** Colonne Acteur */
+      colonne_acteur: boolean
+      /** Cluster */
+      cluster: boolean
     }
     /** GroupesQuery */
     GroupesQuery: {
@@ -1191,6 +1195,53 @@ export interface components {
        */
       etat: "valeur" | "vide" | "pas_de_correction"
     }
+    /**
+     * ClusterOut
+     * @description Context of a cluster (CLUSTERING cohorte), as written by the DAG.
+     */
+    ClusterOut: {
+      /** Title */
+      title: string | null
+      /** Cluster Id */
+      cluster_id: string | null
+      /** Parent Id */
+      parent_id: string | null
+      /** Exact Match */
+      exact_match: {
+        [key: string]: unknown
+      }
+      /** Champs Exact */
+      champs_exact: string[]
+      /** Champs Fuzzy */
+      champs_fuzzy: string[]
+      /** Metadata */
+      metadata?: unknown
+      /** Fuzzy Details */
+      fuzzy_details?: unknown
+      /** Distance */
+      distance?: number | null
+    }
+    /**
+     * ClusterRoleOut
+     * @description Change applied to an acteur of a cluster.
+     */
+    ClusterRoleOut: {
+      /** Code */
+      code: string
+      /** Label */
+      label: string
+      /** Ordre */
+      ordre: number
+      /** Raison */
+      raison: string
+      /**
+       * Section
+       * @enum {string}
+       */
+      section: "parent" | "enfants" | "suppression"
+      /** Tag */
+      tag: ("kept" | "changing" | "added" | "removed") | null
+    }
     /** GroupeCapacitesOut */
     GroupeCapacitesOut: {
       /** Valider */
@@ -1221,6 +1272,7 @@ export interface components {
       acteur: components["schemas"]["ActeurIdentiteOut"]
       /** Libelle */
       libelle: string | null
+      cluster: components["schemas"]["ClusterOut"] | null
       /** Is New */
       is_new: boolean
       /** Has Correction */
@@ -1273,6 +1325,8 @@ export interface components {
       supprimer_correction: boolean
       /** Supprimer Parent */
       supprimer_parent: boolean
+      /** Detacher */
+      detacher: boolean
     }
     /** LigneOut */
     LigneOut: {
@@ -1314,6 +1368,7 @@ export interface components {
     TargetOut: {
       /** Identifiant Unique */
       identifiant_unique: string
+      role: components["schemas"]["ClusterRoleOut"] | null
       /** Nom */
       nom: string
       /** Ville */
@@ -1426,6 +1481,29 @@ export interface components {
       /** Siren */
       siren: components["schemas"]["IdentifiantOut"][]
     }
+    /**
+     * ClusterPointOut
+     * @description Acteur of a cluster on the map, by role: parent after the cluster
+     *     (draggable), current localisation of the parent when it moves, acteur to
+     *     attach, acteur already child, parent to delete.
+     */
+    ClusterPointOut: {
+      /** Identifiant Unique */
+      identifiant_unique: string
+      /** Nom */
+      nom: string
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "parent" | "parent_actuel" | "rattache" | "enfant" | "supprime"
+      /** Latitude */
+      latitude: number
+      /** Longitude */
+      longitude: number
+      /** Draggable */
+      draggable: boolean
+    }
     /** GroupeDetailOut */
     GroupeDetailOut: {
       /** Id */
@@ -1443,6 +1521,7 @@ export interface components {
       acteur: components["schemas"]["ActeurIdentiteOut"]
       /** Libelle */
       libelle: string | null
+      cluster: components["schemas"]["ClusterOut"] | null
       /** Is New */
       is_new: boolean
       /** Has Correction */
@@ -1481,6 +1560,11 @@ export interface components {
     LocalisationOut: {
       /** Points */
       points: components["schemas"]["PointOut"][]
+      /**
+       * Cluster Points
+       * @description Cluster : les acteurs du cluster sur la carte
+       */
+      cluster_points?: components["schemas"]["ClusterPointOut"][] | null
       /**
        * Ligne
        * @description Clé de la ligne (latitude, longitude) du groupe
@@ -1546,6 +1630,11 @@ export interface components {
       }
       /** Expected Modifie Le */
       expected_modifie_le?: string | null
+      /**
+       * Cle
+       * @description Clé de la ligne, requise quand le groupe rassemble plusieurs acteurs (cluster)
+       */
+      cle?: string | null
     }
     /** PropositionDeleteQuery */
     PropositionDeleteQuery: {

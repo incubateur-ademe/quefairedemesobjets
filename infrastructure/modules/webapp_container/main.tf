@@ -25,6 +25,12 @@ locals {
       SENTRY_DSN                      = var.SENTRY_DSN
     },
     var.POSTHOG_PERSONAL_API_KEY == null ? {} : { POSTHOG_PERSONAL_API_KEY = var.POSTHOG_PERSONAL_API_KEY },
+    { for name, value in {
+      OIDC_RSA_PRIVATE_KEY          = var.OIDC_RSA_PRIVATE_KEY
+      OIDC_RSA_PRIVATE_KEY_PREVIOUS = var.OIDC_RSA_PRIVATE_KEY_PREVIOUS
+      OIDC_CLIENT_AIRFLOW_SECRET    = var.OIDC_CLIENT_AIRFLOW_SECRET
+      OIDC_CLIENT_METABASE_SECRET   = var.OIDC_CLIENT_METABASE_SECRET
+    } : name => value if value != "" },
     var.extra_secret_environment_variables,
   )
 }

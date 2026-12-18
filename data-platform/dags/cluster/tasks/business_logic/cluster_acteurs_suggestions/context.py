@@ -55,7 +55,7 @@ def suggestion_context_generate(
         exacts = df_cluster.groupby(cluster_fields_exact)
         groups = list(exacts.groups.keys())
         if len(groups) != 1:
-            msg = f"""Champs exacts {cluster_fields_exact}={groups}
+            msg = f"""🎯 Champs exacts {cluster_fields_exact}={groups}
             n'est pas 1 groupe de valeur non vide"""
             log.preview("cluster problématique", df_cluster)
             raise ValueError(msg)

@@ -144,6 +144,10 @@ class PolicyOut(Schema):
     lignes_by_acteur: bool
     tabs: list[Literal["localisation", "annuaire"]]
     badge: str | None
+    # The comparison table has the source columns (Acteur importé and ▶)
+    colonne_acteur: bool
+    # CLUSTERING cohorte: 1 groupe per cluster
+    cluster: bool
 
 
 class CohorteDetailOut(CohorteOut):
@@ -169,6 +173,8 @@ class LigneCapacitesOut(Schema):
     empty_correction: bool
     supprimer_correction: bool
     supprimer_parent: bool
+    # Cluster: take the acteur out of the cluster (empty parent_id)
+    detacher: bool
 
 
 class AdminUrlsOut(Schema):
@@ -183,10 +189,24 @@ class TargetIdentifiantOut(Schema):
     valeur: str
 
 
+class ClusterRoleOut(Schema):
+    """Change applied to an acteur of a cluster."""
+
+    code: str
+    label: str
+    ordre: int
+    raison: str
+    # Lignes of the cluster grouped by section, the acteurs tagged
+    section: Literal["parent", "enfants", "suppression"]
+    tag: Literal["kept", "changing", "added", "removed"] | None
+
+
 class TargetOut(Schema):
     """Acteur of a ligne, when the groupe gathers several acteurs."""
 
     identifiant_unique: str
+    # Cluster: role of the acteur in the cluster
+    role: ClusterRoleOut | None
     nom: str
     ville: str
     # Current identifiers of the acteur useful to the review (ex: its SIREN when
@@ -223,6 +243,20 @@ class ParentOut(Schema):
     nb_enfants: int
 
 
+class ClusterOut(Schema):
+    """Context of a cluster (CLUSTERING cohorte), as written by the DAG."""
+
+    title: str | None
+    cluster_id: str | None
+    parent_id: str | None
+    exact_match: dict[str, Any]
+    champs_exact: list[str]
+    champs_fuzzy: list[str]
+    metadata: Any = None
+    fuzzy_details: Any = None
+    distance: int | float | None = None
+
+
 class GroupeCapacitesOut(Schema):
     valider: bool
     refuser: bool
@@ -240,6 +274,8 @@ class GroupeOut(Schema):
     acteur: ActeurIdentiteOut
     # Groupe of several acteurs: its contexte (ex: the suggested value)
     libelle: str | None
+    # Cluster: its context (None for the other cohortes)
+    cluster: ClusterOut | None
     is_new: bool
     has_correction: bool
     parent: ParentOut | None
@@ -311,6 +347,11 @@ class PropositionIn(Schema):
     champs: list[str] = Field(..., min_length=1)
     valeurs: dict[str, str]
     expected_modifie_le: datetime | None = None
+    cle: str | None = Field(
+        None,
+        description="Clé de la ligne, requise quand le groupe rassemble plusieurs "
+        "acteurs (cluster)",
+    )
 
 
 class PropositionDeleteQuery(Schema):
@@ -348,8 +389,24 @@ class PointOut(Schema):
     draggable: bool
 
 
+class ClusterPointOut(Schema):
+    """Acteur of a cluster on the map, by role: parent after the cluster
+    (draggable), current localisation of the parent when it moves, acteur to
+    attach, acteur already child, parent to delete."""
+
+    identifiant_unique: str
+    nom: str
+    kind: Literal["parent", "parent_actuel", "rattache", "enfant", "supprime"]
+    latitude: float
+    longitude: float
+    draggable: bool
+
+
 class LocalisationOut(Schema):
     points: list[PointOut]
+    cluster_points: list[ClusterPointOut] | None = Field(
+        None, description="Cluster : les acteurs du cluster sur la carte"
+    )
     ligne: str | None = Field(
         None, description="Clé de la ligne (latitude, longitude) du groupe"
     )

@@ -92,6 +92,7 @@ Use English in code and technical markdown. Details: [docs/reference/coding/READ
 │   ├── search/              # Search
 │   ├── data/                # Backoffice data / suggestions
 │   ├── infotri/             # Infotri widget
+│   ├── identity/            # OIDC provider (Airflow, Metabase)
 │   ├── stats/               # Stats API
 │   ├── nginx/               # Local nginx
 │   ├── static/
