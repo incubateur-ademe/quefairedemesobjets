@@ -590,8 +590,12 @@ jobs:
         if: ${{ !success() && steps.draft.outputs.said != 'true' && steps.publish.outputs.said != 'true' && steps.publish.outputs.published != 'true' }}
         env:
           STATUS: ${{ job.status }}
+          MERGE_RAN: ${{ steps.merge.outcome != '' && steps.merge.outcome != 'skipped' }}
         run: |
           state=$(gh pr view "$PR" --json state --jq .state 2> /dev/null || echo UNKNOWN)
+          # Merged by a person, while the gate had not reached its own merge:
+          # nothing for the gate to release.
+          [ "$state" != MERGED ] || [ "$MERGE_RAN" = true ] || exit 0
           case "$state" in
             MERGED) .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, mais la release n’a pas été publiée : à publier à la main. $RUN" ;;
             UNKNOWN) .github/security/notify.sh "⚠️ Correctif $SUMMARY (PR #$PR) : la porte s’est arrêtée, état de la PR illisible, à vérifier. $RUN" ;;
