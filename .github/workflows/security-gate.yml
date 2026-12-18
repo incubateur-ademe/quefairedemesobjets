@@ -1,0 +1,30 @@
+name: 🛡️ Security gate
+
+# This repository's call of the gate (_security-gate.yml, docs/security-updates.md).
+# pull_request_target: main's workflow and code, with the secrets, on pull
+# requests whose files are only read as data. Never `pull_request` here.
+# No `labeled`: a label never counts. A new push restarts the gate, and cancels
+# a window in progress.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+concurrency:
+  group: security-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: 🛡️ Gate
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+      pull-requests: write
+      issues: write
+    uses: ./.github/workflows/_security-gate.yml
+    secrets: inherit # pragma: allowlist secret

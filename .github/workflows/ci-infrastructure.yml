@@ -22,6 +22,17 @@ jobs:
       - name: Run Terragrunt format check
         run: terragrunt hcl fmt -check infrastructure
 
+  # The decisions of the security circuit (.github/security/security.py):
+  # standard library only, nothing to install.
+  security:
+    name: 🛡️ Security circuit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/security/tests
+
   nginx:
     name: 🧩 nginx templates
     # Needs docker and ruby, both on ubuntu-latest
