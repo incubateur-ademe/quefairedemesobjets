@@ -3,12 +3,15 @@
 <link rel="stylesheet" href="{% static 'css/tac.css' %}">
 {{ settings.qfdmd.ConsentSettings.banner_text|force_escape|json_script:"consent-banner-text" }}
 {{ settings.qfdmd.ConsentSettings.panel_text|force_escape|json_script:"consent-panel-text" }}
+{{ settings.qfdmd.ConsentSettings.mandatory_text|force_escape|json_script:"consent-mandatory-text" }}
+{{ settings.qfdmd.ConsentSettings.services|json_script:"consent-services" }}
 <script>
   var tarteaucitronForceExpire = 183;
   {# tarteaucitron inserts these texts as HTML, hence force_escape above. #}
   var tarteaucitronCustomText = {
     alertBigPrivacy: JSON.parse(document.getElementById("consent-banner-text").textContent),
     disclaimer: JSON.parse(document.getElementById("consent-panel-text").textContent),
+    mandatoryText: JSON.parse(document.getElementById("consent-mandatory-text").textContent),
   };
 </script>
 <script src="{% static 'lib/tarteaucitronjs/tarteaucitron.js' %}"></script>
@@ -16,11 +19,34 @@
 <script>
   {# Sec-Fetch-Dest is missing on some browsers, so the server can render this inside an iframe. #}
   if (window.self === window.top) {
+    var consentServices = JSON.parse(document.getElementById("consent-services").textContent);
+    {# tarteaucitron writes service names in HTML and in attributes. #}
+    var escapeHtml = function (text) {
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    };
+    {# tarteaucitron has no description per service: add it under the service name, once. #}
+    var addServiceDescriptions = function () {
+      Object.keys(consentServices).forEach(function (key) {
+        var name = document.querySelector("#" + key + "Line .tarteaucitronName");
+        var id = key + "Description";
+        if (!name || document.getElementById(id)) return;
+        var description = document.createElement("p");
+        description.id = id;
+        description.className = "tarteaucitronServiceDescription";
+        description.textContent = consentServices[key].description;
+        name.appendChild(description);
+        ["Allowed", "Denied"].forEach(function (answer) {
+          var button = document.getElementById(key + answer);
+          if (button) button.setAttribute("aria-describedby", id);
+        });
+      });
+    };
+    window.addEventListener("tac.open_panel", addServiceDescriptions);
     {# The analytics controller reacts to the posthogqf_allowed / posthogqf_disallowed events. #}
     tarteaucitron.services.posthogqf = {
       key: "posthogqf",
       type: "analytic",
-      name: "PostHog",
+      name: escapeHtml(consentServices.posthogqf.name),
       uri: "https://posthog.com/privacy",
       needConsent: true,
       cookies: ["ph_{{ assistant.POSTHOG_KEY }}_posthog"],

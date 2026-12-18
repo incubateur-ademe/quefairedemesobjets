@@ -57,7 +57,7 @@ test.describe("🍪 Consentement aux cookies", () => {
     await page.goto("/")
     await expect(page.locator("#tarteaucitronAlertBig")).toBeVisible()
     await expect(page.locator("#tarteaucitronAlertBig")).toContainText(
-      "de façon anonyme et sans cookie",
+      "de façon anonyme, sans cookie",
     )
     await expect.poll(() => sessionDistinctId(page)).toBeTruthy()
     expect(await posthogCookie(page)).toBeUndefined()
@@ -112,9 +112,13 @@ test.describe("🍪 Consentement aux cookies", () => {
     await page.locator("#tarteaucitronManager").click()
     await expect(page.locator("#tarteaucitron")).toBeVisible()
     await expect(page.locator("#posthogqfLine")).toBeVisible()
-    await expect(
-      page.getByText("un identifiant temporaire est gardé dans votre navigateur"),
-    ).toBeVisible()
+    await expect(page.locator("#posthogqfDescription")).toContainText(
+      "conservé jusqu'à six mois",
+    )
+    await expect(page.locator("#posthogqfAllowed")).toHaveAttribute(
+      "aria-describedby",
+      "posthogqfDescription",
+    )
   })
 
   test("no banner inside an iframe", async ({ page }) => {

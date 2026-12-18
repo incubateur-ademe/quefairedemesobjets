@@ -90,6 +90,13 @@
   }
 }
 
+/* What each service is for (ConsentSettings), added by templates/ui/analytics/consent.html. */
+#tarteaucitronRoot #tarteaucitron .tarteaucitronServiceDescription {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+
 /* ...and has no rule for the title meant for screen readers only. */
 #tarteaucitronRoot .tac_visually-hidden {
   position: absolute;

@@ -1841,18 +1841,19 @@ class FormPageValidationSettings(BaseGenericSetting):
 
 
 DEFAULT_CONSENT_BANNER_TEXT = (
-    "Nous mesurons la fréquentation de ce site avec PostHog, de façon anonyme "
-    "et sans cookie. En acceptant le cookie, vous nous aidez à améliorer le "
-    "service : nous comprenons mieux votre parcours d'une visite à l'autre."
+    "Nous mesurons la fréquentation de ce site de façon anonyme, sans cookie. "
+    "Vous pouvez accepter ou refuser les cookies, ou les choisir un par un en "
+    "personnalisant."
 )
-DEFAULT_CONSENT_PANEL_TEXT = (
-    "Par défaut, nous mesurons la fréquentation du site avec PostHog de façon "
-    "anonyme : un identifiant temporaire est gardé dans votre navigateur le "
-    "temps de votre visite, puis effacé à la fermeture de l'onglet. Aucun "
-    "cookie n'est déposé. Si vous acceptez le cookie PostHog, cet identifiant "
-    "est conservé jusqu'à six mois : nous recueillons ainsi davantage "
-    "d'informations sur votre parcours, ce qui nous permet d'améliorer "
-    "l'expérience utilisateur."
+DEFAULT_CONSENT_MANDATORY_TEXT = (
+    "Ce site utilise des cookies nécessaires à son bon fonctionnement. "
+    "Ils ne peuvent pas être désactivés."
+)
+DEFAULT_CONSENT_POSTHOG_DESCRIPTION = (
+    "Mesure d'audience. Sans ce cookie, l'identifiant anonyme de votre visite "
+    "est effacé à la fermeture de l'onglet. Avec ce cookie, il est conservé "
+    "jusqu'à six mois : nous comprenons mieux votre parcours d'une visite à "
+    "l'autre, ce qui nous aide à améliorer le service."
 )
 
 
@@ -1865,9 +1866,23 @@ class ConsentSettings(BaseGenericSetting):
     )
     panel_text = models.TextField(
         "Texte du panneau de personnalisation",
-        default=DEFAULT_CONSENT_PANEL_TEXT,
-        help_text="Affiché en tête du panneau « Personnaliser » et de "
+        blank=True,
+        default="",
+        help_text="Facultatif. Affiché en tête du panneau « Personnaliser » et de "
         "« Gestion des cookies » dans le pied de page.",
+    )
+    mandatory_text = models.TextField(
+        "Texte des cookies obligatoires",
+        default=DEFAULT_CONSENT_MANDATORY_TEXT,
+        help_text="Affiché dans le panneau, sur la ligne « Cookies obligatoires ».",
+    )
+    posthog_name = models.CharField(
+        "Nom", max_length=100, default="PostHog", help_text="Nom du service affiché."
+    )
+    posthog_description = models.TextField(
+        "À quoi sert ce cookie",
+        default=DEFAULT_CONSENT_POSTHOG_DESCRIPTION,
+        help_text="Affiché sous le nom du service dans le panneau.",
     )
 
     panels = [
@@ -1875,12 +1890,31 @@ class ConsentSettings(BaseGenericSetting):
             "Le bandeau s'affiche si tarteaucitron est activé dans "
             "« Scripts personnalisés »."
         ),
-        FieldPanel("banner_text"),
-        FieldPanel("panel_text"),
+        MultiFieldPanel(
+            [
+                FieldPanel("banner_text"),
+                FieldPanel("panel_text"),
+                FieldPanel("mandatory_text"),
+            ],
+            heading="Textes généraux",
+        ),
+        MultiFieldPanel(
+            [FieldPanel("posthog_name"), FieldPanel("posthog_description")],
+            heading="Cookie PostHog",
+        ),
     ]
 
     class Meta:
         verbose_name = "Consentement aux cookies"
+
+    def services(self) -> dict[str, dict[str, str]]:
+        """Texts of each tarteaucitron service, by service key."""
+        return {
+            "posthogqf": {
+                "name": self.posthog_name,
+                "description": self.posthog_description,
+            },
+        }
 
 
 @register_snippet
