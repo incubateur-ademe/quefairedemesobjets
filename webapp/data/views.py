@@ -26,13 +26,14 @@ from data.models.suggestions.source import (
     _suggestion_unitaires_to_suggestion_source_model,
 )
 from data.models.utils import prepare_acteur_data_with_location
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
 from django.views.generic import FormView, View
+
+from core.views import IsStaffMixin
 from qfdmo.models.acteur import Acteur, ActeurStatus, DisplayedActeur, RevisionActeur
 
 logger = logging.getLogger(__name__)
@@ -338,7 +339,7 @@ def update_suggestion_groupe(
     return True, None
 
 
-class SuggestionGroupeStatusView(LoginRequiredMixin, FormView):
+class SuggestionGroupeStatusView(IsStaffMixin, FormView):
     form_class = SuggestionGroupeStatusForm
 
     def get_success_url(self):
@@ -364,7 +365,7 @@ class SuggestionGroupeStatusView(LoginRequiredMixin, FormView):
         return super().form_valid(form)
 
 
-class SuggestionGroupeView(LoginRequiredMixin, View):
+class SuggestionGroupeView(IsStaffMixin, View):
     template_name = "data/_partials/suggestion_groupe_refresh_stream.html"
 
     @staticmethod

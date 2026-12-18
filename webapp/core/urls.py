@@ -81,6 +81,8 @@ urlpatterns = (
     + sitemap_urlpatterns
     + [
         path("admin/", admin.site.urls),
+        # OpenID Connect provider of Airflow and Metabase
+        path("oidc/", include("identity.oidc_urls")),
         # Before "api/": Django would otherwise try "v1/…" inside the old API.
         path("api/v1/", api_v1.urls),
         path("api/", api.urls),

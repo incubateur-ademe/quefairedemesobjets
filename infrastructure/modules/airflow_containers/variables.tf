@@ -145,6 +145,17 @@ variable "_AIRFLOW_WWW_USER_PASSWORD" {
   type      = string
   sensitive = true
 }
+variable "AIRFLOW_OIDC_CLIENT_ID" {
+  description = "OpenID client of the Airflow UI at the webapp. With the secret, switches the UI login to the webapp; empty keeps the password login"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+variable "AIRFLOW_OIDC_CLIENT_SECRET" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
 variable "AIRFLOW__WEBSERVER__INSTANCE_NAME" {
   type = string
 }

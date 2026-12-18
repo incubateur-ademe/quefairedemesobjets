@@ -67,12 +67,15 @@ COPY webapp/stats/ /webapp/stats/
 COPY webapp/assistant/ /webapp/assistant/
 COPY webapp/opendata/ /webapp/opendata/
 COPY data-platform/dags/ /dags/
+# Login configuration of the UI: webserver_config.py, read through
+# AIRFLOW__FAB__CONFIG_FILE, imports its helpers from $AIRFLOW_HOME/config,
+# which Airflow puts on sys.path
+COPY data-platform/config/ /config/
 COPY docs/reference/data-platform/ /docs/reference/data-platform/
 
 # What the scheduler and the dag-processor need on top
 FROM code AS pipeline-code
 COPY data-platform/dbt/ /dbt/
-COPY data-platform/config/ /config/
 COPY data-platform/plugins/ /plugins/
 
 # Common runtime
@@ -97,7 +100,8 @@ USER ${AIRFLOW_UID:-50000}:0
 WORKDIR /opt/airflow
 ENV VIRTUAL_ENV=/opt/airflow/.venv \
     PYTHONPATH="/opt/airflow/dags:/opt/airflow/webapp" \
-    PATH="/opt/airflow/.venv/bin:$PATH"
+    PATH="/opt/airflow/.venv/bin:$PATH" \
+    AIRFLOW__FAB__CONFIG_FILE=/opt/airflow/config/webserver_config.py
 
 COPY --from=python-builder ${VIRTUAL_ENV} ${VIRTUAL_ENV}
 

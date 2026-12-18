@@ -3,10 +3,12 @@ import { test } from "./fixtures"
 import { navigateTo, TIMEOUT } from "./helpers"
 
 async function loginAsAdmin(page: Page) {
+  // Redirected to the Wagtail (sites-conformes) login, then back to /admin/
   await navigateTo(page, "/admin/login/")
-  await page.locator('input[name="username"]').fill("admin")
-  await page.locator('input[name="password"]').fill("admin")
-  await page.locator('[type="submit"]').click()
+  const form = page.locator('form:has(input[name="password"])')
+  await form.locator('input[name="username"]').fill("admin")
+  await form.locator('input[name="password"]').fill("admin")
+  await form.locator('[type="submit"]').click()
   await page.waitForURL("**/admin/")
 }
 
