@@ -8,6 +8,7 @@ exclude-newer-span = "P7D"
 
 [options.exclude-newer-package]
 django = false
+wagtail = false
 
 [manifest]
 members = [
