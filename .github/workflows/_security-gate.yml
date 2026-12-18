@@ -499,10 +499,12 @@ jobs:
           [ -n "$workflow" ] || exit 0
           job=$(jq -r .deployment.release.job .github/security.json)
           minutes=$(jq -r .deployment.release.timeout_minutes .github/security.json)
-          [[ "$CHECKED_MAIN" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No main checked"; exit 1; }
-          sha=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No merge commit"; exit 1; }
-          for _ in $(seq $((minutes * 2))); do
+          # Every way out below says why, once.
+          why=""
+          [[ "$CHECKED_MAIN" =~ ^[0-9a-f]{40}$ ]] || why="pas de commit de main vérifié"
+          sha=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid) || sha=""
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || why=${why:-"commit de fusion introuvable"}
+          [ -n "$why" ] || for _ in $(seq $((minutes * 2))); do
             id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty') || { why="runs de $workflow illisibles"; break; }
             found=null
             if [ -n "$id" ]; then
@@ -541,7 +543,8 @@ jobs:
             sleep 30
           done
           why=${why:-"pas de brouillon de release après $minutes min"}
-          .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée, mais pas de release automatique : $why. Release à publier à la main. $RUN"
+          echo "said=true" >> "$GITHUB_OUTPUT"
+          .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée, mais pas de release automatique : $why. Release à publier à la main. $RUN" || true
           .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, release à publier à la main : $why. $PR_URL"
           exit 1
 
@@ -567,7 +570,8 @@ jobs:
           set -euo pipefail
           draft=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft)] | first // empty')
           if [ -z "$draft" ] || ! grep -qF -- "(#$PR)" <<< "$(jq -r '.body // ""' <<< "$draft")"; then
-            .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée, mais le brouillon de release ne mentionne pas cette PR : release à publier à la main. $RUN"
+            echo "said=true" >> "$GITHUB_OUTPUT"
+            .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée, mais le brouillon de release ne mentionne pas cette PR : release à publier à la main. $RUN" || true
             .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, release à publier à la main (brouillon introuvable). $PR_URL"
             exit 1
           fi
@@ -578,15 +582,18 @@ jobs:
           .github/security/pr-comment.sh "$PR" "🛡️ Release $tag publiée sur \`${SHA::12}\` : déploiement en production en cours. $RUN"
           .github/security/notify.sh "🚀 Release $tag publiée pour le correctif $SUMMARY, déploiement en production en cours : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
 
-      # Merged, but a step above stopped on an error before it could say why
-      # (the draft step says why itself), or the job was cancelled or timed
-      # out after the merge.
-      - name: Say so when the release could not be published
-        if: ${{ !success() && steps.merge.outputs.merged == 'true' && steps.draft.outcome != 'failure' && steps.publish.outputs.published != 'true' }}
+      # The job did not succeed, and nothing above said why: cancelled (by a
+      # person or the timeout), or stopped on an error. Whether the pull
+      # request was merged is read from GitHub: a cancel may land between the
+      # merge and the step that records it.
+      - name: Say so when the gate stopped
+        if: ${{ !success() && steps.draft.outputs.said != 'true' && steps.publish.outputs.said != 'true' && steps.publish.outputs.published != 'true' }}
+        env:
+          STATUS: ${{ job.status }}
         run: |
-          .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, mais la release n’a pas pu être publiée : à publier à la main. $RUN"
-
-      - name: Say so when the window was cancelled
-        if: ${{ cancelled() && steps.merge.outputs.merged != 'true' }}
-        run: |
-          .github/security/notify.sh "✋ Correctif $SUMMARY (PR #$PR) : fenêtre annulée, rien n’est fusionné. $PR_URL"
+          state=$(gh pr view "$PR" --json state --jq .state 2> /dev/null || echo UNKNOWN)
+          case "$state" in
+            MERGED) .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, mais la release n’a pas été publiée : à publier à la main. $RUN" ;;
+            UNKNOWN) .github/security/notify.sh "⚠️ Correctif $SUMMARY (PR #$PR) : la porte s’est arrêtée, état de la PR illisible, à vérifier. $RUN" ;;
+            *) [ "$STATUS" != cancelled ] || .github/security/notify.sh "✋ Correctif $SUMMARY (PR #$PR) : fenêtre annulée, rien n’est fusionné. $PR_URL" ;;
+          esac
