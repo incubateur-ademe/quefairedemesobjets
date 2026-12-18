@@ -40,13 +40,22 @@ else
     runs=$(gh run list --workflow "$workflow" --limit 100 --json databaseId,startedAt,event)
 fi
 ids=$(jq -r --argjson ev "$events" \
-    '[.[] | select(.event as $e | $ev | index($e))] | sort_by(.startedAt) | reverse | .[0:10][].databaseId' <<< "$runs")
+    '[.[] | select(.event as $e | $ev | index($e))]
+     | sort_by(if (.startedAt // "") < "1971" then "9999" else .startedAt end) | reverse
+     | .[0:10][].databaseId' <<< "$runs")
 run=null
 for id in $ids; do
     view=$(gh run view "$id" --json headSha,status,jobs)
+    # Any job of the same deployment (the deploy job's caller, e.g.
+    # "🔴 Deploy webapp / ") that failed decides too: a rollout that failed
+    # after the migrations skips the smoke tests, and production is then
+    # neither the old release nor the new one.
     found=$(jq -c --arg j "$job" '
-        . as $r | ([.jobs[] | select(.name == $j and .conclusion != "skipped")] | first) as $job
-        | if $job and $job.status == "completed" then {sha: $r.headSha, status: "completed", conclusion: $job.conclusion}
+        . as $r | ($j | split(" / ")[0] + " / ") as $p
+        | ([.jobs[] | select(.name == $j and .conclusion != "skipped")] | first) as $job
+        | ([.jobs[] | select((.name | startswith($p)) and (.conclusion | IN("failure", "cancelled", "timed_out", "startup_failure")))] | first) as $bad
+        | if $bad then {sha: $r.headSha, status: "completed", conclusion: $bad.conclusion}
+          elif $job and $job.status == "completed" then {sha: $r.headSha, status: "completed", conclusion: $job.conclusion}
           elif $job or $r.status != "completed" then {sha: $r.headSha, status: "in_progress", conclusion: null}
           else empty end' <<< "$view")
     if [ -n "$found" ]; then
