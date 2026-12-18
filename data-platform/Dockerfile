@@ -96,6 +96,12 @@ RUN apt-get update \
 # only references it when the container runs as root, to extend PYTHONPATH.
 RUN rm -rf /home/airflow/.local
 
+# Same for pip in the system Python (/usr/python): our venv has no pip and we
+# never call it, but its vendored SBOM (pip/_vendor/bom.cdx.json) lists outdated
+# certifi, msgpack, setuptools and urllib3, which fail the Trivy scan.
+RUN python3 -m pip uninstall --yes --root-user-action=ignore pip \
+    && rm -f /usr/local/bin/pip /usr/local/bin/pip3*
+
 USER ${AIRFLOW_UID:-50000}:0
 WORKDIR /opt/airflow
 ENV VIRTUAL_ENV=/opt/airflow/.venv \
