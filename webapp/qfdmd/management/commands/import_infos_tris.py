@@ -127,7 +127,7 @@ class Command(BaseCommand):
                     ),
                 )
                 continue
-            except (IndexError, Produit.DoesNotExist):
+            except IndexError, Produit.DoesNotExist:
                 pass
 
             self.stdout.write(self.style.ERROR(filename))

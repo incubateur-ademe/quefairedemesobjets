@@ -38,7 +38,7 @@ def backlink(request):
                 text_content = EmbedSettings.objects.first().backlink_carte
             if key == "formulaire":
                 text_content = EmbedSettings.objects.first().backlink_formulaire
-        except (AttributeError, EmbedSettings.DoesNotExist):
+        except AttributeError, EmbedSettings.DoesNotExist:
             pass
 
     response = HttpResponse(richtext(text_content), content_type="text/plain")

@@ -35,6 +35,33 @@ class TestChangeActeurUpdateParentId:
         rev = RevisionActeur.objects.get(pk="child2")
         assert rev.parent.identifiant_unique == "parent2"
 
+    def test_created_revision_inherits_statut_from_acteur(self):
+        # When the revision has to be created, its statut must be inherited
+        # from the Acteur: a new revision defaults to ACTIF, which would
+        # silently activate INACTIF acteurs (e.g. OSM acteurs kept INACTIF to
+        # stay unpublished) as soon as the suggestion is applied.
+        ActeurFactory(identifiant_unique="child_inactif", statut="INACTIF")
+        RevisionActeurFactory(identifiant_unique="parent_inactif")
+        data = {"parent_id": "parent_inactif"}
+        ChangeActeurUpdateParentId(id="child_inactif", data=data).apply()
+
+        rev = RevisionActeur.objects.get(pk="child_inactif")
+        assert rev.statut == "INACTIF"
+        assert rev.parent.identifiant_unique == "parent_inactif"
+
+    def test_existing_revision_statut_is_not_modified(self):
+        # The change only updates the parent: an existing revision keeps its
+        # own statut (INACTIF here).
+        ActeurFactory(identifiant_unique="child4", statut="INACTIF")
+        RevisionActeurFactory(identifiant_unique="parent4")
+        RevisionActeurFactory(identifiant_unique="child4", statut="INACTIF")
+        data = {"parent_id": "parent4"}
+        ChangeActeurUpdateParentId(id="child4", data=data).apply()
+
+        rev = RevisionActeur.objects.get(pk="child4")
+        assert rev.statut == "INACTIF"
+        assert rev.parent.identifiant_unique == "parent4"
+
     def test_not_duplicated_in_revision_if_there(self):
         # Acteur should not be duplicated in revision if already there
         # and its parent id should be changed to the new one
