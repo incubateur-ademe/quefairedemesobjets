@@ -28,10 +28,6 @@ SELECT
     libelle_commune
 
 FROM {{ source('ae', 'clone_ae_etablissement_in_use') }}
--- Filtering out foreign establishments as our focus is France
--- On 2025-03-17 this allows excluding ~316K rows
--- Ignore closed establishments before 2006 (20 years ago)
-WHERE NOT (date_debut < '2006-01-01' AND etat_administratif = 'F')
 
 {% if env_var('DBT_SAMPLING', 'false') == 'true' %}
 /* We can't do random sampling else we risk having

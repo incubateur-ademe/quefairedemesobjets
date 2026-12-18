@@ -39,8 +39,8 @@ REQUIRED_ENTRIES = {
     "shop=charity",
     # Repair craftspeople
     "craft=shoe_repair",
-    # Rental
-    "amenity=bicycle_rental",
+    # Rental: only staffed bike-rental shops are in scope, the whitelist was
+    "bicycle_rental=shop",
 }
 
 

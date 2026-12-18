@@ -52,8 +52,8 @@ inputs = {
   # _metabase-build-and-push-docker.yml, with OIDC_CLIENT_ID and
   # OIDC_CLIENT_SECRET from the stack secret; only the members of the Django
   # groups oidc_allowed_groups (default: metabase) get through.
-  oidc_gate_enabled   = false
-  oidc_gate_image_tag = ""
+  oidc_gate_enabled   = true
+  oidc_gate_image_tag = "v0.64.7.x-ad84a6c"
   oidc_issuer_url     = "https://${local.env.webapp_base_domain}/oidc"
   # Metabase public links and embeds stay behind the gate. To open them:
   # oidc_gate_skip_auth_routes = ["^/public/", "^/api/public/", "^/embed/", "^/api/embed/", "^/app/"]

@@ -19,10 +19,10 @@ models:
         description: Numéro de voie
         data_type: string
       - name: complement_adresse
-        description: 'Complement d''adresse (ex: étage, bâtiment)'
+        description: "Complement d'adresse (ex: étage, bâtiment)"
         data_type: string
       - name: type_voie
-        description: 'Type de voie (ex: rue, avenue)'
+        description: "Type de voie (ex: rue, avenue)"
         data_type: string
       - name: libelle_voie
         description: Nom de la voie
@@ -41,11 +41,6 @@ models:
         - annuaire_entreprises
         - normalisation
         - etablissement
-      indexes:
-        - columns: ['siret']
-          unique: true
-        - columns: ['siren']
-          type: btree
   - name: base_ae_lien_succession
     description: Liens de succession de l'Annuaire Entreprises (AE)
     columns:
@@ -85,13 +80,13 @@ models:
         - normalisation
         - lien_succession
       indexes:
-        - columns: ['siret_predecesseur']
+        - columns: ["siret_predecesseur"]
           type: btree
-        - columns: ['siret_successeur']
+        - columns: ["siret_successeur"]
           type: btree
-        - columns: ['date_lien_succession']
+        - columns: ["date_lien_succession"]
           type: btree
-        - columns: ['transfert_siege']
+        - columns: ["transfert_siege"]
           type: btree
   - name: base_ae_unite_legale
     description: Unités légales de l'Annuaire Entreprises (AE)
@@ -103,7 +98,7 @@ models:
         description: Code NAF Rev2
         data_type: string
       - name: etat_administratif
-        description: 'État administratif: A = Active, C = Cessée'
+        description: "État administratif: A = Active, C = Cessée"
         data_type: varchar(1)
       - name: denomination
         description: Dénomination
@@ -140,7 +135,3 @@ models:
         - annuaire_entreprises
         - normalisation
         - unite_legale
-      indexes:
-        - columns: ['siren']
-          type: btree
-          unique: true

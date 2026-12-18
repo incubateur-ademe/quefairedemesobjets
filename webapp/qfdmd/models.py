@@ -1476,7 +1476,7 @@ class Produit(index.Indexed, AbstractBaseProduit):
             return self.qu_est_ce_que_j_en_fais_bon_etat
         try:
             return self.get_etats_descriptions()[1]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     @cached_property
@@ -1485,7 +1485,7 @@ class Produit(index.Indexed, AbstractBaseProduit):
             return self.qu_est_ce_que_j_en_fais_mauvais_etat
         try:
             return self.get_etats_descriptions()[0]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     id = models.AutoField(
@@ -1754,7 +1754,7 @@ class Synonyme(SearchTerm, AbstractBaseProduit):
 
         try:
             return self.produit.get_etats_descriptions()[1]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     @cached_property
@@ -1766,7 +1766,7 @@ class Synonyme(SearchTerm, AbstractBaseProduit):
 
         try:
             return self.produit.get_etats_descriptions()[0]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     def get_absolute_url(self) -> str:

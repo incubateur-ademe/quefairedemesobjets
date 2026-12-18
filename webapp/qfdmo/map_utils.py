@@ -22,7 +22,7 @@ def center_from_frontend_bbox(custom_bbox_as_string: str) -> List[float]:
         custom_bbox: LeafletBbox = json.loads(custom_bbox_as_string)
         # Handle center
         return [custom_bbox["center"]["lng"], custom_bbox["center"]["lat"]]
-    except (JSONDecodeError, KeyError):
+    except JSONDecodeError, KeyError:
         # TODO : gérer l'erreur
         return ["", ""]
 
@@ -37,7 +37,7 @@ def sanitize_frontend_bbox(custom_bbox_as_string: str) -> List[float] | None:
             custom_bbox["northEast"]["lng"],
             custom_bbox["northEast"]["lat"],
         ]
-    except (KeyError, JSONDecodeError):
+    except KeyError, JSONDecodeError:
         logger.error("An error occured while sanitizing a leaflet bbox. It was ignored")
         # TODO : gérer l'erreur
         return []
