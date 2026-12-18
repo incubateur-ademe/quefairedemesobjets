@@ -16,3 +16,26 @@ models:
       post_hook:
         - "CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL"
         - "CREATE INDEX ON {{ this }}(adresse_numero) WHERE adresse_numero IS NOT NULL"
+  - name: int_ban_geo
+    description: >
+      Adresses BAN (issues de base_ban_adresses) enrichies d'un point
+      geometry(Point,4326) indexé en GiST : base de reverse-geocoding par plus
+      proche voisin (KNN) pour les candidats OSM sans adresse.
+    columns:
+      - name: adresse
+        description: "Adresse complète (numero + nom_voie)"
+      - name: code_postal
+        description: "Code postal"
+      - name: ville
+        description: "Nom de la commune"
+      - name: geom
+        description: "Point geometry(Point,4326) de l'adresse"
+    config:
+      materialized: table
+      tags:
+        - intermediate
+        - ban
+        - geo
+      indexes:
+        - columns: ['geom']
+          type: gist
