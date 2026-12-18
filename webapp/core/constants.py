@@ -69,6 +69,7 @@ ASSISTANT = {
 }
 
 MAP_CONTAINER_ID = "map_container_id"
+EMBEDDED_IN_PAGE_QUERY_PARAM = "in_page"
 
 FRAGMENT_CACHE_KEYS = {
     "icons_home": "icons-home",

@@ -3,8 +3,23 @@ from urllib.parse import quote, quote_plus
 from django import template
 
 from core.constants import ASSISTANT, CARTE
+from core.templatetags.external_link_tags import new_window_mention_setting
 
 register = template.Library()
+
+SHARE_LABELS = {
+    "facebook": "Partager sur Facebook",
+    "twitter": "Partager sur X (anciennement Twitter)",
+    "linkedin": "Partager sur LinkedIn",
+    "email": "Partager par email",
+}
+
+
+def _share_link(network, shared_object, new_window, url):
+    label = SHARE_LABELS[network]
+    subject = str(shared_object or "").strip()
+    title = f"{label} : {subject}" if subject else label
+    return {"label": label, "title": f"{title} - {new_window}", "url": url}
 
 
 def get_sharer_content(request, object, social_network=None):
@@ -23,6 +38,7 @@ def get_sharer_content(request, object, social_network=None):
     share_body = ""
     share_intro = ""
     quoted_url = quote_plus(url)
+    new_window = new_window_mention_setting(request)
     format_template = {
         "URL": url,
     }
@@ -40,23 +56,31 @@ def get_sharer_content(request, object, social_network=None):
 
     template = {
         "url": url,
-        "facebook": {
-            "title": f"partager {object} sur Facebook - nouvelle fenêtre",
-            "url": f"https://www.facebook.com/sharer.php?u={quoted_url}",
-        },
-        "twitter": {
-            "title": f"partager {object} sur X - nouvelle fenêtre",
-            "url": f"https://twitter.com/intent/tweet?url={quoted_url}"
+        "facebook": _share_link(
+            "facebook",
+            object,
+            new_window,
+            f"https://www.facebook.com/sharer.php?u={quoted_url}",
+        ),
+        "twitter": _share_link(
+            "twitter",
+            object,
+            new_window,
+            f"https://twitter.com/intent/tweet?url={quoted_url}"
             f"&text={share_intro}&via=Longue+vie+aux+objets&hashtags=longuevieauxobjets,ademe",
-        },
-        "linkedin": {
-            "title": f"partager {object} sur LinkedIn - nouvelle fenêtre",
-            "url": f"https://www.linkedin.com/shareArticle?url={quoted_url}&title={share_intro}",
-        },
-        "email": {
-            "title": f"partager {object} par email - nouvelle fenêtre",
-            "url": f"mailto:?subject={quote(share_intro)}&body={quote(share_body)}",
-        },
+        ),
+        "linkedin": _share_link(
+            "linkedin",
+            object,
+            new_window,
+            f"https://www.linkedin.com/shareArticle?url={quoted_url}&title={share_intro}",
+        ),
+        "email": _share_link(
+            "email",
+            object,
+            new_window,
+            f"mailto:?subject={quote(share_intro)}&body={quote(share_body)}",
+        ),
     }
     if not social_network:
         return template
