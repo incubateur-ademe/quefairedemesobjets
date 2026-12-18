@@ -558,6 +558,7 @@ jobs:
       # merge commit. Published by the App, the release starts the deployment
       # workflow; GITHUB_TOKEN's would not.
       - name: Publish the release
+        id: publish
         if: ${{ steps.draft.outputs.sha != '' }}
         env:
           GH_TOKEN: ${{ steps.release_app.outputs.token }}
@@ -573,16 +574,19 @@ jobs:
           tag=$(jq -r .tag_name <<< "$draft")
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$(jq -r .id <<< "$draft")" \
             -F draft=false -f target_commitish="$SHA" -f make_latest=true > /dev/null
+          echo "published=true" >> "$GITHUB_OUTPUT"
           .github/security/pr-comment.sh "$PR" "🛡️ Release $tag publiée sur \`${SHA::12}\` : déploiement en production en cours. $RUN"
           .github/security/notify.sh "🚀 Release $tag publiée pour le correctif $SUMMARY, déploiement en production en cours : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
 
-      # Merged, but a step above stopped on an error before it could say why.
+      # Merged, but a step above stopped on an error before it could say why
+      # (the draft step says why itself), or the job was cancelled or timed
+      # out after the merge.
       - name: Say so when the release could not be published
-        if: ${{ failure() && steps.merge.outputs.merged == 'true' }}
+        if: ${{ !success() && steps.merge.outputs.merged == 'true' && steps.draft.outcome != 'failure' && steps.publish.outputs.published != 'true' }}
         run: |
           .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, mais la release n’a pas pu être publiée : à publier à la main. $RUN"
 
       - name: Say so when the window was cancelled
-        if: ${{ cancelled() }}
+        if: ${{ cancelled() && steps.merge.outputs.merged != 'true' }}
         run: |
           .github/security/notify.sh "✋ Correctif $SUMMARY (PR #$PR) : fenêtre annulée, rien n’est fusionné. $PR_URL"

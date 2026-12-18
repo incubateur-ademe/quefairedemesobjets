@@ -4,11 +4,13 @@
 #
 #   production.sh [REF]
 #
-# The deploy job (deployment.job) of the latest run of deployment.workflow on
-# deployment.event that reached it must have succeeded, on an ancestor of REF,
-# and nothing deployed (deployment.paths) may differ between the two. Fails
-# closed: a deployed commit that is not an ancestor, 300 files apart or more
-# (the compare API lists no more), or any API error.
+# The deploy job (deployment.job) of the run that started last, among the
+# workflow's runs on deployment.events, must have succeeded on an ancestor of
+# REF, and nothing deployed (deployment.paths) may differ between the two.
+# Fails closed: a deployed commit that is not an ancestor, 300 files apart or
+# more (the compare API lists no more), or any API error.
+# Not seen: a re-run of a run older than the latest 100, and deployments by
+# other workflows (docs/reference/infrastructure/security-updates.md).
 # Needs GH_TOKEN and GITHUB_REPOSITORY. SECURITY_CONFIG overrides the
 # configuration's path.
 set -euo pipefail
@@ -17,30 +19,41 @@ config=${SECURITY_CONFIG:-.github/security.json}
 workflow=$(jq -r .deployment.workflow "$config")
 job=$(jq -r .deployment.job "$config")
 # push: every push to main deploys. release: production is deployed by
-# publishing a release, whose run is on the tag, not on main.
-event=$(jq -r '.deployment.event // "push"' "$config")
-on_main=(--branch main)
-[ "$event" = push ] || on_main=()
+# publishing a release, whose run is on the tag, not on main; workflow_dispatch
+# also deploys, a rollback for instance.
+events=$(jq -c '.deployment.events // [.deployment.event // "push"]' "$config")
 
 # heads/main: the branch, never a tag of the same name.
 ref=$(gh api "repos/$GITHUB_REPOSITORY/commits/${1:-heads/main}" --jq .sha)
 [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Unexpected commit $ref" >&2; exit 1; }
 
-# The deploy job that started last, across the latest runs: a re-run of an
-# older release (a rollback) keeps its run's place in the list, not its job's
-# time. A run not over yet whose job is not listed or not over (jobs of a
-# reusable workflow appear late) is a deployment in progress. A finished run
-# without the job deployed nothing (skipped) or was replaced in the queue.
-ids=$(gh run list --workflow "$workflow" "${on_main[@]}" --event "$event" --limit 10 --json databaseId --jq '.[].databaseId')
-run=$(for id in $ids; do
-    gh run view "$id" --json headSha,status,jobs | jq -c --arg j "$job" '
+# Runs ordered by when they started: a re-run (a rollback to an older
+# release) starts again, but keeps its place in the list by creation. The
+# first one whose deploy job is known says what production runs. A run not
+# over yet whose job is not listed or not over (jobs of a reusable workflow
+# appear late) is a deployment in progress. A finished run without the job
+# deployed nothing of it (skipped) or was replaced in the queue.
+# Each call is an assignment of its own: any API error stops here (set -e).
+if [ "$(jq -r 'index("push") != null' <<< "$events")" = true ]; then
+    runs=$(gh run list --workflow "$workflow" --branch main --event push --limit 100 --json databaseId,startedAt,event)
+else
+    runs=$(gh run list --workflow "$workflow" --limit 100 --json databaseId,startedAt,event)
+fi
+ids=$(jq -r --argjson ev "$events" \
+    '[.[] | select(.event as $e | $ev | index($e))] | sort_by(.startedAt) | reverse | .[0:10][].databaseId' <<< "$runs")
+run=null
+for id in $ids; do
+    view=$(gh run view "$id" --json headSha,status,jobs)
+    found=$(jq -c --arg j "$job" '
         . as $r | ([.jobs[] | select(.name == $j and .conclusion != "skipped")] | first) as $job
-        | if $job and $job.status == "completed" then
-            {sha: $r.headSha, status: "completed", conclusion: $job.conclusion, started: $job.startedAt}
-          elif $job or $r.status != "completed" then
-            {sha: $r.headSha, status: "in_progress", conclusion: null, started: "9999"}
-          else empty end'
-done | jq -sc 'sort_by(.started) | last // null | if . then del(.started) else . end')
+        | if $job and $job.status == "completed" then {sha: $r.headSha, status: "completed", conclusion: $job.conclusion}
+          elif $job or $r.status != "completed" then {sha: $r.headSha, status: "in_progress", conclusion: null}
+          else empty end' <<< "$view")
+    if [ -n "$found" ]; then
+        run=$found
+        break
+    fi
+done
 
 changed=$(mktemp)
 compare=$(mktemp)
