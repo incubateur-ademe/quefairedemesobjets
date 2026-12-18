@@ -108,16 +108,17 @@ test.describe("🤖 Assistant et Recherche", () => {
     page,
   }) => {
     test.slow()
-    // Check that homepage scores 1
+    // Check that homepage scores 0
     await navigateTo(page, `/`)
     let sessionStorage = await getSessionStorage(page, "homePageView")
 
     expect(sessionStorage.homePageView).toBe("0")
 
-    // Navigate to a produit page and check that it scores 1
+    // Navigate to a produit page and check that it scores 0: a produit page
+    // converts once its consignes are read, not when it is seen
     await navigateTo(page, `/categories/meubles/`)
     sessionStorage = await getSessionStorage(page, "produitPageView")
-    expect(sessionStorage.produitPageView).toBe("1")
+    expect(sessionStorage.produitPageView).toBe("0")
 
     // Click on a pin on the map and check that it scores 1
     await searchOnProduitPage(page, "Auray")
