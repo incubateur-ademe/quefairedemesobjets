@@ -5,6 +5,10 @@ import { clearSearchTermCookie, setSearchTermCookie } from "../../js/helpers"
 import { initSentry } from "../../js/sentry"
 
 const IFRAME_REFERRER_SESSION_KEY = "qf_ifr"
+const CONSENT_DURATION_IN_DAYS = 183
+const CONSENT_SERVICE = "posthogqf"
+const PERSISTENCE_WITH_CONSENT = "localStorage+cookie"
+const PERSISTENCE_WITHOUT_CONSENT = "sessionStorage"
 // Tools that open the assistant themselves name themselves in its URL.
 const OUTILS_FROM_URL = ["infotri"]
 
@@ -66,7 +70,8 @@ export default class extends Controller<HTMLElement> {
     capture_pageview: true,
     capture_pageleave: true,
     person_profiles: "always",
-    persistence: "sessionStorage",
+    persistence: PERSISTENCE_WITHOUT_CONSENT,
+    cookie_expiration: CONSENT_DURATION_IN_DAYS,
   }
 
   // The user conversion score is computed from several actions : page views,
@@ -87,9 +92,17 @@ export default class extends Controller<HTMLElement> {
 
   initialize(): void {
     initSentry(this.sentryDsnValue, this.sentryEnvironmentValue)
-    posthog.init(this.posthogKeyValue, this.posthogConfig)
+    // Chosen at init: switching afterwards would overwrite the identifier
+    // a consenting visitor already has in their cookie.
+    posthog.init(this.posthogKeyValue, {
+      ...this.posthogConfig,
+      persistence: this.#hasConsent()
+        ? PERSISTENCE_WITH_CONSENT
+        : PERSISTENCE_WITHOUT_CONSENT,
+    })
     this.#identifyAuthenticatedUser()
     this.#initialiseIframeRelatedPersonProperties()
+    this.#setupConsent()
     this.#registerSuperProperties()
     this.#syncSessionStorageWithLocalConversionScore()
     this.#setupIframeTracking()
@@ -129,9 +142,9 @@ export default class extends Controller<HTMLElement> {
         acteurUuid,
         acteurType,
         sources,
-        searchAddress: sessionStorage.getItem("adresse") ?? undefined,
-        searchLatitude: sessionStorage.getItem("latitude") ?? undefined,
-        searchLongitude: sessionStorage.getItem("longitude") ?? undefined,
+        searchAddress: localStorage.getItem("adresse") ?? undefined,
+        searchLatitude: localStorage.getItem("latitude") ?? undefined,
+        searchLongitude: localStorage.getItem("longitude") ?? undefined,
       })
     })
   }
@@ -168,6 +181,29 @@ export default class extends Controller<HTMLElement> {
     }
   }
 
+  // The consent banner (tarteaucitron) stores the visitor's choice in its own
+  // cookie and dispatches an event on document each time the choice changes.
+  #setupConsent() {
+    if (this.#areWeInAnIframe()) return
+    const persist = (persistence: PostHogConfig["persistence"]) => () =>
+      posthog.set_config({ persistence })
+    document.addEventListener(
+      `${CONSENT_SERVICE}_allowed`,
+      persist(PERSISTENCE_WITH_CONSENT),
+    )
+    document.addEventListener(
+      `${CONSENT_SERVICE}_disallowed`,
+      persist(PERSISTENCE_WITHOUT_CONSENT),
+    )
+  }
+
+  // No consent banner inside an iframe.
+  #hasConsent(): boolean {
+    return (
+      !this.#areWeInAnIframe() && document.cookie.includes(`${CONSENT_SERVICE}=true`)
+    )
+  }
+
   // This is used to discriminate authenticated users (LVAO Team)
   // from anonymous users.
   // In PostHog, authenticated users are excluded from insights.
@@ -187,6 +223,7 @@ export default class extends Controller<HTMLElement> {
       outil: this.#outilFromUrl() ?? pageType,
       pageSlug,
       ref: this.personProperties.iframeReferrer ?? null,
+      internal: !!this.userUsernameValue,
     })
   }
 
