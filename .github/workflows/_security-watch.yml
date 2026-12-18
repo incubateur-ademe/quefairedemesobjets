@@ -175,6 +175,9 @@ jobs:
         with:
           version: ${{ steps.uv.outputs.file == '' && '0.14.x' || '' }}
           version-file: ${{ steps.uv.outputs.file }}
+          # `uv lock` may run a package's build code: nothing it could write
+          # to the Actions cache, which the image builds read too.
+          enable-cache: false
 
       - name: Update the lock
         run: |

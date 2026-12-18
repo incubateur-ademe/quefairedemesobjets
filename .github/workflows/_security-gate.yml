@@ -283,6 +283,7 @@ jobs:
       # changes wait on main, would ship them too. A deployment in progress is
       # waited for.
       - name: Check that production runs main
+        id: deployed
         run: |
           set -euo pipefail
           workflow=$(jq -r .deployment.workflow .github/security.json)
@@ -305,9 +306,23 @@ jobs:
             done
             : > /tmp/changed.txt
             sha=$(jq -r '.sha // empty' <<< "$run")
-            [ -z "$sha" ] || gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq '.files[].filename' > /tmp/changed.txt
+            # main pinned now: the re-check and the release compare against it.
+            main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+            if [ -n "$sha" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$main" > /tmp/compare.json
+              # A deployed commit that is not an ancestor of main (its own
+              # commits would not be listed), or 300 files and more (the API
+              # lists no more): no decision, a human looks.
+              if ! jq -e '(.status == "ahead" or .status == "identical") and (.files | length) < 300' /tmp/compare.json > /dev/null; then
+                run=$(jq -c '.conclusion = "not comparable with main"' <<< "$run")
+              fi
+              jq -r '.files[].filename' /tmp/compare.json > /tmp/changed.txt
+            fi
             $SEC deployed --run "$run" --changed-since /tmp/changed.txt | tee /tmp/deployed.json
-            if [ "$(jq -r .ok /tmp/deployed.json)" = true ]; then exit 0; fi
+            if [ "$(jq -r .ok /tmp/deployed.json)" = true ]; then
+              echo "main=$main" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             if [ "$(jq -r '.wait // false' /tmp/deployed.json)" = true ]; then sleep 60; continue; fi
             why=$(jq -r .reason /tmp/deployed.json)
             .github/security/pr-comment.sh "$PR" "🛡️ Éligible, mais la prod ne tourne pas sur \`main\` ($why) : revue humaine. $RUN"
@@ -408,6 +423,8 @@ jobs:
           path: gate
 
       - name: Re-check just before the merge
+        env:
+          CHECKED_MAIN: ${{ steps.deployed.outputs.main }}
         run: |
           set -euo pipefail
           lock=$(jq -r .ecosystem.lock .github/security.json)
@@ -420,6 +437,10 @@ jobs:
           raw "$manifest" > "$RUNNER_TEMP/main-manifest.toml"
           if ! cmp -s "$RUNNER_TEMP/main.lock" gate/base.lock || ! cmp -s "$RUNNER_TEMP/main-manifest.toml" gate/base-manifest.toml; then
             why="le lock ou le manifeste ont changé sur main depuis la décision"
+          # Anything merged since production was checked would ship with the
+          # fix, the release included.
+          elif [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$CHECKED_MAIN" ]; then
+            why="main a avancé depuis la vérification de la prod"
           else
             $SEC advisories --lock gate/base.lock --lock gate/head.lock > gate/advisories.json
             $SEC release-info --base-lock gate/base.lock --head-lock gate/head.lock > gate/releases.json
@@ -493,6 +514,8 @@ jobs:
       - name: Wait for the release draft
         id: draft
         if: ${{ steps.merge.outputs.merged == 'true' }}
+        env:
+          CHECKED_MAIN: ${{ steps.deployed.outputs.main }}
         run: |
           set -euo pipefail
           workflow=$(jq -r '.deployment.release.workflow // empty' .github/security.json)
@@ -511,6 +534,11 @@ jobs:
               fi
               if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$sha" ]; then
                 why="main a avancé depuis la fusion"
+                break
+              fi
+              # A merge by someone else between the re-check and this merge.
+              if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha')" != "$CHECKED_MAIN" ]; then
+                why="la fusion ne suit pas le commit de main vérifié"
                 break
               fi
               echo "sha=$sha" >> "$GITHUB_OUTPUT"
