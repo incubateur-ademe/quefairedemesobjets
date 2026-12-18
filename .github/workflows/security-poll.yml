@@ -1,0 +1,27 @@
+name: 🛡️ Security poll
+
+# Started by the watch around a pre-announced release (_security-poll.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      until:
+        description: "Poll until this UTC time (ISO 8601)"
+        required: true
+        type: string
+
+concurrency:
+  group: security-poll
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  poll:
+    name: 🛡️ Poll
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/_security-poll.yml
+    with:
+      until: ${{ inputs.until }}

@@ -1,5 +1,128 @@
 {
   "$comment": "The one place for the values of the security-update circuit (docs/reference/infrastructure/security-updates.md). Scripts and workflows read them from here; none is repeated elsewhere, so the circuit can move to a shared repository with this file as its only input.",
+  "docs": "docs/reference/infrastructure/security-updates.md",
+  "ecosystem": {
+    "$comment": "The adapter of .github/security/security.py, the lock and the manifest it reads. The only files an eligible pull request may change. One lock for the uv workspace (webapp and data-platform); the manifest is the webapp's, where django and wagtail are required. uv_version_file: the uv that writes the lock, as in the images and the CI.",
+    "type": "uv",
+    "directory": ".",
+    "lock": "uv.lock",
+    "manifest": "webapp/pyproject.toml",
+    "registry": "https://pypi.org/simple",
+    "uv_version_file": ".tool-versions"
+  },
+  "trusted": {
+    "$comment": "The packages whose security fixes may ship by themselves, each with the source of its advisories: the maintainers' own, published with the release (docs/security-updates.md, Measurements). A fix must stay in the locked series (X.Y).",
+    "django": {
+      "advisories": {
+        "type": "django-release-notes",
+        "repository": "django/django",
+        "series": 3
+      },
+      "signatures": {
+        "$comment": "Each release's checksum file, PGP-signed by a Django release manager. Every file the lock pins must be listed in it with the same sha256. The keys come from the release managers' GitHub accounts; together they signed all 66 releases of 2025-2026. A new release manager makes the fix go to a human until their key is added here and to the keyring.",
+        "type": "django-checksums",
+        "url": "https://media.djangoproject.com/pgp/Django-{version}.checksum.txt",
+        "keyring": ".github/security/keys/django.asc",
+        "fingerprints": [
+          "53D46942E006A2A3EEDC8BC8131403F4D16D8DC7",
+          "5B5B1BA10D85AC7C5C76E38F2EE82A8D9470983E",
+          "EB1B380D8AC52D002BACD3323955B19851EA96EF"
+        ]
+      }
+    },
+    "wagtail": {
+      "advisories": {
+        "type": "github-repository",
+        "repository": "wagtail/wagtail"
+      },
+      "notices": {
+        "type": "github-discussions",
+        "repository": "wagtail/wagtail",
+        "category": "Security Announcements"
+      }
+    }
+  },
+  "companions": {
+    "$comment": "Other packages a fix drags along: patch releases of the same series, published at least this long ago.",
+    "min_age_hours": 24
+  },
+  "fallback_after_hours": 48,
+  "poll": {
+    "$comment": "Around a pre-announced release: polled every interval_minutes, from before_minutes before the announced time to after_minutes after.",
+    "before_minutes": 60,
+    "after_minutes": 360,
+    "interval_minutes": 5
+  },
+  "window": {
+    "$comment": "Before a fix ships: smoke tests of its preview every interval_minutes for minutes, with a link to cancel.",
+    "minutes": 10,
+    "interval_minutes": 2
+  },
+  "gate": {
+    "$comment": "auto_merge false (phase 1): the gate says a pull request is ready and a human merges it. true (phase 2): the gate merges it, unless an open issue labelled pause_label, then publishes the release draft (deployment.release). preview false: no preview nor window, only the CI and production on main; production is smoke-tested after the rollout. This repository has no preview of a pull request on production data.",
+    "auto_merge": false,
+    "preview": false,
+    "soak_minutes": {
+      "$comment": "Minutes after a release's upload before the gate merges its fix. Django's checksums are signed (trusted.django.signatures); Wagtail's are not, so its fixes wait an hour: a hijacked release is usually pulled from PyPI within hours.",
+      "django": 0,
+      "wagtail": 60
+    },
+    "pause_label": "sécurité-pause",
+    "ci_check": "✅ CI",
+    "ci_timeout_minutes": 45,
+    "deploy_wait_minutes": 30,
+    "trivy_check": "🔍 Trivy lockfiles"
+  },
+  "deployment": {
+    "$comment": "Production runs main when the job of the run of this workflow (on one of `events`) that started last succeeded, and none of these paths changed on main since: the files a release deploys (webapp, Airflow, nginx). release: production is deployed by publishing a release (workflow_dispatch too, a rollback for instance); after an automatic merge, the gate publishes release-drafter's draft, pinned to the merge commit.",
+    "workflow": "deploy.yml",
+    "events": [
+      "release",
+      "workflow_dispatch"
+    ],
+    "job": "🔴 Deploy webapp / 🔥 Smoke-test production",
+    "release": {
+      "workflow": "cd.yml",
+      "job": "🔢 Release",
+      "timeout_minutes": 90
+    },
+    "paths": [
+      "webapp/*",
+      "data-platform/*",
+      "nginx/*",
+      "metabase/*",
+      "waf/*",
+      "bin/*",
+      "scripts/*",
+      "infrastructure/*",
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      "versions.mk",
+      "servers.conf.erb",
+      ".tool-versions",
+      ".dockerignore",
+      ".npmrc",
+      ".github/workflows/deploy.yml",
+      ".github/workflows/_deploy-*",
+      ".github/workflows/_*build-and-push-docker.yml",
+      ".github/workflows/_terragrunt-apply*.yml",
+      ".github/actions/*",
+      ".github/scripts/*",
+      ".github/security/smoke.sh",
+      ".github/security.json"
+    ]
+  },
+  "labels": {
+    "security": "sécurité",
+    "dependencies": "dépendances",
+    "auto": "sécurité-auto"
+  },
+  "authors": {
+    "$comment": "Pull requests the gate looks at; the App's own login comes from the SECURITY_APP_BOT_LOGIN variable.",
+    "renovate": "renovate[bot]"
+  },
   "notify": {
     "$comment": "Name the Discord messages (SECURITY_WEBHOOK_URL) are posted as.",
     "username": "Sécurité QFDMOD"
@@ -17,31 +140,44 @@
         "name": "health",
         "path": "/healthz/",
         "status": 200,
-        "contains": ["ok"]
+        "contains": [
+          "ok"
+        ]
       },
       {
         "name": "home",
         "path": "/",
         "status": 200,
-        "contains": ["<title>Que faire de mes objets et déchets", "fr-footer"]
+        "contains": [
+          "<title>Que faire de mes objets et déchets",
+          "fr-footer"
+        ]
       },
       {
         "name": "random sitemap page",
         "sitemap": "/sitemap-pages.xml",
         "status": 200,
-        "contains": ["fr-footer", "</html>"]
+        "contains": [
+          "fr-footer",
+          "</html>"
+        ]
       },
       {
         "name": "admin login",
         "path": "/cms/login/",
         "status": 200,
-        "contains": ["name=\"username\"", "name=\"password\""]
+        "contains": [
+          "name=\"username\"",
+          "name=\"password\""
+        ]
       },
       {
         "name": "unknown page",
         "path": "/smoke-test-missing-page/",
         "status": 404,
-        "contains": ["<h1>Not Found</h1>"]
+        "contains": [
+          "<h1>Not Found</h1>"
+        ]
       }
     ],
     "forbidden": [

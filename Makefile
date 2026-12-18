@@ -349,3 +349,19 @@ dbt-clean-docs:
 .PHONY: smoke
 smoke:
 	.github/security/smoke.sh "$(or $(URL),$(shell jq -r .production.url .github/security.json))"
+
+# Tests of the security circuit's decisions (.github/security/security.py).
+.PHONY: security-test
+security-test:
+	uv run -q --no-project --python 3.12 python -m unittest discover -s .github/security/tests
+
+# What the security gate would say of pull request PR, computed here; changes
+# nothing (docs/reference/infrastructure/security-updates.md): `make security-check PR=123`.
+.PHONY: security-check
+security-check:
+	.github/security/check-pr.sh "$(PR)"
+
+# Run the security watch now, on GitHub (it opens issues and fix pull requests).
+.PHONY: security-watch
+security-watch:
+	gh workflow run security-watch.yml
