@@ -22,8 +22,13 @@ class ChangeActeurUpdateParentId(ChangeActeurAbstract):
         parent = RevisionActeur.objects.get(pk=self.data["parent_id"])
         rev = RevisionActeur.objects.filter(pk=self.id)
         if not rev.exists():
+            # Inherit the statut from the Acteur: a new revision defaults
+            # to ACTIF, which would silently activate INACTIF acteurs
+            # (e.g. OSM acteurs kept INACTIF to stay unpublished).
             rev = RevisionActeur(
-                identifiant_unique=self.id, acteur_type=base.acteur_type
+                identifiant_unique=self.id,
+                acteur_type=base.acteur_type,
+                statut=base.statut,
             )
         else:
             rev = rev.first()

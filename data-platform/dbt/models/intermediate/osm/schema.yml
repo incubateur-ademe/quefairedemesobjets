@@ -53,6 +53,9 @@ models:
         data_type: text
       - name: siret
         data_type: text
+      - name: id_sinoe
+        description: Valeur du tag ref:FR:SINOE, identifiant SINOE de la déchèterie
+        data_type: text
       - name: geom
         data_type: USER-DEFINED
     config:
@@ -89,6 +92,8 @@ models:
         data_tests:
           - not_null
         data_type: text
+      - name: nom_commercial
+        data_type: text
       - name: latitude
         description: Latitude WGS84 du point représentatif
         data_type: double precision
@@ -118,6 +123,9 @@ models:
         data_type: text
       - name: siret
         data_type: text
+      - name: id_sinoe
+        description: Valeur du tag ref:FR:SINOE, identifiant SINOE de la déchèterie
+        data_type: text
       - name: geom
         description: Point geometry(Point,4326) de l'adresse
         data_type: USER-DEFINED
@@ -132,3 +140,43 @@ models:
           unique: true
         - columns: [geom]
           type: gist
+  - name: int_osm_sinoe
+    description: >
+      Paires (déchèterie SINOE × déchèterie OSM) prêtes à être proposées
+      comme suggestions CLUSTERING : chaque ligne relie un acteur OSM déjà
+      présent en base (via son tag ref:FR:SINOE) à la déchèterie SINOE
+      correspondante. Le modèle ne fournit que les identifiants des paires ;
+      les valeurs des acteurs (osm_*, sinoe_*) et l'état de leurs parents
+      sont lus dans la base webapp (source de vérité) au moment de
+      l'écriture des suggestions (osm_sinoe_write_suggestions_task).
+    columns:
+      - name: cluster_id
+        description: Identifiant stable de la paire, utilisé comme cluster_id de suggestion
+        data_tests:
+          - not_null
+          - unique
+        data_type: text
+      - name: osm_identifiant_externe
+        description: Identifiant OSM (node_<osm_id> ou way_<osm_id>)
+        data_tests:
+          - not_null
+        data_type: bigint
+      - name: osm_identifiant_unique
+        description: Identifiant unique de l'acteur OSM en base
+        data_tests:
+          - not_null
+        data_type: text
+      - name: sinoe_identifiant_unique
+        description: Identifiant unique de la déchèterie SINOE en base
+        data_tests:
+          - not_null
+        data_type: text
+    config:
+      materialized: table
+      tags:
+        - intermediate
+        - osm
+        - sinoe
+      indexes:
+        - columns: [cluster_id]
+          unique: true

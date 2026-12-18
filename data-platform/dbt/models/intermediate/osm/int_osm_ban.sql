@@ -13,16 +13,18 @@ WITH osm AS (
         identifiant_externe,
         acteur_type_code,
         nom,
+        nom_commercial,
         latitude,
         longitude,
         horaires_osm,
-        telephone,
-        email,
-        url,
         adresse,
         code_postal,
         ville,
+        telephone,
+        email,
+        url,
         siret,
+        id_sinoe,
         geom
     FROM {{ ref('int_osm') }}
 ),
@@ -45,12 +47,10 @@ osm_geocode AS (
         osm_manquant.identifiant_externe,
         osm_manquant.acteur_type_code,
         osm_manquant.nom,
+        osm_manquant.nom_commercial,
         osm_manquant.latitude,
         osm_manquant.longitude,
         osm_manquant.horaires_osm,
-        osm_manquant.telephone,
-        osm_manquant.email,
-        osm_manquant.url,
         COALESCE(
             osm_manquant.adresse,
             CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.adresse END
@@ -68,7 +68,11 @@ osm_geocode AS (
             CASE WHEN ban.distance_m <= {{ distance_max }} THEN ban.ville END
         )
             AS ville,
+        osm_manquant.telephone,
+        osm_manquant.email,
+        osm_manquant.url,
         osm_manquant.siret,
+        osm_manquant.id_sinoe,
         osm_manquant.geom
     FROM osm_manquant
     LEFT JOIN
@@ -91,6 +95,47 @@ osm_geocode AS (
         ON TRUE
 )
 
-SELECT * FROM osm_adresse_complete
+-- Les deux branches énumèrent explicitement les mêmes colonnes (pas de
+-- ``SELECT *``) : le nombre de colonnes du UNION est alors statique et le
+-- lint SQLFluff ne dépend plus de la résolution des relations en base.
+SELECT
+    source_code,
+    identifiant_externe,
+    acteur_type_code,
+    nom,
+    nom_commercial,
+    latitude,
+    longitude,
+    horaires_osm,
+    adresse,
+    code_postal,
+    ville,
+    telephone,
+    email,
+    url,
+    siret,
+    id_sinoe,
+    geom
+FROM osm_adresse_complete
+
 UNION ALL
-SELECT * FROM osm_geocode
+
+SELECT
+    source_code,
+    identifiant_externe,
+    acteur_type_code,
+    nom,
+    nom_commercial,
+    latitude,
+    longitude,
+    horaires_osm,
+    adresse,
+    code_postal,
+    ville,
+    telephone,
+    email,
+    url,
+    siret,
+    id_sinoe,
+    geom
+FROM osm_geocode
