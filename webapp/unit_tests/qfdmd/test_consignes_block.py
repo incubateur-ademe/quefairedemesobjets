@@ -126,6 +126,21 @@ class TestConsignesRendering:
         desc = html.index('class="fr-card__desc')
         assert desc < html.index("Apportez-le en déchèterie.")
 
+    def test_each_grid_is_tracked_with_its_number_of_consignes(self):
+        """PostHog counts a produit page as converted once its consignes are
+        read: the analytics controller watches every grid."""
+        html = str(
+            page_with(
+                grid(consigne("Donner"), consigne("Revendre")),
+                paragraph("Entre les deux grilles"),
+                grid(consigne("Déposer")),
+            ).body
+        )
+
+        assert html.count('data-analytics-target="consignes"') == 2
+        assert 'data-consignes-count="2"' in html
+        assert 'data-consignes-count="1"' in html
+
 
 class TestConsignesFilter:
     """Retour de test : retrouver dans Wagtail les fiches que la migration
