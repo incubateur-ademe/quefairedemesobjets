@@ -59,7 +59,7 @@ def _suggestion(feature: dict) -> dict | None:
     try:
         properties = feature["properties"]
         longitude, latitude = feature["geometry"]["coordinates"][:2]
-    except (KeyError, IndexError, TypeError, ValueError):
+    except KeyError, IndexError, TypeError, ValueError:
         return None
 
     label = properties.get("label")

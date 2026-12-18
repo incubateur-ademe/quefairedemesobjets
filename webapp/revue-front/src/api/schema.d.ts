@@ -2174,7 +2174,7 @@ export interface operations {
           "application/json": components["schemas"]["CohortePageOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2357,7 +2357,7 @@ export interface operations {
           "application/json": components["schemas"]["GroupePageOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2395,7 +2395,7 @@ export interface operations {
           "application/json": components["schemas"]["LignePageOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2432,7 +2432,7 @@ export interface operations {
           "application/json": components["schemas"]["StatsOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2516,7 +2516,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2569,7 +2569,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2622,7 +2622,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2675,7 +2675,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2728,7 +2728,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2781,7 +2781,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2834,7 +2834,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2866,7 +2866,7 @@ export interface operations {
           "application/json": components["schemas"]["AnnuaireEntrepriseOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2919,7 +2919,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown
@@ -2972,7 +2972,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorOut"]
         }
       }
-      /** @description Unprocessable Entity */
+      /** @description Unprocessable Content */
       422: {
         headers: {
           [name: string]: unknown

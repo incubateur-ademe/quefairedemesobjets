@@ -235,7 +235,7 @@ class CarteSearchActeursView(MapPrefixMixin, AbstractSearchActeursView):
     def _get_field_value_for(self, form_name: str, field_name: str) -> Any:
         try:
             return self._get_ui_form(form_name)[field_name].value()
-        except (AttributeError, KeyError):
+        except AttributeError, KeyError:
             return None
 
     # Form field accessors
@@ -267,7 +267,7 @@ class CarteSearchActeursView(MapPrefixMixin, AbstractSearchActeursView):
     def _check_if_label_qualite_is_set(self, label):
         try:
             return label in self._get_field_value_for("filtres", "label_qualite")
-        except (TypeError, KeyError):
+        except TypeError, KeyError:
             return False
 
     def _get_map_container_id(self):

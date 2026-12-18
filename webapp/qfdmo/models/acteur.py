@@ -889,7 +889,7 @@ class BaseActeur(TimestampedModel):
                     raise NotImplementedError(
                         "Cas de commentaires JSON non-liste pas prévu"
                     )
-            except (json.JSONDecodeError, ValueError):
+            except json.JSONDecodeError, ValueError:
                 # If existing not JSON we turn it into a list
                 existing_data = [{"message": existing}]
 

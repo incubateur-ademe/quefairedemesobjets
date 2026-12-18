@@ -85,7 +85,7 @@ class AutocompleteBanAddressView(ListView):
                         "geolocate": False,
                     }
                 )
-            except (KeyError, IndexError, TypeError):
+            except KeyError, IndexError, TypeError:
                 continue
 
         return options
@@ -122,7 +122,7 @@ class ReverseGeocodeBanView(View):
         try:
             lat = float(request.GET["lat"])
             lon = float(request.GET["lon"])
-        except (KeyError, TypeError, ValueError):
+        except KeyError, TypeError, ValueError:
             return HttpResponseBadRequest()
 
         # Guard against absurd values; BAN rejects them anyway but failing
@@ -157,5 +157,5 @@ class ReverseGeocodeBanView(View):
                     "longitude": feature["geometry"]["coordinates"][0],
                 }
             )
-        except (KeyError, IndexError, TypeError):
+        except KeyError, IndexError, TypeError:
             return JsonResponse({}, status=502)

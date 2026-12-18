@@ -31,7 +31,7 @@ def _point(key: str, lat, lng, draggable: bool = False) -> dict | None:
             "longitude": float(lng),
             "draggable": draggable,
         }
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
