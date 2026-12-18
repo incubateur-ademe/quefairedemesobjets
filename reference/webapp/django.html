@@ -216,7 +216,9 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../how-to/infrastructure/README.html">🏢 Gestion de l’infrastructure</a><input aria-label="Toggle navigation of 🏢 Gestion de l’infrastructure" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/create_db.html">Créaton d’un base de données sur Scaleway</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/rotate_db_passwords.html">Rotating database passwords</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/oidc-provider.html">OpenID Connect provider: clients and signing key</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/monitoring.html">Monitoring sur Scaleway</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/metabase-oidc-gate.html">Metabase behind the OIDC gate</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../how-to/waf/README.html">🛡️ Mise en service du WAF</a><input aria-label="Toggle navigation of 🛡️ Mise en service du WAF" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -374,6 +376,7 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">data</span></code> : object used by the backoffice to handle data</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">infotri</span></code> : info tri widget</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">stats</span></code> : stats api</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">identity</span></code> : OpenID Connect provider of Airflow and Metabase (login and second factor are Wagtail’s, with wagtail-2fa)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dsfr-hacks</span></code> : tooling to help about using DSFR</p></li>
 </ul>
 <section id="django-tips">

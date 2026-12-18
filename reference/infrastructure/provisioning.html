@@ -216,7 +216,9 @@
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../how-to/infrastructure/README.html">🏢 Gestion de l’infrastructure</a><input aria-label="Toggle navigation of 🏢 Gestion de l’infrastructure" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/create_db.html">Créaton d’un base de données sur Scaleway</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/rotate_db_passwords.html">Rotating database passwords</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/oidc-provider.html">OpenID Connect provider: clients and signing key</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/monitoring.html">Monitoring sur Scaleway</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../how-to/infrastructure/metabase-oidc-gate.html">Metabase behind the OIDC gate</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../how-to/waf/README.html">🛡️ Mise en service du WAF</a><input aria-label="Toggle navigation of 🛡️ Mise en service du WAF" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -568,11 +570,15 @@ make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class=
 <td><p><code class="docutils literal notranslate"><span class="pre">nginx/nginx.Dockerfile</span></code></p></td>
 <td><p>Reverse-proxy public. Les CNAME wildcard <code class="docutils literal notranslate"><span class="pre">*.quefairedemesobjets.ademe.fr</span></code> (prod) et <code class="docutils literal notranslate"><span class="pre">*.preprod.quefairedemesobjets.ademe.fr</span></code> (preprod) pointent vers ce container, qui route <code class="docutils literal notranslate"><span class="pre">airflow.</span></code> / <code class="docutils literal notranslate"><span class="pre">metabase.</span></code> vers les backends. Sert aussi la webapp sur <code class="docutils literal notranslate"><span class="pre">webapp.</span></code> quand <code class="docutils literal notranslate"><span class="pre">webapp_enabled</span></code> vaut <code class="docutils literal notranslate"><span class="pre">true</span></code> dans <code class="docutils literal notranslate"><span class="pre">env.hcl</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lvao-{env}-webapp</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">qfdmod-metabase</span></code> (prod)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">metabase/metabase</span></code>, ou <code class="docutils literal notranslate"><span class="pre">metabase/metabase.Dockerfile</span></code></p></td>
+<td><p>Metabase. Avec <code class="docutils literal notranslate"><span class="pre">oidc_gate_enabled</span></code>, oauth2-proxy (port 8080) exige devant Metabase (<code class="docutils literal notranslate"><span class="pre">127.0.0.1:3000</span></code>) une connexion à la webapp Django (OIDC) d’un membre du groupe <code class="docutils literal notranslate"><span class="pre">metabase</span></code>, voir <a class="reference internal" href="../../how-to/infrastructure/metabase-oidc-gate.html"><span class="std std-doc">Metabase behind the OIDC gate</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lvao-{env}-webapp</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">webapp/Dockerfile</span></code></p></td>
 <td><p>Webapp Django : gunicorn seul, fichiers statiques par WhiteNoise. Namespace dédié <code class="docutils literal notranslate"><span class="pre">lvao-{env}-webapp</span></code>. Servi derrière le gateway nginx.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lvao-{env}-worker</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lvao-{env}-worker</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">webapp/Dockerfile</span></code></p></td>
 <td><p>Worker django-tasks (<code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">db_worker</span></code>), même image avec <code class="docutils literal notranslate"><span class="pre">CONTAINER_ROLE=worker</span></code>. Toujours une instance : il interroge la file de tâches.</p></td>
 </tr>
@@ -583,7 +589,7 @@ make<span class="w"> </span>-C<span class="w"> </span>infrastructure<span class=
 </section>
 <section id="container-registry">
 <h4>Container Registry<a class="headerlink" href="#container-registry" title="Lien vers cette rubrique">¶</a></h4>
-<p>Namespace privé <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code> — héberge les images Docker des containers Airflow, du gateway nginx et de la webapp (push par la CI, pull par les Serverless Containers).</p>
+<p>Namespace privé <code class="docutils literal notranslate"><span class="pre">ns-qfdmo</span></code> — héberge les images Docker des containers Airflow, du gateway nginx, de la webapp et de Metabase derrière la porte OIDC (<code class="docutils literal notranslate"><span class="pre">metabase-oidc</span></code>) (push par la CI, pull par les Serverless Containers).</p>
 </section>
 <section id="bases-de-donnees-rdb-postgresql-16-ha">
 <h4>Bases de données (RDB PostgreSQL 16 HA)<a class="headerlink" href="#bases-de-donnees-rdb-postgresql-16-ha" title="Lien vers cette rubrique">¶</a></h4>
