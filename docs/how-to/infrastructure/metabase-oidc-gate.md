@@ -68,7 +68,7 @@ On the Django side this needs: an access token lifetime longer than 5 minutes (1
 
 ## Register the client in Django
 
-Create the OIDC client of Metabase in the webapp's admin with the values of [What the gate expects from Django](#what-the-gate-expects-from-django), and create the Django group `metabase`. Keep the client id and secret for the next step.
+The webapp registers the client `metabase` at each deployment (`register_oidc_clients`), as soon as `OIDC_CLIENT_METABASE_SECRET` is set in the secret of the `webapp_container` stack, see [OIDC provider](./oidc-provider.md). The same secret goes in the `metabase_containers` stack (`OIDC_CLIENT_SECRET`, with `OIDC_CLIENT_ID=metabase`). The Django group `metabase` is created by a migration.
 
 ## Enable the gate
 
