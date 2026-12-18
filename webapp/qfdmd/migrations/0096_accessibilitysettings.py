@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("qfdmd", "0094_lieudedepot_and_consignes_block"),
+        ("qfdmd", "0095_sites_conformes_4"),
     ]
 
     operations = [
