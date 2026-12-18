@@ -40,7 +40,6 @@ Légende :
 | **OpenTofu / Terragrunt** (Secret Manager `/terraform`, bucket `lvao-terraform-state`)                | —                      | Admin                  | —                      | —      | —      |
 | **Sentry** (beta.gouv — projet `que-faire-de-mes-objets`)                                             | Read                   | Admin                  | Read                   | —      | —      |
 | **PostHog EU**                                                                                        | Read                   | Admin                  | Read                   | —      | Read   |
-| **Matomo** (`stats.beta.gouv.fr`)                                                                     | Read                   | Read                   | Read                   | Read   | Read   |
 | **Scaleway Cockpit (Grafana)**                                                                        | Read                   | Admin                  | —                      | —      | —      |
 | **Mattermost** — canal `lvao-tour-de-controle` (alertes deploy)                                       | Membre                 | Membre                 | Membre                 | —      | —      |
 | **Mattermost** — canal équipe / produit                                                               | Membre                 | Membre                 | Membre                 | Membre | Membre |
@@ -72,7 +71,6 @@ Pour chaque ligne de la matrice où le rôle a un accès `Read` / `Write` / `Adm
 - [ ] **Metabase** : si la porte OIDC est active, ajouter l'utilisateur Django du membre au groupe `metabase` (voir [Metabase behind the OIDC gate](../infrastructure/metabase-oidc-gate.md#grant-or-revoke-access)) ; créer son compte Metabase.
 - [ ] **Sentry** : inviter dans l'organisation beta.gouv (projet `que-faire-de-mes-objets`).
 - [ ] **PostHog EU** : inviter dans le workspace.
-- [ ] **Matomo** : ajouter dans `stats.beta.gouv.fr` (procédure beta.gouv).
 - [ ] **Cockpit Scaleway (Grafana)** : ajouter au dashboard.
 - [ ] **Mattermost** : inviter dans les canaux concernés.
 - [ ] **Notion** : inviter dans le workspace, attribuer le rôle adapté.
@@ -120,7 +118,6 @@ Pour chaque ligne de la matrice où le rôle avait un accès :
 - [ ] **Metabase** : retirer l'utilisateur Django du groupe `metabase` (ou le désactiver : étape Django ci-dessus), effectif sous 5 minutes ; désactiver son compte Metabase.
 - [ ] **Sentry** : retirer du projet.
 - [ ] **PostHog** : retirer du workspace.
-- [ ] **Matomo** : retirer.
 - [ ] **Cockpit Scaleway** : retirer.
 - [ ] **Mattermost** : retirer des canaux internes (le canal `lvao-tour-de-controle` doit être nettoyé même si la personne reste sur l'instance).
 - [ ] **Notion** : retirer du workspace, transférer la propriété des pages partagées.

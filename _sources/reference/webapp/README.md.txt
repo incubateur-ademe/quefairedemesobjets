@@ -17,7 +17,7 @@ The backend is a **Django** project whose settings live in `settings/` (`base`, 
 
 - **core** — URLs, WSGI, shared templatetags and context processors
 - **qfdmo** — Core business (models, views, forms of the main tool)
-- **qfdmd** — CMS and content (pages, middleware, multi‑site integration)
+- **qfdmd** — CMS and content (pages, middleware, multi‑site integration), cookie consent (see [consent.md](consent.md))
 - **infotri** — Infotri module (configurator, dedicated forms)
 - **assistant** — Assistant V2 (see [assistant.md](assistant.md))
 - **search** — Search
@@ -134,4 +134,5 @@ django.md
 internationalization.md
 revue-suggestions.md
 assistant.md
+consent.md
 ```

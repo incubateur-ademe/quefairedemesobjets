@@ -294,6 +294,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../reference/webapp/internationalization.html">Internationalisation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/webapp/revue-suggestions.html">Review screen of the SOURCE suggestions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../reference/webapp/assistant.html">Assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../reference/webapp/consent.html">Cookie consent (tarteaucitron)</a></li>
 </ul>
 </li>
 <li class="toctree-l2 has-children"><a class="reference internal" href="../../reference/opendata/README.html">Open Data</a><input aria-label="Toggle navigation of Open Data" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -480,7 +481,7 @@
 <li><p>Les modifications d’infrastructure passent par <strong>OpenTofu/Terragrunt</strong> ; relire les <em>plans</em> avant <code class="docutils literal notranslate"><span class="pre">apply</span></code>.</p></li>
 <li><p>Les variables sensibles vivent dans Scaleway Secret Manager, un secret par stack (<code class="docutils literal notranslate"><span class="pre">sensitive</span> <span class="pre">=</span> <span class="pre">true</span></code>), voir <a class="reference internal" href="../../reference/infrastructure/provisioning.html"><span class="std std-doc">Provisioning</span></a>.</p></li>
 <li><p>Les secrets CI/CD vivent dans les <strong>GitHub Environments</strong> <code class="docutils literal notranslate"><span class="pre">preprod</span></code>/<code class="docutils literal notranslate"><span class="pre">prod</span></code> (protection sur <code class="docutils literal notranslate"><span class="pre">main</span></code>).</p></li>
-<li><p>Ne <strong>jamais</strong> logguer un token, un secret ou une donnée personnelle en clair, ni dans Sentry, PostHog ou Matomo.</p></li>
+<li><p>Ne <strong>jamais</strong> logguer un token, un secret ou une donnée personnelle en clair, ni dans Sentry ou PostHog.</p></li>
 </ul>
 </section>
 <section id="ne-pas-utiliser-les-donnees-de-production-hors-production">
