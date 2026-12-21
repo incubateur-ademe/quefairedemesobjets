@@ -471,6 +471,13 @@
 <h2>Publishing a release<a class="headerlink" href="#publishing-a-release" title="Lien vers cette rubrique">¶</a></h2>
 <p>When a release is published on GitHub (event <code class="docutils literal notranslate"><span class="pre">published</span></code>), the <strong>🌞 Release to production</strong> workflow (<a class="reference external" href="https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy.yml">deploy.yml</a>) is triggered to deploy to production.</p>
 <p>The tagged version of the code is deployed to the <code class="docutils literal notranslate"><span class="pre">prod</span></code> environment. Airflow images built for <code class="docutils literal notranslate"><span class="pre">preprod</span></code> on the same commit are tagged with the version number instead of being built again. If one is missing, for example because of the registry cleanup, all of them are built.</p>
+<p>Each production deploy of the webapp (<code class="docutils literal notranslate"><span class="pre">_deploy-webapp.yml</span></code>, also run by <code class="docutils literal notranslate"><span class="pre">deploy-webapp-scaleway.yml</span></code>):</p>
+<ol class="arabic simple">
+<li><p><strong>Backs the database up</strong> (<code class="docutils literal notranslate"><span class="pre">.github/scripts/scw-db-backup.sh</span></code>, database <code class="docutils literal notranslate"><span class="pre">webapp</span></code> of <code class="docutils literal notranslate"><span class="pre">lvao-prod-webapp</span></code>), before <code class="docutils literal notranslate"><span class="pre">bin/post_deploy</span></code> and its migrations. The automatic backups are daily: this one is the state just before the migrations. It takes about 3 minutes and expires after 14 days. If it fails, the deploy stops before touching the database.</p></li>
+<li><p>Runs <code class="docutils literal notranslate"><span class="pre">bin/post_deploy</span></code>, then rolls the containers out and purges the gateway cache.</p></li>
+<li><p><strong>Smoke-tests production</strong> through its public hostname (<code class="docutils literal notranslate"><span class="pre">.github/security/smoke.sh</span></code>, checks in <code class="docutils literal notranslate"><span class="pre">.github/security.json</span></code>): <code class="docutils literal notranslate"><span class="pre">/healthz/</span></code>, the home page, a random page of <code class="docutils literal notranslate"><span class="pre">sitemap-pages.xml</span></code>, the Wagtail login form, a 404, and no Django error page. <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">smoke</span></code> runs them from a laptop.</p></li>
+<li><p><strong>Posts on Discord</strong> (<code class="docutils literal notranslate"><span class="pre">SECURITY_WEBHOOK_URL</span></code>) when any of these steps fails.</p></li>
+</ol>
 <section id="deploy-workflow-flow">
 <h3>Deploy workflow flow<a class="headerlink" href="#deploy-workflow-flow" title="Lien vers cette rubrique">¶</a></h3>
 <pre  class="mermaid">
@@ -502,7 +509,8 @@
 <h3>Renovate<a class="headerlink" href="#renovate" title="Lien vers cette rubrique">¶</a></h3>
 <p>The <code class="docutils literal notranslate"><span class="pre">renovate.json</span></code> file configures automatic dependency updates, opened by the
 <a class="reference external" href="https://github.com/apps/renovate">Renovate</a> GitHub App, hosted by Mend.</p>
-<p><strong>Schedule</strong>: Every Tuesday before 09:00 UTC, for releases at least 7 days old</p>
+<p><strong>Schedule</strong>: Every Tuesday before 09:00 UTC, for releases at least 3 days old (7 days for npm, where most supply-chain attacks land). Security updates (<code class="docutils literal notranslate"><span class="pre">vulnerabilityAlerts</span></code>) come at any time, without a minimum age, labelled <code class="docutils literal notranslate"><span class="pre">dépendances</span></code> and <code class="docutils literal notranslate"><span class="pre">sécurité</span></code>.</p>
+<p>GitHub Actions are pinned by commit SHA, with the version in a comment (<code class="docutils literal notranslate"><span class="pre">helpers:pinGitHubActionDigests</span></code>).</p>
 <p><strong>Managers</strong>:</p>
 <ul class="simple">
 <li><p><strong>pep621</strong>: Python dependencies of the uv workspace</p></li>
