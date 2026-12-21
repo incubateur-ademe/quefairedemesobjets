@@ -55,6 +55,15 @@ inputs = {
   oidc_gate_enabled   = true
   oidc_gate_image_tag = "v0.64.7.x-ad84a6c"
   oidc_issuer_url     = "https://${local.env.webapp_base_domain}/oidc"
-  # Metabase public links and embeds stay behind the gate. To open them:
-  # oidc_gate_skip_auth_routes = ["^/public/", "^/api/public/", "^/embed/", "^/api/embed/", "^/app/"]
+  # Metabase public links open without a login, e.g. the dashboard in the iframe
+  # of https://quefairedemesdechets.ademe.fr/qui-sommes-nous/suivi-usage-et-impact/.
+  # Why each route: section "Public links" of metabase-oidc-gate.md.
+  oidc_gate_skip_auth_routes = [
+    "GET=^/public/",
+    "GET=^/app/",
+    "GET=^/api/public/",
+    "GET=^/api/session/properties$",
+    "GET=^/api/geojson/[^/]+$",
+    "POST=^/api/public/dashboard/[^/]+/dashcard/[0-9]+/card/[0-9]+/(csv|json|xlsx)$",
+  ]
 }

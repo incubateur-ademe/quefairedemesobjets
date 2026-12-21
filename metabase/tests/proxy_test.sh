@@ -35,6 +35,25 @@ check "page: PKCE" "code_challenge_method=S256" "$page"
 check "page: CSRF cookie secure" "Secure" "$page"
 check "API: 401, no redirect" "status=401 location= " "$(browser get /api/user/current)"
 check "health: open, served by Metabase" "status=200" "$(browser get /api/health)"
+
+# Public links: open, as far as Metabase; the rest stays behind the gate
+uuid=00000000-0000-0000-0000-000000000000
+check "public link: page open" "status=200" "$(browser get /public/dashboard/$uuid Accept:text/html)"
+check "public link: static files open" "status=200" "$(browser get /app/assets/img/favicon.ico)"
+check "public link: settings open" "status=200" "$(browser get /api/session/properties)"
+check "public link: API answered by Metabase" "status=404" "$(browser get /api/public/dashboard/$uuid)"
+check "public link: custom map answered by Metabase" "status=400" "$(browser get /api/geojson/none)"
+check "public link: card download answered by Metabase" "status=404" \
+  "$(browser post /api/public/dashboard/$uuid/dashcard/1/card/1/csv)"
+check "public link: other POST closed" "status=401" "$(browser post /api/public/action/$uuid/execute)"
+check "public link: rest of the API closed" "status=401" \
+  "$(browser get /api/session/password_reset_token_valid?token=x)"
+check "public link: embeds closed" "status=302 location=http://idp.test/oidc/authorize/?" \
+  "$(browser get /embed/dashboard/x Accept:text/html)"
+check "public link: .. redirected to the clean path" "status=301 location=/api/user/current " \
+  "$(browser get /api/public/../user/current)"
+check "public link: encoded .. closed" "status=401" "$(browser get /api/public/%2e%2e/user/current)"
+check "public link: ..; closed" "status=401" "$(browser get '/api/public/..;/user/current')"
 check "Metabase port not reachable from outside" "status=000" \
   "$(browser get http://metabase:3000/api/health)"
 check "Metabase listens on 127.0.0.1" "status=200" \
