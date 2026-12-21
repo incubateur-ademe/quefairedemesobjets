@@ -20,7 +20,7 @@ browser ─▶ nginx gateway (metabase.<domain>) ─▶ Metabase container, port
 - `metabase/entrypoint.sh` starts the base image's entrypoint (`/app/run_metabase.sh`) and oauth2-proxy (as `nobody`). It forces `MB_JETTY_HOST=127.0.0.1`: the container's public Scaleway domain only reaches oauth2-proxy, so the gate cannot be bypassed. If either process exits, the container exits non-zero and Scaleway restarts it.
 - oauth2-proxy refuses to start without its OIDC client (issuer, client id and secret, cookie secret). The entrypoint refuses to start when no allowed group is given: oauth2-proxy would otherwise let in every Django account.
 - Each process only gets its own secrets: Metabase does not see `OAUTH2_PROXY_*`, oauth2-proxy does not see `MB_*`.
-- `GET /api/health` is left open so that the Scaleway probes reach Metabase through the proxy. Everything else needs a session of a member of an allowed group. Under `/api/`, an unauthenticated request gets a 401 instead of a redirect.
+- `GET /api/health` is left open so that the Scaleway probes reach Metabase through the proxy, and so are the routes of the [public links](#public-links). Everything else needs a session of a member of an allowed group. Under `/api/`, an unauthenticated request gets a 401 instead of a redirect.
 
 ### What the gate expects from Django
 
@@ -38,21 +38,21 @@ browser ─▶ nginx gateway (metabase.<domain>) ─▶ Metabase container, port
 
 oauth2-proxy is configured by its own `OAUTH2_PROXY_*` environment variables only, shown below as the flags they stand for. The fixed ones are in `metabase/metabase.Dockerfile`; the client, the allowed groups, the whitelisted domain and the open routes come from the environment (`infrastructure/modules/metabase_containers/metabase.tf`).
 
-| Setting                                                        | Why                                                                                                       |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `--provider=oidc`, discovery from the issuer                   | Django is a standard OIDC provider.                                                                       |
-| `--scope="openid email profile groups"`                        | `groups` carries the Django groups.                                                                       |
-| `--oidc-groups-claim=groups`, `--allowed-group=…`              | From `OAUTH2_PROXY_ALLOWED_GROUPS` (`oidc_allowed_groups`, default `metabase`). Checked on every request. |
-| `--email-domain=*`                                             | Authorization is by group, not by email.                                                                  |
-| `--insecure-oidc-skip-nonce=false`                             | oauth2-proxy sends no `nonce` by default; the ID token must carry it back.                                |
-| `--code-challenge-method=S256`                                 | PKCE, required by the Django client.                                                                      |
-| `--cookie-refresh=5m`, `--cookie-expire=12h`                   | See [Session](#session).                                                                                  |
-| `--whitelist-domain=<issuer host>`                             | `/oauth2/sign_out` may redirect to Django, see [Logout](#logout).                                         |
-| `--upstream=http://127.0.0.1:3000/`, `--upstream-timeout=300s` | The gateway waits 300 s for Metabase; the proxy's default (30 s) would cut long queries.                  |
-| `--reverse-proxy=true`                                         | Behind the nginx gateway.                                                                                 |
-| `--cookie-secure=true`, `--cookie-samesite=lax`                | The session cookie, encrypted, on the public host only.                                                   |
-| `--skip-auth-route=GET=^/api/health$`                          | Scaleway probes.                                                                                          |
-| `--api-route=^/api/`                                           | The Metabase frontend gets a 401 instead of a redirect to Django.                                         |
+| Setting                                                                  | Why                                                                                                       |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `--provider=oidc`, discovery from the issuer                             | Django is a standard OIDC provider.                                                                       |
+| `--scope="openid email profile groups"`                                  | `groups` carries the Django groups.                                                                       |
+| `--oidc-groups-claim=groups`, `--allowed-group=…`                        | From `OAUTH2_PROXY_ALLOWED_GROUPS` (`oidc_allowed_groups`, default `metabase`). Checked on every request. |
+| `--email-domain=*`                                                       | Authorization is by group, not by email.                                                                  |
+| `--insecure-oidc-skip-nonce=false`                                       | oauth2-proxy sends no `nonce` by default; the ID token must carry it back.                                |
+| `--code-challenge-method=S256`                                           | PKCE, required by the Django client.                                                                      |
+| `--cookie-refresh=5m`, `--cookie-expire=12h`                             | See [Session](#session).                                                                                  |
+| `--whitelist-domain=<issuer host>`                                       | `/oauth2/sign_out` may redirect to Django, see [Logout](#logout).                                         |
+| `--upstream=http://127.0.0.1:3000/`, `--upstream-timeout=300s`           | The gateway waits 300 s for Metabase; the proxy's default (30 s) would cut long queries.                  |
+| `--reverse-proxy=true`                                                   | Behind the nginx gateway.                                                                                 |
+| `--cookie-secure=true`, `--cookie-samesite=lax`                          | The session cookie, encrypted, on the public host only.                                                   |
+| `--skip-auth-route=GET=^/api/health$`, plus `oidc_gate_skip_auth_routes` | Scaleway probes, [public links](#public-links).                                                           |
+| `--api-route=^/api/`                                                     | The Metabase frontend gets a 401 instead of a redirect to Django.                                         |
 
 ### Session
 
@@ -104,9 +104,22 @@ https://metabase.quefairedemesobjets.ademe.fr/oauth2/sign_out?rd=https%3A%2F%2F<
 
 That is `rd` = `https://<webapp_base_domain>/oidc/logout/?id_token_hint={id_token}&post_logout_redirect_uri=https://metabase.quefairedemesobjets.ademe.fr/`, URL-encoded. Metabase's own logout button only closes the Metabase session and cannot be pointed there: share this link (bookmark) with the users.
 
-## Public links and embeds
+## Public links
 
-Metabase public links (`/public/…`) and embeds (`/embed/…`) stay behind the gate. To open them, list their routes in `oidc_gate_skip_auth_routes` (regular expressions, `[METHOD=]path_regex`), for example `["^/public/", "^/api/public/", "^/embed/", "^/api/embed/", "^/app/"]`, and check the pages load: the frontend also needs its static assets (`/app/`).
+Metabase public links (`/public/…`, made in Metabase with _Sharing → Create a public link_) open without a login, for instance the dashboard in the iframe of the page [Suivi d'usage et d'impact](https://quefairedemesdechets.ademe.fr/qui-sommes-nous/suivi-usage-et-impact/). Their routes are listed in `oidc_gate_skip_auth_routes` (`[METHOD=]path_regex`, no comma) in `infrastructure/environments/prod/metabase_containers/terragrunt.hcl`. They are the requests a public dashboard or question makes in the browser:
+
+| Route                                                                              | Why                                                                                |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `GET=^/public/`                                                                    | The page                                                                           |
+| `GET=^/app/`                                                                       | Frontend static files: scripts, styles, fonts, built-in maps                       |
+| `GET=^/api/public/`                                                                | Content of public dashboards and questions, filter values, downloads of a question |
+| `GET=^/api/session/properties$`                                                    | Settings the frontend loads first, the ones Metabase gives to anonymous visitors   |
+| `GET=^/api/geojson/[^/]+$`                                                         | Custom region maps (_Admin → Maps_)                                                |
+| `POST=^/api/public/dashboard/[^/]+/dashcard/[0-9]+/card/[0-9]+/(csv\|json\|xlsx)$` | Downloads of a dashboard card                                                      |
+
+Under these routes Metabase serves only what has a public link: to make a dashboard or a question private again, remove its public link in Metabase. The rest of the API stays behind the gate, public actions (`POST /api/public/action/…`) included. oauth2-proxy redirects a path with `..` to its clean form, which goes through the gate again, and does not let encoded forms (`%2e%2e`, `..;`) through.
+
+Static embeds (`/embed/…`, `/api/embed/…`) stay behind the gate.
 
 ## Upgrade Metabase
 
