@@ -11,6 +11,7 @@ This documentation covers:
 
 provisioning.md
 ci-cd.md
+security-updates.md
 monitoring.md
 preview-environments.md
 ```
