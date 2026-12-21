@@ -13,7 +13,7 @@ resource "scaleway_container" "airflow_scheduler" {
   privacy             = "public"
   protocol            = "http1"
   local_storage_limit = 20480 # 20 GB
-  sandbox             = "v1"
+  sandbox             = "v2"
   health_check {
     http {
       path = "/health"

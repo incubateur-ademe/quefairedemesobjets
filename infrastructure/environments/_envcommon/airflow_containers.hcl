@@ -53,7 +53,7 @@ inputs = {
   # Scheduler
   airflow_scheduler_registry_image = "rg.fr-par.scw.cloud/ns-qfdmo/airflow-scheduler:${get_env("IMAGE_TAG", "")}"
   airflow_scheduler_cpu_limit      = 4000
-  airflow_scheduler_memory_limit   = 12288
+  airflow_scheduler_memory_limit   = 8192
   airflow_scheduler_min_scale      = 1
   airflow_scheduler_max_scale      = 1
   airflow_scheduler_timeout        = 300
