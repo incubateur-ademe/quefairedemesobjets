@@ -1,0 +1,30 @@
+name: 🛡️ Security watch
+
+# This repository's call of the watch (_security-watch.yml, docs/security-updates.md).
+# Hourly, and every 15 min on Tuesdays and Wednesdays 11:00-17:00 UTC: 24 of the
+# 25 Django security releases of 2024-2026 came out then (measured from PyPI).
+# GitHub ORs the day-of-month and day-of-week fields of a cron, so the window
+# cannot also be limited to the first days of the month: it covers every week.
+on:
+  schedule:
+    - cron: "17 * * * *"
+    - cron: "*/15 11-16 * * 2,3"
+  workflow_dispatch:
+
+concurrency:
+  group: security-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    name: 🛡️ Watch
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: write
+    uses: ./.github/workflows/_security-watch.yml
+    secrets: inherit # pragma: allowlist secret

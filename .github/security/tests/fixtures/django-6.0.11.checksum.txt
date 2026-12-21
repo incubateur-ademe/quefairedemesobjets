@@ -1,0 +1,50 @@
+This file contains MD5, SHA1, and SHA256 checksums for the
+source-code tarball and wheel files of Django 6.0.11, released December 2, 2026.
+
+It also includes the commit hash of the release tag, identifying the exact
+source revision the artifacts were built from.
+
+To use this file, you will need a working install of PGP or other
+compatible public-key encryption software. You will also need to have
+the Django release manager's public key in your keyring. This key has
+the ID ``131403F4D16D8DC7`` and can be imported from GitHub, for example, if
+using the open-source GNU Privacy Guard implementation of PGP:
+
+    curl https://github.com/jacobtylerwalls.gpg | gpg --import -
+
+Once the key is imported, verify this file:
+
+    gpg --verify Django-6.0.11.checksum.txt
+
+Once you have verified this file, you can use normal MD5, SHA1, or SHA256
+checksumming applications to generate the checksums of the Django
+package and compare them to the checksums listed below.
+
+Release packages
+================
+
+https://www.djangoproject.com/download/6.0.11/tarball/
+https://www.djangoproject.com/download/6.0.11/wheel/
+
+MD5 checksums
+=============
+
+5886189b461631972e7c57e46b83cc0f  django-6.0.11.tar.gz
+bc30fa6f7d2c890c4d6189f2d93ea22d  django-6.0.11-py3-none-any.whl
+
+SHA1 checksums
+==============
+
+1756aad99aa019d79d1bca8fb37bfe70c6d895d6  django-6.0.11.tar.gz
+5af34f67b1a59077445460fdbb28ac0f0a9308d0  django-6.0.11-py3-none-any.whl
+
+SHA256 checksums
+================
+
+54959d52de552eca94266c7d1ca5eff780245457432b0e8c4b26d43637bbc04e  django-6.0.11.tar.gz
+409d1ecf060c390f3538f782bfdd89c459152f477b530eb0285d1e73d17561ed  django-6.0.11-py3-none-any.whl
+
+Git tag
+=======
+
+The 6.0.11 tag points to commit 0bc28f0418ad71818cb1cb5f90044dff97611d53.

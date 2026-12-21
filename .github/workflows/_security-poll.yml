@@ -1,0 +1,61 @@
+name: 🛡️ Security poll (reusable)
+
+# Around a pre-announced release, checks PyPI every poll.interval_minutes and
+# starts the watch as soon as a trusted package has a newer release in its
+# locked series. A loop inside one job, not a cron: GitHub's crons run at most
+# every 5 min and often late, so only the start of this run can be late.
+# A job lasts at most 6 h: past that, the hourly watch takes over.
+on:
+  workflow_call:
+    inputs:
+      until:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  poll:
+    name: 🛡️ Poll
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UNTIL: ${{ inputs.until }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Poll
+        run: |
+          set -euo pipefail
+          end=$(date -d "$UNTIL" +%s)
+          interval=$(( $(jq -r .poll.interval_minutes .github/security.json) * 60 ))
+          lock=$(jq -r .ecosystem.lock .github/security.json)
+          # Releases already out when the loop starts do not count: main is
+          # often a patch behind anyway (Renovate's minimum age).
+          python3 .github/security/security.py releases > /tmp/since.json
+          while [ "$(date +%s)" -lt "$end" ]; do
+            # main's lock of now: a fix merged meanwhile ends the wait.
+            gh api "repos/$GITHUB_REPOSITORY/contents/$lock" -H "Accept: application/vnd.github.raw" > /tmp/main.lock
+            python3 .github/security/security.py releases > /tmp/releases.json
+            pending=$(python3 .github/security/security.py pending --lock /tmp/main.lock --releases /tmp/releases.json --since /tmp/since.json)
+            if [ "$pending" != "[]" ]; then
+              echo "$pending"
+              echo "## Released: $(jq -r 'map("\(.package) \(.to)") | join(", ")' <<< "$pending"), seen at $(date -u +%H:%M) UTC" >> "$GITHUB_STEP_SUMMARY"
+              # The maintainers' advisories follow the release by minutes to
+              # an hour (docs/security-updates.md): the watch runs again later.
+              for wait in 0 900 1800; do
+                sleep "$wait"
+                gh workflow run security-watch.yml
+              done
+              exit 0
+            fi
+            sleep "$interval"
+          done
+          echo "Nothing released by $UNTIL"
