@@ -115,7 +115,7 @@ Then, for an eligible one, with the App's token:
 
 ### 1. The GitHub App
 
-`qfdmod-securite`, of the incubateur-ademe organization: repository permissions Contents read & write, Pull requests read & write, Issues read & write, Metadata read; nothing else, and in particular **not Workflows** nor Administration. Webhook off. Installed on this repository only.
+`pfat-securite`, shared with plusfraisautravail (same client ID): repository permissions Contents read & write, Pull requests read & write, Issues read & write, Metadata read; nothing else, and in particular **not Workflows** nor Administration. Webhook off. Installed only on the repositories that use this circuit. Its private key gives write access to all of them: rotate it in every repository at once.
 
 Why an App: a merge, a commit, a label or a release made with `GITHUB_TOKEN` starts no workflow, so the CI, the gate and the production deploy would never run. Its tokens last an hour and are scoped per step.
 
@@ -124,7 +124,7 @@ Why an App: a merge, a commit, a label or a release made with `GITHUB_TOKEN` sta
 | Name | Kind | Value |
 |---|---|---|
 | `SECURITY_APP_CLIENT_ID` | variable | the App's Client ID |
-| `SECURITY_APP_BOT_LOGIN` | variable | `qfdmod-securite[bot]` |
+| `SECURITY_APP_BOT_LOGIN` | variable | `pfat-securite[bot]` |
 | `SECURITY_APP_PRIVATE_KEY` | secret | the App's private key |
 | `SECURITY_WEBHOOK_URL` | secret | the Discord webhook |
 
@@ -133,7 +133,7 @@ Without the App, the watch still opens issues and notifies, and the gate still c
 ### 3. Repository and ruleset
 
 - Main's ruleset `main`: pull request, `✅ CI`, signed commits, targeting `main`. For phase 2, the App must be able to merge without a review: a bypass actor, or no required approval.
-- **Actions policy** (Settings → Actions → Policies): GitHub blocks `pull_request_target` on public repositories by default, and the gate then fails at startup ("workflow file issue"). A policy allows that event for `.github/workflows/security-gate.yml` only, and only when `renovate[bot]` or `qfdmod-securite[bot]` triggers it.
+- **Actions policy** (Settings → Actions → Policies): GitHub blocks `pull_request_target` on public repositories by default, and the gate then fails at startup ("workflow file issue"). A policy allows that event for `.github/workflows/security-gate.yml` only, and only when `renovate[bot]` or `pfat-securite[bot]` triggers it.
 - Labels `sécurité`, `dépendances`, `sécurité-auto`, `sécurité-pause`. No issue form sets `sécurité-pause`: only people with triage rights can.
 - **Django's release managers**: when a release is signed by a key not in `trusted.django.signatures.fingerprints`, the fix goes to a human. Check the new key against the release manager's GitHub account and Django's announcement, then add its fingerprint and the key to `.github/security/keys/django.asc`, in a pull request.
 - Subscribe the team's address to [django-announce](https://groups.google.com/g/django-announce): Django pre-announces its security releases there, a week before.
