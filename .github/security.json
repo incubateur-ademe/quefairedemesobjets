@@ -1,0 +1,57 @@
+{
+  "$comment": "The one place for the values of the security-update circuit (docs/reference/infrastructure/security-updates.md). Scripts and workflows read them from here; none is repeated elsewhere, so the circuit can move to a shared repository with this file as its only input.",
+  "notify": {
+    "$comment": "Name the Discord messages (SECURITY_WEBHOOK_URL) are posted as.",
+    "username": "Sécurité QFDMOD"
+  },
+  "production": {
+    "url": "https://quefairedemesdechets.ademe.fr"
+  },
+  "smoke": {
+    "$comment": "Run on production after each webapp rollout. A random query parameter is added to every path, past the nginx cache. `sitemap`: the path is one page of that sitemap, drawn at random at each attempt (sitemap-pages.xml: Wagtail pages; sitemap-produits.xml lists redirects). `contains`: every string must be in the body. `forbidden` applies to every page: a Django or server error rendered with any status.",
+    "attempts": 3,
+    "retry_delay_seconds": 30,
+    "timeout_seconds": 30,
+    "checks": [
+      {
+        "name": "health",
+        "path": "/healthz/",
+        "status": 200,
+        "contains": ["ok"]
+      },
+      {
+        "name": "home",
+        "path": "/",
+        "status": 200,
+        "contains": ["<title>Que faire de mes objets et déchets", "fr-footer"]
+      },
+      {
+        "name": "random sitemap page",
+        "sitemap": "/sitemap-pages.xml",
+        "status": 200,
+        "contains": ["fr-footer", "</html>"]
+      },
+      {
+        "name": "admin login",
+        "path": "/cms/login/",
+        "status": 200,
+        "contains": ["name=\"username\"", "name=\"password\""]
+      },
+      {
+        "name": "unknown page",
+        "path": "/smoke-test-missing-page/",
+        "status": 404,
+        "contains": ["<h1>Not Found</h1>"]
+      }
+    ],
+    "forbidden": [
+      "Traceback (most recent call last)",
+      "Server Error (500)",
+      "DisallowedHost",
+      "OperationalError",
+      "ProgrammingError",
+      "TemplateDoesNotExist",
+      "ImproperlyConfigured"
+    ]
+  }
+}

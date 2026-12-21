@@ -343,3 +343,9 @@ dbt-serve-docs:
 .PHONY: dbt-clean
 dbt-clean-docs:
 	make -C data-platform/dbt clean-docs
+
+# Smoke tests of the webapp (.github/security.json): production by default,
+# or another base URL: `make smoke URL=https://…`.
+.PHONY: smoke
+smoke:
+	.github/security/smoke.sh "$(or $(URL),$(shell jq -r .production.url .github/security.json))"

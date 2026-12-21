@@ -44,7 +44,7 @@ jobs:
       SCW_DEFAULT_REGION: fr-par
       TG_NON_INTERACTIVE: "true"
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-terragrunt
 
@@ -64,6 +64,13 @@ jobs:
             echo "Keeping $IMAGE"
           fi
           echo "IMAGE_TAG=$TAG" >>"$GITHUB_ENV"
+
+      # The automatic backups are daily: this one is the state just before the
+      # migrations, to restore if one goes wrong. No backup, no deploy. It
+      # expires after 14 days. About 3 minutes for the production database.
+      - name: Back the database up
+        if: inputs.post_deploy && inputs.environment == 'prod'
+        run: '"$GITHUB_WORKSPACE/.github/scripts/scw-db-backup.sh" lvao-prod-webapp webapp "before-deploy-${GITHUB_SHA::12}" # module database, infrastructure/environments/prod'
 
       # Before the plan: it applies the manage container, which would make a
       # saved plan stale.
