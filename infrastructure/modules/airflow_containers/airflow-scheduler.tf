@@ -31,6 +31,14 @@ resource "scaleway_container" "airflow_scheduler" {
     timeout           = "1s"
   }
 
+  # Scaleway gives up on a deployment after about 20 minutes. The provider's
+  # default (12m30s) fails the apply before that, so the CI step that waits for
+  # the container and redeploys it never runs.
+  timeouts {
+    create = "30m"
+    update = "30m"
+  }
+
   environment_variables = {
     AIRFLOW__API__AUTH_BACKENDS                           = "airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session"
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION            = "true"
