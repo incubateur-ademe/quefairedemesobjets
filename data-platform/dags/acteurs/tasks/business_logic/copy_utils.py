@@ -3,6 +3,7 @@ import subprocess
 from typing import Optional
 
 import psycopg2
+from shared.psql.utils import psql_env_from_dsn
 
 logger = logging.getLogger(__name__)
 
@@ -25,11 +26,14 @@ def dump_and_restore_db(
     schema_only: bool = False,
     data_only: bool = False,
 ) -> None:
+    # libpq rejects a URI that holds a raw `%`: pass the connections as
+    # environment variables.
+    source_env = psql_env_from_dsn(source_dsn)
+    dest_env = psql_env_from_dsn(dest_dsn)
+
     # Build the pg_dump command
     dump_cmd = [
         "pg_dump",
-        "-d",
-        source_dsn,
         "--schema=public",
         "--no-owner",
         "--no-acl",
@@ -55,12 +59,13 @@ def dump_and_restore_db(
         dump_cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        env=source_env,
     )
 
     restore_cmd = [
         "pg_restore",
         "-d",
-        dest_dsn,
+        dest_env["PGDATABASE"],
         "--schema=public",
         "--no-owner",
         "--no-acl",
@@ -75,6 +80,7 @@ def dump_and_restore_db(
         stdin=dump_proc.stdout,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        env=dest_env,
     )
 
     # Close the pipe in the parent so the pipeline doesn't deadlock
@@ -86,10 +92,12 @@ def dump_and_restore_db(
     dump_retcode = dump_proc.wait()
 
     if dump_retcode != 0:
-        logger.warning(
-            f"⚠️  pg_dump exited with code {dump_retcode}:\n"
+        raise RuntimeError(
+            f"pg_dump exited with code {dump_retcode}:\n"
             f"{dump_stderr.decode(errors='replace')}"
         )
+    # pg_restore also exits with 1 when it ignored harmless errors, such as a
+    # setting the destination server does not know.
     if restore_proc.returncode != 0:
         logger.warning(
             f"⚠️  pg_restore exited with code {restore_proc.returncode}:\n"
