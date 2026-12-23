@@ -42,6 +42,10 @@ jobs:
       environment: ${{ inputs.environment }}
       stack: airflow_containers
       image_tag: ${{ inputs.tag_name }}
+      # Scaleway can take over 20 minutes to place the scheduler (4 vCPU,
+      # 12 GB), and sometimes never does until it is redeployed.
+      start_timeout_seconds: 1800
+      redeploys: 1
 
 # Address actions/missing-workflow-permissions rule in
 # code scanning alerts
