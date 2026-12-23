@@ -5,7 +5,7 @@
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Recherche" href="../../search.html"><link rel="next" title="ML Deduplication" href="ml-deduplication.html"><link rel="prev" title="dbt Documentation" href="dbt.html">
 
-    <!-- Generated with Sphinx 8.2.3 and Furo 2025.12.19 -->
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Clustering &amp; Deduplication - Documentation Que faire de mes objets et déchets</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
@@ -511,7 +511,7 @@ supervised ML pipeline (XGBoost) now handles acteur deduplication: see
 <section id="past-attempts">
 <h3>🗓️ Past attempts<a class="headerlink" href="#past-attempts" title="Lien vers cette rubrique">¶</a></h3>
 <ul class="simple">
-<li><p><strong>Consideration of https://github.com/dedupeio/dedupe</strong>: but seeing that the <a class="reference external" href="https://github.com/search?q=repo%3Adedupeio%2Fdedupe+comparator&amp;amp;type=code">comparator</a> evaluates 2 values at a time = <strong>O(n²) complexity</strong> at runtime, and with our volumes (~500K actors) = concern about going with a non-vectorized approach. We see <a class="reference external" href="https://github.com/dedupeio/dedupe/issues/940">user feedback in that direction</a> (matching time exploding when going from a 1K to 5K sample).</p></li>
+<li><p><strong>Consideration of https://github.com/dedupeio/dedupe</strong>: but seeing that the <a class="reference external" href="https://github.com/search?q=repo%3Adedupeio%2Fdedupe+comparator&amp;type=code">comparator</a> evaluates 2 values at a time = <strong>O(n²) complexity</strong> at runtime, and with our volumes (~500K actors) = concern about going with a non-vectorized approach. We see <a class="reference external" href="https://github.com/dedupeio/dedupe/issues/940">user feedback in that direction</a> (matching time exploding when going from a 1K to 5K sample).</p></li>
 <li><p><strong>Vectorized attempt</strong>: tried basic vectorization (e.g. TF-IDF to naturally deprioritize noise/redundancy) but without compute infra (e.g. state startup = frugal) the idea was abandoned (risk of building models we could not operate via Airflow).</p></li>
 </ul>
 </section>
@@ -680,8 +680,8 @@ supervised ML pipeline (XGBoost) now handles acteur deduplication: see
     </aside>
   </div>
 </div><script src="../../_static/documentation_options.js?v=d1a510d7"></script>
-    <script src="../../_static/doctools.js?v=9bcbadda"></script>
-    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
     <script src="../../_static/translations.js?v=e6b791cb"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
