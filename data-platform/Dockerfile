@@ -32,8 +32,6 @@ FROM apache/airflow:slim-${AIRFLOW_VERSION:?pass_--build-arg_AIRFLOW_VERSION}-py
 
 USER root
 
-# The base image ships the headers of its own Python. Debian's python3-dev
-# conflicts with it.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     libpq-dev g++ git
@@ -87,8 +85,7 @@ FROM apache/airflow:slim-${AIRFLOW_VERSION}-python${PYTHON_VERSION} AS base
 USER root
 
 # The base image ships outdated Debian packages and docker CLI (Trivy).
-# status.d lists the packages as they were before this upgrade: Trivy reads it on
-# top of the dpkg status file, and reports vulnerabilities that are fixed.
+# status.d keeps the old versions, which Trivy would still report.
 RUN apt-get update \
     && apt-get upgrade -y \
     && rm -rf /var/lib/apt/lists/* /var/lib/dpkg/status.d
@@ -100,9 +97,7 @@ RUN apt-get update \
 # only references it when the container runs as root, to extend PYTHONPATH.
 RUN rm -rf /home/airflow/.local
 
-# Same for pip in the system Python: our venv has no pip and we never call it,
-# but its vendored SBOM (pip/_vendor/bom.cdx.json) lists outdated certifi,
-# msgpack, setuptools and urllib3, which fail the Trivy scan.
+# Same for the system pip: unused, and its vendored packages fail the Trivy scan.
 RUN apt-get purge -y python3-pip \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3*
 
@@ -135,9 +130,8 @@ FROM base AS pipeline
 USER root
 
 # unzip for Airflow DAG
-# gdal-bin (ogr2ogr) and osm2pgsql depend on Debian's python3, for helper scripts
-# we do not use, and it conflicts with the Python of the base image. So we install
-# their other dependencies with apt, and only unpack these two packages.
+# gdal-bin and osm2pgsql are unpacked by hand: they depend on Debian's python3,
+# which conflicts with the Python of the base image.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl jq unzip \
     $(apt-cache depends gdal-bin osm2pgsql \
