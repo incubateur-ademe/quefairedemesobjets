@@ -10,5 +10,5 @@ inputs = {
   AIRFLOW__WEBSERVER__INSTANCE_NAME = "‼️‼️‼️‼️ PROD ‼️‼️‼️‼️"
   WEBAPP_URL                        = "https://quefairedemesdechets.ademe.fr"
 
-  airflow_scheduler_sandbox = "v1"
+  airflow_scheduler_sandbox = "v2"
 }
