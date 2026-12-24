@@ -13,7 +13,7 @@ resource "scaleway_container" "airflow_scheduler" {
   privacy             = "public"
   protocol            = "http1"
   local_storage_limit = 20480 # 20 GB
-  sandbox             = "v1"
+  sandbox             = var.airflow_scheduler_sandbox
   health_check {
     http {
       path = "/health"
@@ -29,6 +29,14 @@ resource "scaleway_container" "airflow_scheduler" {
     failure_threshold = 30
     interval          = "10s"
     timeout           = "1s"
+  }
+
+  # Scaleway gives up on a deployment after about 20 minutes. The provider's
+  # default (12m30s) fails the apply before that, so the CI step that waits for
+  # the container and redeploys it never runs.
+  timeouts {
+    create = "30m"
+    update = "30m"
   }
 
   environment_variables = {

@@ -34,7 +34,7 @@ USER root
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    libpq-dev python3-dev g++ git
+    libpq-dev g++ git
 
 USER ${AIRFLOW_UID:-50000}:0
 
@@ -84,10 +84,11 @@ FROM apache/airflow:slim-${AIRFLOW_VERSION}-python${PYTHON_VERSION} AS base
 
 USER root
 
-# The base image ships outdated Debian packages and docker CLI (Trivy)
+# The base image ships outdated Debian packages and docker CLI (Trivy).
+# status.d keeps the old versions, which Trivy would still report.
 RUN apt-get update \
     && apt-get upgrade -y \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* /var/lib/dpkg/status.d
 
 # The base image installs its own Airflow in a venv at /home/airflow/.local.
 # We never run it: our venv (/opt/airflow/.venv) comes first on PATH and holds
@@ -96,10 +97,8 @@ RUN apt-get update \
 # only references it when the container runs as root, to extend PYTHONPATH.
 RUN rm -rf /home/airflow/.local
 
-# Same for pip in the system Python (/usr/python): our venv has no pip and we
-# never call it, but its vendored SBOM (pip/_vendor/bom.cdx.json) lists outdated
-# certifi, msgpack, setuptools and urllib3, which fail the Trivy scan.
-RUN python3 -m pip uninstall --yes --root-user-action=ignore pip \
+# Same for the system pip: unused, and its vendored packages fail the Trivy scan.
+RUN apt-get purge -y python3-pip \
     && rm -f /usr/local/bin/pip /usr/local/bin/pip3*
 
 USER ${AIRFLOW_UID:-50000}:0
@@ -131,15 +130,17 @@ FROM base AS pipeline
 USER root
 
 # unzip for Airflow DAG
-# osm2pgsql: bookworm stable ships 1.8.0, too old for the OSM DAG. Bookworm
-# backports carries 2.x; we add the suite and pin only osm2pgsql to it, keeping
-# every other package on stable.
-RUN echo "deb http://deb.debian.org/debian bookworm-backports main" \
-        > /etc/apt/sources.list.d/bookworm-backports.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends \
-    curl gdal-bin jq unzip osm2pgsql/bookworm-backports \
-    && rm -rf /var/lib/apt/lists/*
+# gdal-bin and osm2pgsql are unpacked by hand: they depend on Debian's python3,
+# which conflicts with the Python of the base image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl jq unzip \
+    $(apt-cache depends gdal-bin osm2pgsql \
+        | awk '$1 == "Depends:" && $2 !~ /python/ {print $2}' | sort -u) \
+    && mkdir /tmp/debs && cd /tmp/debs \
+    && apt-get download gdal-bin osm2pgsql \
+    && for deb in *.deb; do dpkg-deb --extract "$deb" /; done \
+    && rm -rf /tmp/debs /var/lib/apt/lists/* \
+    && ogr2ogr --version && osm2pgsql --version
 
 USER ${AIRFLOW_UID:-50000}:0
 ENV LD_LIBRARY_PATH=/usr/lib
