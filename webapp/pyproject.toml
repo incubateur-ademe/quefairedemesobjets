@@ -14,7 +14,6 @@ dependencies = [
   "django-storages>=1.14.6,<2",
   "gunicorn>=27.0.1,<28",
   "opening-hours-py>=2.0.2,<3",
-  "orjson>=3.11.9,<4",
   "pillow>=12.3.0,<14",
   "psycopg",
   "python-decouple~=3.8",
