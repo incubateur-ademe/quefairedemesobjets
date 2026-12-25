@@ -255,7 +255,8 @@ dump-preprod:
 dump-prod-quiet:
 	bash scripts/infrastructure/backup-db.sh --quiet $(if $(filter true,$(USE_LATEST_BACKUP)),--latest)
 
-# Restore targets — all run psql/pg_restore inside Docker for version compatibility.
+# Restore targets — all run pg_restore inside Docker, in the version of the servers:
+# a newer one sends settings they do not know, and exits with an error.
 # The script handles extension creation before restore.
 # drop-schema-public / create-schema-public are defined once above.
 .SILENT:
@@ -265,7 +266,8 @@ load-prod-dump:
 	@DUMP_FILE=$$(find tmpbackup-prod -type f -name "*.custom" -print -quit); \
 	psql -d '$(DB_URL)' -f scripts/sql/create_extensions.sql && \
 	psql -d '$(DB_URL)' -f $(WAGTAIL_FRENCH_SQL) && \
-	pg_restore -d '$(DB_URL)' --schema=public --clean --if-exists --no-acl --no-owner --no-privileges --jobs=4 "$$DUMP_FILE"
+	docker compose run --rm --no-deps -T -v "$(CURDIR)/tmpbackup-prod:/tmpbackup-prod:ro" webapp-db \
+		pg_restore -d '$(DB_URL)' --schema=public --clean --if-exists --no-acl --no-owner --no-privileges --jobs=4 "/$$DUMP_FILE"
 
 .SILENT:
 .PHONY: load-dump-to-loc

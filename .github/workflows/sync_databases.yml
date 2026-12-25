@@ -33,6 +33,12 @@ jobs:
   sync_prod_to_preprod:
     name: 🔄 Sync production database to preprod
     runs-on: ubuntu-latest
+    # Same group and queue as the apply job of _deploy-webapp.yml: its
+    # migrations must not run on a database being restored.
+    concurrency:
+      group: webapp-db-preprod
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
