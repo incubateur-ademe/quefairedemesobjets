@@ -19,7 +19,6 @@ from qfdmo.views.autocomplete import (
     ReverseGeocodeBanView,
 )
 from qfdmo.views.carte import CarteConfigView, CarteSearchActeursView
-from qfdmo.views.configurator import AdvancedConfiguratorView, ConfiguratorView
 from qfdmo.views.formulaire import FormulaireSearchActeursView
 
 urlpatterns = [
@@ -96,12 +95,6 @@ urlpatterns = [
     ),
     path(
         "configurateur",
-        ConfiguratorView.as_view(),
-        name="iframe_configurator",
-    ),
-    path(
-        "iframe/configurateur",
-        AdvancedConfiguratorView.as_view(),
-        name="advanced_iframe_configurator",
+        RedirectView.as_view(url="/nos-outils/", permanent=True),
     ),
 ]

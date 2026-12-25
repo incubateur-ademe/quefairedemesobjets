@@ -1,35 +1,15 @@
 import itertools
 import json
 import logging
-from typing import List, Tuple, Union, cast
+from typing import List, Union, cast
 
 import requests
 from django.contrib.gis.geos import GEOSGeometry
 from django.core.cache import cache
-from rapidfuzz import fuzz, process
 
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://geo.api.gouv.fr"
-
-
-def formatted_epcis_list() -> List[str]:
-    formatted = [f"{nom} - {code}" for nom, code in epcis_from(["nom", "code"])]
-    return formatted
-
-
-def formatted_epcis_as_list_of_tuple() -> List[Tuple[str, str]]:
-    return [(item, item) for item in formatted_epcis_list()]
-
-
-def search_epci_code(query) -> List[str]:
-    results = process.extract(
-        query.lower(),
-        formatted_epcis_list(),
-        scorer=fuzz.WRatio,
-        limit=5,
-    )
-    return [match for match, score, index in results]
 
 
 def fetch_epci_codes() -> List[str]:
