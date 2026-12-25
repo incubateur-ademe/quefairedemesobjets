@@ -162,16 +162,9 @@
       "allowedVersions": "<1.16.12"
     },
     {
-      "description": "python-levenshtein 0.28 requires rapidfuzz >=4, which metricflow, a dependency of dbt-core, refuses: uv.lock cannot be resolved and every update of the group is blocked. Drop once metricflow accepts rapidfuzz 4.",
-      "matchManagers": ["pep621"],
+      "description": "0.28 needs rapidfuzz 4, which metricflow (dbt) refuses. Drop once it accepts it.",
       "matchPackageNames": ["python-levenshtein"],
       "allowedVersions": "<0.28"
-    },
-    {
-      "description": "Pinned to a commit of a fork without tags (tool.uv.sources in webapp/pyproject.toml): Renovate has no newer version to look up. Drop with the fork.",
-      "matchManagers": ["pep621"],
-      "matchDepNames": ["django-dsfr"],
-      "enabled": false
     }
   ]
 }
