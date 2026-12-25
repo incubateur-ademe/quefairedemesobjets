@@ -62,7 +62,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Assistant settings
 # ------------------
 ASSISTANT = {
-    "MATOMO_ID": decouple.config("ASSISTANT_MATOMO_ID", default=82, cast=int),
     "POSTHOG_KEY": decouple.config(
         "ASSISTANT_POSTHOG_KEY",
         default="phc_fSfhoWDOUxZdKWty16Z3XfRiAoWd1qdJK0N0z9kQHJr",  # pragma: allowlist secret  # noqa: E501
@@ -78,7 +77,6 @@ ASSISTANT = {
 # Carte settings
 # --------------
 CARTE = {
-    "MATOMO_ID": decouple.config("LVAO_MATOMO_ID", default=50, cast=int),
     "GOOGLE_SEARCH_CONSOLE": "google9dfbbc61adbe3888.html",
     "DECLARATION_ACCESSIBILITE_PAGE_ID": decouple.config(
         "CARTE_DECLARATION_ACCESSBILITE_PAGE_ID",
@@ -191,6 +189,8 @@ INSTALLED_APPS = [
     "django_lookbook",
     "djangoql",
     "django_tasks_db",
+    "identity",
+    "oauth2_provider",
     # Only for the export_openapi_schema management command
     "ninja",
 ]
@@ -310,8 +310,10 @@ if DEBUG:
     CORS_ALLOW_ALL_ORIGINS = DEBUG
 
 
+# Warnings are logged in production too: they reach the container logs, which
+# Grafana reads (errors alone left the webapp logs almost empty).
 LOGLEVEL = decouple.config(
-    "LOGLEVEL", default="info" if DEBUG else "error", cast=str
+    "LOGLEVEL", default="info" if DEBUG else "warning", cast=str
 ).upper()
 
 LOGGING = {
@@ -331,11 +333,13 @@ LOGGING = {
             "format": "{levelname} {message}",
             "style": "{",
         },
+        "json": {"()": "core.logging.JsonFormatter"},
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "default",
+            # JSON in production, read in Grafana; plain text locally.
+            "formatter": "default" if DEBUG else "json",
             "filters": ["hide_staticfiles"] if DEBUG else [],
         }
     },
@@ -480,7 +484,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-LOGIN_URL = "admin:login"
+# One login, the Wagtail (sites-conformes) one, followed by its second factor,
+# for the Wagtail and Django admins, /data/ and the OIDC provider.
+LOGIN_URL = "wagtailadmin_login"
 
 
 # Internationalization
@@ -582,6 +588,23 @@ STORAGES = {
         "BACKEND": "core.storage.ParcelManifestStaticFilesStorage",
     },
 }
+
+# Opt-in, as in sites-conformes: image renditions are stored public-read and served
+# unsigned, so their URLs never expire and browsers can cache them. Original images
+# and documents stay private and signed.
+if AWS_ACCESS_KEY_ID and decouple.config(
+    "S3_PUBLIC_RENDITIONS", cast=bool, default=False
+):
+    STORAGES["renditions"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "default_acl": "public-read",
+            "querystring_auth": False,
+            # A rendition keeps its name when its image file is replaced: one day.
+            "object_parameters": {"CacheControl": "public, max-age=86400"},
+        },
+    }
+    WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
 
 # Import / export settings
 # ------------------------
@@ -722,8 +745,10 @@ RELEASES_URL = "https://github.com/numerique-gouv/sites-conformes/releases"
 ADVERTISE_LATEST_VERSION = False
 WAGTAIL_ENABLE_UPDATE_CHECK = False
 SF_DISABLE_TUTORIALS = decouple.config("SF_DISABLE_TUTORIALS", default=False, cast=bool)
-# 2FA is offered to every editor; this makes it mandatory.
-WAGTAIL_2FA_REQUIRED = decouple.config("WAGTAIL_2FA_REQUIRED", default=False, cast=bool)
+# Second factor (TOTP) required of every Wagtail admin, staff or superuser on the
+# whole site, and before the OIDC provider issues a code. Turned off by the
+# local stack and the e2e tests.
+WAGTAIL_2FA_REQUIRED = decouple.config("WAGTAIL_2FA_REQUIRED", default=True, cast=bool)
 WAGTAIL_2FA_OTP_TOTP_NAME = WAGTAIL_SITE_NAME
 
 # Image model shipped by sites-conformes: its migrations depend on it.
@@ -732,6 +757,73 @@ WAGTAILIMAGES_IMAGE_MODEL = "sites_conformes_customimages.CustomImage"
 SF_CONTENTPAGE_MODEL = "qfdmd.ContentPage"
 WAGTAILIMAGES_EXTENSIONS = ["gif", "jpg", "jpeg", "png", "webp", "svg"]
 
+
+# OpenID Connect provider (django-oauth-toolkit), for Airflow and Metabase
+# ------------------------------------------------------------------------
+# Issuer BASE_URL + "/oidc", whatever the Host and scheme of the request: the
+# endpoints in the discovery document are built from it too.
+OIDC_ISSUER = f"{BASE_URL.rstrip('/')}/oidc"
+# RSA key that signs the id_tokens (PEM, PKCS#8), and the previous one while a
+# rotation is under way: still published, so tokens it signed stay valid. See
+# docs/how-to/infrastructure/oidc-provider.md. Newlines may be written "\n".
+OIDC_RSA_PRIVATE_KEY = decouple.config("OIDC_RSA_PRIVATE_KEY", default="").replace(
+    "\\n", "\n"
+)
+OIDC_RSA_PRIVATE_KEY_PREVIOUS = decouple.config(
+    "OIDC_RSA_PRIVATE_KEY_PREVIOUS", default=""
+).replace("\\n", "\n")
+if not OIDC_RSA_PRIVATE_KEY and DEBUG:
+    # A throwaway key, new at each start: set OIDC_RSA_PRIVATE_KEY to keep the
+    # tokens of the local clients across restarts.
+    from jwcrypto.jwk import JWK
+
+    OIDC_RSA_PRIVATE_KEY = (
+        JWK.generate(kty="RSA", size=2048)
+        .export_to_pem(private_key=True, password=None)
+        .decode()
+    )
+
+OAUTH2_PROVIDER = {
+    # Without a key the OIDC endpoints answer 404: an environment can deploy
+    # before its key is set.
+    "OIDC_ENABLED": bool(OIDC_RSA_PRIVATE_KEY),
+    "OIDC_ISS_ENDPOINT": OIDC_ISSUER,
+    "OIDC_RSA_PRIVATE_KEY": OIDC_RSA_PRIVATE_KEY,
+    "OIDC_RSA_PRIVATE_KEYS_INACTIVE": [
+        key for key in [OIDC_RSA_PRIVATE_KEY_PREVIOUS] if key
+    ],
+    "OAUTH2_VALIDATOR_CLASS": "identity.oidc.ClaimsValidator",
+    "SCOPES": {
+        "openid": "OpenID Connect",
+        "email": "Adresse e-mail",
+        "profile": "Nom et identifiant",
+        "groups": "Groupes",
+    },
+    "DEFAULT_SCOPES": ["openid"],
+    # Authorization code with PKCE S256 only.
+    "PKCE_REQUIRED": True,
+    "OIDC_RESPONSE_TYPES_SUPPORTED": ["code"],
+    "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
+    "COMPLIANT_BCP_RFC9700_IMPLICIT_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_PASSWORD_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_ACCESS_TOKEN_TRANSPORT": True,
+    "OIDC_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": [
+        "client_secret_basic",
+        "client_secret_post",
+    ],
+    # Metabase (oauth2-proxy) refreshes every 5 minutes and keeps its cookie
+    # 12 hours. Refresh tokens rotate; the grace period lets parallel refreshes
+    # of the same token succeed.
+    "ACCESS_TOKEN_EXPIRE_SECONDS": 600,
+    "ID_TOKEN_EXPIRE_SECONDS": 600,
+    "REFRESH_TOKEN_EXPIRE_SECONDS": 24 * 3600,
+    "ROTATE_REFRESH_TOKEN": True,
+    "REFRESH_TOKEN_GRACE_PERIOD_SECONDS": 120,
+    "AUTHORIZATION_CODE_EXPIRE_SECONDS": 60,
+    "OIDC_RP_INITIATED_LOGOUT_ENABLED": True,
+    # No confirmation page when the client sends a valid id_token_hint.
+    "OIDC_RP_INITIATED_LOGOUT_ALWAYS_PROMPT": False,
+}
 
 STATICFILES_FINDERS = [
     "django.contrib.staticfiles.finders.FileSystemFinder",

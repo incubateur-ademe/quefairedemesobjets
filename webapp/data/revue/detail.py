@@ -3,7 +3,8 @@ tab and the identifiers of the Annuaire Entreprises tab."""
 
 from data.models.suggestion import SuggestionGroupe
 from data.revue.annuaire import identifiants, target_identifiants
-from data.revue.lignes import ACTEUR, serialize_groupe
+from data.revue.cluster import cluster_points
+from data.revue.lignes import ACTEUR, ligne_key, serialize_groupe
 from data.revue.policies import PARENT, REVISION, ReviewPolicy
 from data.revue.services import can_create_localisation
 from qfdmo.models.acteur import DisplayedActeur
@@ -30,7 +31,7 @@ def _point(key: str, lat, lng, draggable: bool = False) -> dict | None:
             "longitude": float(lng),
             "draggable": draggable,
         }
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -95,11 +96,29 @@ def localisation(
     }
 
 
+def cluster_localisation(groupe: SuggestionGroupe, serialized: dict) -> dict:
+    """Map of a cluster: its acteurs by role; the parent is draggable to edit its
+    suggested localisation, saved on its (latitude, longitude) ligne."""
+    key = ligne_key(groupe.id, LATLONG, groupe.parent_revision_acteur_id or "")
+    return {
+        "points": [],
+        "cluster_points": cluster_points(groupe),
+        "ligne": (
+            key if any(ligne["key"] == key for ligne in serialized["lignes"]) else None
+        ),
+        "creer_correction": False,
+    }
+
+
 def serialize_groupe_detail(groupe: SuggestionGroupe, policy: ReviewPolicy) -> dict:
     serialized = serialize_groupe(groupe, policy)
     return {
         **serialized,
-        "localisation": localisation(groupe, serialized, policy),
+        "localisation": (
+            cluster_localisation(groupe, serialized)
+            if policy.cluster
+            else localisation(groupe, serialized, policy)
+        ),
         # With the identifiers of the acteurs of the lignes (first column)
         "annuaire": target_identifiants(
             serialized["lignes"], identifiants(groupe, _displayed_acteur(groupe))

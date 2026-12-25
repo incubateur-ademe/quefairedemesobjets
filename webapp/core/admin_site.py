@@ -7,6 +7,17 @@ class QfdmoAdminSite(AdminSite):
     """Default admin site, with extra entries pointing to screens that live
     outside Django admin (e.g. the suggestions review screen)."""
 
+    def login(self, request, extra_context=None):
+        # No login form of its own: everyone logs in through the Wagtail
+        # (sites-conformes) one, followed by its second factor. Imported here:
+        # this module is loaded with the app registry.
+        from django.contrib.auth.views import redirect_to_login
+
+        next_url = request.GET.get("next") or reverse(
+            "admin:index", current_app=self.name
+        )
+        return redirect_to_login(next_url)
+
     def get_app_list(self, request, app_label=None):
         app_list = super().get_app_list(request, app_label)
         if app_label is None and request.user.is_superuser:

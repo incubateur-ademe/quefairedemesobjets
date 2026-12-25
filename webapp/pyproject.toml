@@ -2,10 +2,10 @@
 name = "webapp-quefairedemesobjetsetdechets"
 version = "9.5.0"
 description = "Django app - Que faire de mes objets et dechets"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.14,<3.15"
 license = "MIT"
 dependencies = [
-  "boto3<1.44",
+  "boto3<1.46",
   "dj-database-url>=3.0.1,<4",
   "django>6.0.7",
   "django-extensions~=4.1",
@@ -14,7 +14,6 @@ dependencies = [
   "django-storages>=1.14.6,<2",
   "gunicorn>=27.0.1,<28",
   "opening-hours-py>=2.0.2,<3",
-  "orjson>=3.11.9,<4",
   "pillow>=12.3.0,<14",
   "psycopg",
   "python-decouple~=3.8",
@@ -27,7 +26,6 @@ dependencies = [
   "django-cors-headers>=4.6.0,<5",
   "django-colorfield>=0.14.0,<0.15",
   "django-dsfr>=3,<4",
-  "rapidfuzz>=3.14.5,<4",
   "diff-match-patch>=20241021,<20241022",
   "django-lookbook>=1.0.2,<2",
   "djangoql>=0.18.1",
@@ -37,10 +35,11 @@ dependencies = [
   "wagtail-honeypot>=1.3.0",
   "sites-conformes==4.4.0",
   "bern>=2026.11.19.3",
-  "wagtail==8.1.1",
+  "wagtail>=8.1.1,<8.2",
   "modelsearch>=1.1.1",
   "wagtailmenus>=4.0.7",
   "django-tasks-db>=0.12.0",
+  "django-oauth-toolkit>=3.4.2,<4",
 ]
 
 [build-system]
@@ -52,6 +51,7 @@ packages = [
   "core",
   "data",
   "dsfr_hacks",
+  "identity",
   "infotri",
   "qfdmd",
   "qfdmo",
@@ -110,7 +110,7 @@ exclude = [
 ]
 
 line-length = 88
-target-version = "py312"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F"]

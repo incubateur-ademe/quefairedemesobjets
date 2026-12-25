@@ -43,6 +43,13 @@ check "env -i: NGINX_DISABLE_CACHE of the container ignored" "status=200 cache=H
   "$(get gateway site.test /)"
 check "admin: public X-Forwarded-Host" "host=$NATIVE sni=$NATIVE xfh=site.test" \
   "$(get gateway site.test /admin/)"
+get gateway site.test /cms/pages/ > /dev/null
+check "cms: never cached, like the admin" "status=200 cache= " \
+  "$(get gateway site.test /cms/pages/)"
+check "cms: public X-Forwarded-Host" "host=$NATIVE sni=$NATIVE xfh=site.test" \
+  "$(get gateway site.test /cms/pages/)"
+# 35 s: above the timeout of the public pages, below the one of the back offices
+check "cms: a slow preview is not cut" "status=200" "$(get gateway site.test /cms/slow)"
 get gateway site.test /static/app.css > /dev/null
 check "static: cached" "status=200 cache=HIT" "$(get gateway site.test /static/app.css)"
 get gateway site.test /static/missing.css > /dev/null
@@ -75,7 +82,9 @@ check "WAF: unknown host, default server" "status=404" "$(waf unknown.test /)"
 check "WAF: without X-Forwarded-Host, refused" "status=421" \
   "$(get gateway "$ENDPOINT" / -H "X-Auth-Token: cle-du-waf")"
 check "WAF: an endpoint as X-Forwarded-Host, refused (no loop)" "status=421" "$(waf "$ENDPOINT" /)"
-check "WAF: 2 MB upload to the admin goes through" "status=200" \
-  "$(compose exec -T gateway sh -c "head -c 2000000 /dev/zero | curl -s -o /dev/null -w 'status=%{http_code}' \
-    -H 'Host: $ENDPOINT' -H 'X-Forwarded-Host: site.test' --data-binary @- http://127.0.0.1:8080/admin/import")"
+for path in /admin/import /cms/images/add/; do
+  check "WAF: 2 MB upload to $path goes through" "status=200" \
+    "$(compose exec -T gateway sh -c "head -c 2000000 /dev/zero | curl -s -o /dev/null -w 'status=%{http_code}' \
+      -H 'Host: $ENDPOINT' -H 'X-Forwarded-Host: site.test' --data-binary @- http://127.0.0.1:8080$path")"
+done
 exit $fail

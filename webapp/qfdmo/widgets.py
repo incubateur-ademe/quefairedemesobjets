@@ -1,7 +1,5 @@
-import shortuuid
 from django import forms
 from django.contrib.gis import forms as gis_forms
-from django.forms import widgets
 
 from core.widgets import NextAutocompleteInput
 
@@ -30,25 +28,6 @@ class CarteAddressAutocompleteInput(NextAutocompleteInput):
     display_value = True
 
 
-class RangeInput(widgets.NumberInput):
-    template_name = "ui/forms/widgets/range_input.html"
-    input_type = "range"
-
-
-class GenericAutoCompleteInput(widgets.SelectMultiple):
-    template_name = "ui/forms/widgets/generic_autocomplete.html"
-
-    def __init__(self, attrs=None, extra_attrs=None):
-        super().__init__(attrs)
-        self.extra_attrs = extra_attrs
-
-    def get_context(self, name, value, attrs):
-        context = super().get_context(name, value, attrs)
-        context["hidden_template_name"] = widgets.SelectMultiple.template_name
-        context["extra_attrs"] = self.extra_attrs
-        return context
-
-
 class AutoCompleteInput(forms.TextInput):
     # TODO: support an initial queryset that controls
     # the search view.
@@ -66,47 +45,6 @@ class AutoCompleteInput(forms.TextInput):
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
         context["widget"]["data_controller"] = self.data_controller
-        return context
-
-
-class SegmentedControlSelect(forms.RadioSelect):
-    template_name = "ui/forms/widgets/segmented_control.html"
-    option_template_name = "ui/forms/widgets/segmented_control_option.html"
-
-    def __init__(self, attrs=None, fieldset_attrs=None, **kwargs):
-        super().__init__(attrs, **kwargs)
-        self.fieldset_attrs = {} if fieldset_attrs is None else fieldset_attrs.copy()
-
-    def get_context(self, name, value, attrs):
-        context = super().get_context(name, value, attrs)
-        context["widget"]["fieldset_attrs"] = self.fieldset_attrs
-        # context["widget"]["fieldset_attrs"] = self.build_attrs(self.fieldset_attrs)
-        return context
-
-
-class DSFRCheckboxSelectMultiple(forms.CheckboxSelectMultiple):
-    template_name = "ui/forms/widgets/dsfr_checkbox_select.html"
-    option_template_name = "ui/forms/widgets/dsfr_checkbox_option.html"
-
-    # TODO: refacto forms
-    # The method below has been written to bypass a limitation of the
-    # current django forms implementation in SearchActeursView.
-    # As this view manually set initial values based on hardcoded strings
-    # and query params, this view does not support prefix.
-    #
-    # To prevent addressing a potentially breaking refactoring, we generate
-    # a unique ID on the fly that we render in the forms so that several forms
-    # with the same field present on the page works as expected.
-    # https://docs.djangoproject.com/en/5.2/ref/forms/api/#django.forms.Form.prefix
-    #
-    # Once SearchActeursView supports prefix, this method could be dropped.
-    def get_context(self, name, value, attrs):
-        if attrs is None:
-            attrs = {}
-
-        attrs["id"] = f"{shortuuid.uuid()}-{name}"
-
-        context = super().get_context(name, value, attrs)
         return context
 
 

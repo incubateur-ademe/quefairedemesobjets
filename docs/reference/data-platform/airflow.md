@@ -4,13 +4,82 @@
 
 ## Configuration runtime
 
-- **Version** : `apache/airflow:slim-<version>-python3.12` (3 containers Scaleway : webserver `:8080`, scheduler avec dbt, dag-processor avec nginx healthcheck).
+- **Version** : `apache/airflow:slim-<version>-python3.14` (3 containers Scaleway : webserver `:8080`, scheduler avec dbt, dag-processor avec nginx healthcheck).
 - **Executor** : `LocalExecutor` (single-node).
 - **Auth manager** : **FAB** (`FabAuthManager`). Backends API : `basic_auth` + `session`. **JWT** pour les échanges internes (`AIRFLOW__API_AUTH__JWT_SECRET`).
 - **Compte admin** : créé au premier démarrage du webserver via `_AIRFLOW_WWW_USER_USERNAME / _PASSWORD / _EMAIL`.
+- **Connexion à l'UI** : mot de passe (`AUTH_DB`) par défaut, OpenID Connect via la webapp Django quand ses variables sont définies, cf. [UI login through the webapp](#ui-login-through-the-webapp-openid-connect).
 - **Intégration Django** : les DAGs importent les modèles Django via le package éditable `webapp-quefairedemesobjetsetdechets` et `utils.django.django_setup_full()` (settings `settings.airflow`).
 - **Métadonnées** : base PostgreSQL `airflow` sur l'instance `lvao-{env}-warehouse`, nettoyée quotidiennement par le DAG `airflow_cleanup_db`.
 - **Logs distants** : `AIRFLOW__LOGGING__REMOTE_LOGGING=true` vers le bucket S3 `lvao-{env}-airflow`.
+
+## UI login through the webapp (OpenID Connect)
+
+The UI can log in through the Django webapp, which acts as the OpenID Connect provider of the project (password and mandatory TOTP 2FA are handled there; ProConnect, later, plugs into the webapp, not into Airflow). It is a toggle: without its variables, the UI keeps the password login (`AUTH_DB`) and nothing changes.
+
+### How it works
+
+- `data-platform/config/webserver_config.py` is the Flask-AppBuilder (FAB) configuration, read through `AIRFLOW__FAB__CONFIG_FILE` (set in `data-platform/Dockerfile`). Airflow puts `$AIRFLOW_HOME/config` on `sys.path`, so it imports its helpers from `data-platform/config/oidc_security.py`.
+- With the variables set: `AUTH_TYPE = AUTH_OAUTH`, one provider `django` configured from the discovery URL `<webapp>/oidc/.well-known/openid-configuration` (issuer `<webapp>/oidc`). Authorization code flow with PKCE (`S256`), client authentication `client_secret_post`, scopes `openid email profile groups`. Authlib validates the `id_token` (RS256 against the JWKS of the webapp, `iss`, `aud`, `nonce`); the user and their groups are read from its claims.
+- The callback URL is built from `AIRFLOW__API__BASE_URL` when it is set (Scaleway), from the request otherwise (local).
+- User fields: username `django_<sub>` (`sub` is the Django user pk), email, first name (`given_name`), last name (`family_name`). The username comes from `sub`, not from the email: changing an email in Django does not create a second Airflow account, and an OIDC user cannot collide with a local password account. The account is created at the first login. If an Airflow account (a password account from before OIDC) already has the same email, it is renamed `django_<sub>` and reused (never another `django_*` account): FAB requires unique emails, so creating a second account would fail with "Invalid login".
+- Roles come from the Django groups (`groups` claim), synced at each login (`AUTH_ROLES_SYNC_AT_LOGIN = True`, the webapp is the source of truth):
+
+  | Django group     | Airflow role |
+  | ---------------- | ------------ |
+  | `airflow-admin`  | `Admin`      |
+  | `airflow-op`     | `Op`         |
+  | `airflow-viewer` | `Viewer`     |
+
+  FAB also adds the registration role `Public`, which has no permission. A user in none of these groups is refused at login (_Invalid login_), with a warning in the webserver logs, and no Airflow account is created. Refusing rather than letting them in with `Public` only keeps accounts without access out of the database, and locks out, at their next login, a user whose groups were removed. A session already open stays valid until it expires.
+
+- A role granted by hand in the Airflow UI is overwritten at the next login: manage the access in the Django groups.
+- While the OIDC login is on, the login page only offers it: the bootstrap admin and the other password accounts cannot log in through the UI, and `POST /auth/token` with a username and password answers 401.
+- FAB requires a unique email: a Django user whose email is already used by another Airflow account (e.g. the bootstrap admin, `_AIRFLOW_WWW_USER_EMAIL`) cannot be registered; change or delete the old account.
+
+### Variables
+
+| Variable                     | Where (Scaleway)                                                                        | Value                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `AIRFLOW_OIDC_CLIENT_ID`     | secret of the `airflow_containers` stack, secret env var                                | client id of Airflow at the webapp                   |
+| `AIRFLOW_OIDC_CLIENT_SECRET` | secret of the `airflow_containers` stack, secret env var                                | client secret of Airflow at the webapp               |
+| `AIRFLOW_OIDC_DISCOVERY_URL` | built by the module from `WEBAPP_URL`, set only when the client id or the secret is set | `<WEBAPP_URL>/oidc/.well-known/openid-configuration` |
+
+The login switches to OIDC only when the three are set. With only some of them, the webserver logs an error and keeps the password login.
+
+Callback URLs to register for the Airflow client in the webapp: `http://localhost:8080/auth/oauth-authorized/django`, `https://airflow.preprod.quefairedemesobjets.ademe.fr/auth/oauth-authorized/django`, `https://airflow.quefairedemesobjets.ademe.fr/auth/oauth-authorized/django`.
+
+### Enable it on an environment
+
+1. Create the Airflow client in the webapp of the environment and the groups `airflow-admin`, `airflow-op`, `airflow-viewer`; add the users to them.
+2. Add the client id and secret to the secret of the stack (`make -C infrastructure secrets-show ENV=preprod STACK=airflow_containers > secrets.json`, edit, `make -C infrastructure secrets-push ENV=preprod STACK=airflow_containers FILE=secrets.json`). The keys are listed in `secrets.example.json`: a push needs them all, empty if unused.
+3. Apply the `airflow_containers` stack: the webserver restarts with the OIDC login.
+
+### Test locally
+
+The browser and the Airflow containers must see the same issuer, `http://quefairedemesdechets.localhost/oidc`. The browser reaches it through the `proxy` service (nginx, port 80). The containers reach it through the same service too: in `docker-compose.yml`, `proxy` has the network alias `quefairedemesdechets.localhost` (`BASE_DOMAIN`), so the back-channel calls of the webserver (discovery, token, JWKS) resolve to nginx on the Compose network.
+
+1. Create the Airflow client in the local webapp, with the callback URL `http://localhost:8080/auth/oauth-authorized/django`, and put your user in `airflow-admin`.
+2. In the root `.env`:
+
+   ```sh
+   AIRFLOW_OIDC_CLIENT_ID=...
+   AIRFLOW_OIDC_CLIENT_SECRET=...
+   AIRFLOW_OIDC_DISCOVERY_URL=http://quefairedemesdechets.localhost/oidc/.well-known/openid-configuration
+   ```
+
+3. `make up` (webapp and proxy) and `make run-airflow`, open <http://localhost:8080>, click _django_.
+4. Check the back channel from the webserver: `docker compose exec airflow-webserver curl -s http://quefairedemesdechets.localhost/oidc/.well-known/openid-configuration`.
+
+### First admin and break-glass
+
+- First admin: add yourself to the `airflow-admin` group in the Django admin of the environment, then log in to Airflow.
+- Break-glass (webapp down, OIDC broken): empty `AIRFLOW_OIDC_CLIENT_ID` (or the secret) in the secret of the stack and apply: the webserver restarts with the password login and the bootstrap admin (`_AIRFLOW_WWW_USER_USERNAME` / `_PASSWORD`). Users created through OIDC stay in the database, without a password.
+- The `airflow users` CLI keeps working whatever the login.
+
+### Known limits
+
+- Logout is local: the Airflow 3 UI calls the FastAPI route `/auth/logout` of the FAB auth manager, which deletes the Airflow cookies without going through the Flask views. The webapp session is not ended, so clicking _django_ again logs in without asking anything while it lasts. The webapp supports RP-initiated logout (`end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`), but using it needs a custom auth manager overriding `get_url_logout`: follow-up.
 
 ## Vue d'ensemble des DAGs
 

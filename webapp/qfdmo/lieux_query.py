@@ -80,7 +80,7 @@ class LieuxQuery(Schema):
                 for corner in ("southWest", "northEast")
                 for axis in ("lng", "lat")
             )
-        except (ValueError, KeyError, TypeError):
+        except ValueError, KeyError, TypeError:
             raise ValueError("unreadable bbox")
         for value, bound in ((west, 180), (south, 90), (east, 180), (north, 90)):
             if not math.isfinite(value) or abs(value) > bound:

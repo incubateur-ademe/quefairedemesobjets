@@ -1,0 +1,84 @@
+# Metabase behind oauth2-proxy (OIDC gate, the Django webapp as provider), see
+# metabase/metabase.Dockerfile.
+# Not part of the deployments: the metabase_containers stack is applied by
+# hand, with the tag printed here as oidc_gate_image_tag.
+name: 🐳 Docker image for Metabase behind the OIDC gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Tag to push. Empty: <Metabase version>-<short commit sha>"
+        required: false
+        type: string
+      environment:
+        required: true
+        type: string
+        default: prod
+  workflow_call:
+    inputs:
+      image_tag:
+        required: false
+        type: string
+      environment:
+        required: true
+        type: string
+    outputs:
+      image_tag:
+        description: "The tag pushed"
+        value: ${{ jobs.build-and-push-image.outputs.image_tag }}
+
+env:
+  SCALEWAY_REGISTRY: rg.fr-par.scw.cloud
+  SCALEWAY_NAMESPACE: ns-qfdmo
+
+jobs:
+  build-and-push-image:
+    name: 🐳 Build and push Metabase OIDC gate Docker image
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    outputs:
+      image_tag: ${{ steps.tag.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Metabase version is written once, in the Dockerfile
+      - name: Image tag
+        id: tag
+        env:
+          IMAGE_TAG_INPUT: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          TAG="$IMAGE_TAG_INPUT"
+          if [[ -z "$TAG" ]]; then
+            VERSION=$(sed -n 's/^ARG METABASE_VERSION=//p' metabase/metabase.Dockerfile)
+            TAG="${VERSION}-${GITHUB_SHA::7}"
+          fi
+          echo "image_tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Metabase image::$SCALEWAY_REGISTRY/$SCALEWAY_NAMESPACE/metabase-oidc:$TAG"
+
+      - name: "[🟣 Scaleway] Log in to the Scaleway Container registry"
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ${{ env.SCALEWAY_REGISTRY }}
+          username: nologin
+          password: ${{ secrets.SCW_SECRET_KEY }}
+
+      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e
+
+      - name: "[🟣 Scaleway] Build and push Metabase OIDC gate Docker image"
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: metabase
+          file: metabase/metabase.Dockerfile
+          platforms: linux/amd64
+          cache-from: type=gha,scope=metabase-oidc
+          cache-to: type=gha,scope=metabase-oidc,mode=max
+          push: true
+          tags: ${{ env.SCALEWAY_REGISTRY }}/${{ env.SCALEWAY_NAMESPACE }}/metabase-oidc:${{ steps.tag.outputs.image_tag }}
+
+permissions:
+  contents: read

@@ -80,8 +80,8 @@ The Scaleway key of the `preprod` and `prod` GitHub environments needs, on the p
 The webapp and its django-tasks worker run as Scaleway containers (stack `webapp_container`). `cd.yml` (on `preprod`) and `deploy.yml` (on `prod`) deploy them through [\_deploy-webapp.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/_deploy-webapp.yml). The **🟣 Deploy webapp to Scaleway** workflow ([deploy-webapp-scaleway.yml](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/.github/workflows/deploy-webapp-scaleway.yml)) does the same by hand, on `preprod` or `prod`:
 
 1. the webapp image is built and pushed;
-2. the stack is planned with the new image tag;
-3. `bin/post_deploy` (migrations) runs from the new image, with the environment the stack gives the container ([post_deploy.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/post_deploy.sh)). If it fails, nothing is applied and the running version is untouched;
+2. `bin/post_deploy` (migrations) runs from the new image in the stack's private `manage` container, with the environment the webapp gets ([post_deploy.sh](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/scripts/infrastructure/post_deploy.sh)). Only that container is applied first, then `POST /run` runs `bin/post_deploy` ([manage_server.py](https://github.com/incubateur-ademe/quefairedemesobjets/blob/main/webapp/bin/manage_server.py)). If it fails, the webapp and worker are untouched. Its stdout is in the job log, its stderr in Cockpit (an error can quote a row). A private container and not a Serverless Job: Jobs cannot join a Private Network. To run it again by hand, with the image the stack last applied: `make -C infrastructure manage-run ENV=<env>`;
+3. the stack is planned with the new image tag;
 4. the plan is applied, which rolls the new image out;
 5. the gateway stack is applied with the image it already runs. It carries the webapp image as `WEBAPP_RELEASE`, so its instances are recreated and their cache starts empty.
 
@@ -122,6 +122,13 @@ When a release is published on GitHub (event `published`), the **🌞 Release to
 
 The tagged version of the code is deployed to the `prod` environment. Airflow images built for `preprod` on the same commit are tagged with the version number instead of being built again. If one is missing, for example because of the registry cleanup, all of them are built.
 
+Each production deploy of the webapp (`_deploy-webapp.yml`, also run by `deploy-webapp-scaleway.yml`):
+
+1. **Backs the database up** (`.github/scripts/scw-db-backup.sh`, database `webapp` of `lvao-prod-webapp`), before `bin/post_deploy` and its migrations. The automatic backups are daily: this one is the state just before the migrations. It takes about 3 minutes and expires after 14 days. If it fails, the deploy stops before touching the database.
+2. Runs `bin/post_deploy`, then rolls the containers out and purges the gateway cache.
+3. **Smoke-tests production** through its public hostname (`.github/security/smoke.sh`, checks in `.github/security.json`): `/healthz/`, the home page, a random page of `sitemap-pages.xml`, the Wagtail login form, a 404, and no Django error page. `make smoke` runs them from a laptop.
+4. **Posts on Discord** (`SECURITY_WEBHOOK_URL`) when any of these steps fails.
+
 ### Deploy workflow flow
 
 ```mermaid
@@ -150,12 +157,16 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)
 
+The restore and the webapp deployments to `preprod` never overlap: they queue in the `webapp-db-preprod` concurrency group. A deployment started during a sync waits for it to finish, about 30 minutes, then runs its migrations.
+
 ### Renovate
 
 The `renovate.json` file configures automatic dependency updates, opened by the
 [Renovate](https://github.com/apps/renovate) GitHub App, hosted by Mend.
 
-**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 7 days old
+**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 3 days old (7 days for npm, where most supply-chain attacks land). Security updates (`vulnerabilityAlerts`) come at any time, without a minimum age, labelled `dépendances` and `sécurité`.
+
+GitHub Actions are pinned by commit SHA, with the version in a comment (`helpers:pinGitHubActionDigests`).
 
 **Managers**:
 

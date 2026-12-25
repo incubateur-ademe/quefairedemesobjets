@@ -88,7 +88,7 @@ def _commentaires_ajouter(existing: str | None, added: str) -> str:
         existing_data = json.loads(existing)
         if not isinstance(existing_data, list):
             raise NotImplementedError("Cas de commentaires JSON non-liste pas prévu")
-    except (json.JSONDecodeError, ValueError):
+    except json.JSONDecodeError, ValueError:
         existing_data = [{"message": existing}]
     existing_data.append({"message": added})
     return json.dumps(existing_data)

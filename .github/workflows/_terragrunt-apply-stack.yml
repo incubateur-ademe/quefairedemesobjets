@@ -21,10 +21,20 @@ on:
         required: false
         default: ""
       post_deploy:
-        description: "Run bin/post_deploy from the stack's image, between the plan and the apply (webapp only)"
+        description: "Run bin/post_deploy from the stack's image, in its private manage container, before the plan (webapp only)"
         type: boolean
         required: false
         default: false
+      start_timeout_seconds:
+        description: "How long to wait for each container to be ready"
+        type: number
+        required: false
+        default: 360
+      redeploys:
+        description: "How many times to redeploy a container that is not ready in time"
+        type: number
+        required: false
+        default: 0
 
 jobs:
   apply:
@@ -44,7 +54,7 @@ jobs:
       SCW_DEFAULT_REGION: fr-par
       TG_NON_INTERACTIVE: "true"
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-terragrunt
 
@@ -65,17 +75,29 @@ jobs:
           fi
           echo "IMAGE_TAG=$TAG" >>"$GITHUB_ENV"
 
-      - name: Terragrunt plan
-        run: terragrunt plan -out="$RUNNER_TEMP/tfplan"
+      # The automatic backups are daily: this one is the state just before the
+      # migrations, to restore if one goes wrong. No backup, no deploy. It
+      # expires after 14 days. About 3 minutes for the production database.
+      - name: Back the database up
+        if: inputs.post_deploy && inputs.environment == 'prod'
+        run: '"$GITHUB_WORKSPACE/.github/scripts/scw-db-backup.sh" lvao-prod-webapp webapp "before-deploy-${GITHUB_SHA::12}" # module database, infrastructure/environments/prod'
 
-      - name: Run bin/post_deploy in the new image
+      # Before the plan: it applies the manage container, which would make a
+      # saved plan stale.
+      - name: Run bin/post_deploy in the new image (manage container)
         if: inputs.post_deploy
         run: "$GITHUB_WORKSPACE/scripts/infrastructure/post_deploy.sh"
+
+      - name: Terragrunt plan
+        run: terragrunt plan -out="$RUNNER_TEMP/tfplan"
 
       - name: Terragrunt apply
         run: terragrunt apply "$RUNNER_TEMP/tfplan"
 
       - name: Wait for the containers to be ready
+        env:
+          START_TIMEOUT_SECONDS: ${{ inputs.start_timeout_seconds }}
+          REDEPLOYS: ${{ inputs.redeploys }}
         run: |
           set -euo pipefail
           IDS=$(terragrunt output -json | jq -er '[to_entries[] | select(.key | endswith("container_id")) | .value.value] | join(" ")')

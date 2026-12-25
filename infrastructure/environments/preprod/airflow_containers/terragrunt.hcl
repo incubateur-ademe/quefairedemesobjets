@@ -9,4 +9,6 @@ include "stack" {
 inputs = {
   AIRFLOW__WEBSERVER__INSTANCE_NAME = "✅✅✅✅ PREPROD ✅✅✅✅"
   WEBAPP_URL                        = "https://quefairedemesdechets.incubateur.ademe.dev"
+
+  airflow_scheduler_sandbox = "v2"
 }

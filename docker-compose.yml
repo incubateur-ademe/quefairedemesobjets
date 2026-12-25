@@ -28,9 +28,16 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-webserver:8080/execution/
     # Project classes (Pydantic configs…) pushed to XCom; Airflow 3 handles
     # DataFrames, BaseModel and numpy types natively
-    AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP: 'airflow\..* acteurs\..* clone\..* cluster\..* crawl\..* enrich\..* shared\..* sources\..* stats\..* suggestions\..* tools\..* utils\..*'
+    AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP: 'airflow\..* acteurs\..* clone\..* cluster\..* crawl\..* enrich\..* osm\..* ml_deduplication\..* shared\..* sources\..* stats\..* suggestions\..* tools\..* utils\..*'
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-local-development-only} # pragma: allowlist secret
+    # UI login through the webapp (OpenID provider), off while empty (password
+    # login). Set the client in the root .env, cf.
+    # docs/reference/data-platform/airflow.md. The discovery URL goes through the
+    # proxy, reached under the public name of the webapp (alias below)
+    AIRFLOW_OIDC_CLIENT_ID: ${AIRFLOW_OIDC_CLIENT_ID:-}
+    AIRFLOW_OIDC_CLIENT_SECRET: ${AIRFLOW_OIDC_CLIENT_SECRET:-}
+    AIRFLOW_OIDC_DISCOVERY_URL: ${AIRFLOW_OIDC_DISCOVERY_URL:-}
     # Widens the dialogs (trigger DAG…) to 95% of the screen
     AIRFLOW__API__THEME: '{"globalCss":{"[data-scope=\"dialog\"][data-part=\"content\"]":{"max-width":"95vw !important"}}}'
     AIRFLOW__API__WORKERS: "2"
@@ -51,6 +58,8 @@ x-airflow-common: &airflow-common
     DB_WAREHOUSE: ${DB_WAREHOUSE:-postgres://warehouse:warehouse@warehouse-db:5432/warehouse} # pragma: allowlist secret
     # API calls from the DAGs (acteur model metadata when parsing them)
     WEBAPP_URL: http://webapp:8000
+    # Django settings conf (needed to use Django Models in DAGs)
+    DJANGO_SETTINGS_MODULE: settings.airflow
     # dbt
     POSTGRES_HOST: warehouse-db
     POSTGRES_PORT: "5432"
@@ -112,6 +121,9 @@ x-webapp-common: &webapp-common
     DEBUG: ${DEBUG:-True}
     WITH_DJANGO_DEBUG_TOOLBAR: ${WITH_DJANGO_DEBUG_TOOLBAR:-True}
     BASE_URL: ${BASE_URL:-http://quefairedemesdechets.localhost}
+    # Second factor of the back-office and of the OIDC provider: set
+    # WAGTAIL_2FA_REQUIRED=True in .env to try it locally.
+    WAGTAIL_2FA_REQUIRED: ${WAGTAIL_2FA_REQUIRED:-False}
     # gunicorn: the upstream name nginx sends as Host for iframe.js and carte.js
     ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,webapp,gunicorn,host.docker.internal}
     DATABASE_URL: ${DATABASE_URL:-postgres://webapp:webapp@webapp-db:5432/webapp} # pragma: allowlist secret
@@ -188,6 +200,13 @@ services:
       - DEBUG=${DEBUG:-True}
       - NGINX_DISABLE_CACHE=${NGINX_DISABLE_CACHE:-0}
       - UPSTREAM_HOST=webapp:8000
+    # The containers reach the webapp under its public name, as the browser
+    # does: the Airflow OIDC login fetches the discovery, the token and the keys
+    # of the issuer http://quefairedemesdechets.localhost/oidc
+    networks:
+      default:
+        aliases:
+          - ${BASE_DOMAIN:-quefairedemesdechets.localhost}
     depends_on:
       webapp:
         condition: service_healthy
@@ -282,7 +301,6 @@ services:
     deploy:
       resources:
         limits:
-          # TODO: read AIRFLOW_SCHEDULER_MEMORY_LIMIT from .env doesn't works
           memory: ${AIRFLOW_SCHEDULER_MEMORY_LIMIT:-12G}
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]

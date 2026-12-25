@@ -56,6 +56,6 @@ def _to_float(value) -> float | None:
     """A finite float, or None: `float("nan")` parses too."""
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return number if math.isfinite(number) else None

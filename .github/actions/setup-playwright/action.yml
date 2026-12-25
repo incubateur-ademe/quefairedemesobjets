@@ -16,21 +16,31 @@ runs:
 
     - name: Cache Playwright browsers
       id: cache-playwright
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
         restore-keys: |
           playwright-${{ runner.os }}-
 
+    # The Ubuntu mirror is sometimes very slow for one runner (138 MB in 12
+    # minutes instead of 4 seconds), which used up the whole job timeout. Give
+    # up after 2 minutes and try again.
+    # Everything runs as root, so that `timeout` can stop apt.
+    - name: Install system dependencies for Playwright
+      shell: bash
+      run: |
+        for attempt in 1 2 3; do
+          sudo env "PATH=$PATH" timeout --kill-after=10 120 npx playwright install-deps && exit 0
+          echo "::warning title=Playwright dependencies::attempt $attempt failed or took over 2 minutes"
+          # In case apt was stopped while it was unpacking
+          sudo dpkg --configure -a
+        done
+        exit 1
+      working-directory: webapp
+
     - name: Install Playwright Browsers
       if: steps.cache-playwright.outputs.cache-hit != 'true'
       shell: bash
-      run: npx playwright install --with-deps
-      working-directory: webapp
-
-    - name: Install system dependencies for Playwright
-      if: steps.cache-playwright.outputs.cache-hit == 'true'
-      shell: bash
-      run: npx playwright install-deps
+      run: npx playwright install
       working-directory: webapp

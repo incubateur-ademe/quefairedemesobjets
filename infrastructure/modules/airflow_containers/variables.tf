@@ -32,6 +32,10 @@ variable "airflow_scheduler_max_scale" {
 variable "airflow_scheduler_timeout" {
   type = number
 }
+variable "airflow_scheduler_sandbox" {
+  type        = string
+  description = "Scaleway sandbox, v1 or v2. v1 often fails to start a container this large. v2 starts it, but does not share memory between a process and its forks, and keeps /tmp in memory."
+}
 
 variable "airflow_webserver_registry_image" {
   type = string
@@ -144,6 +148,17 @@ variable "_AIRFLOW_WWW_USER_USERNAME" {
 variable "_AIRFLOW_WWW_USER_PASSWORD" {
   type      = string
   sensitive = true
+}
+variable "AIRFLOW_OIDC_CLIENT_ID" {
+  description = "OpenID client of the Airflow UI at the webapp. With the secret, switches the UI login to the webapp; empty keeps the password login"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+variable "AIRFLOW_OIDC_CLIENT_SECRET" {
+  type      = string
+  sensitive = true
+  default   = ""
 }
 variable "AIRFLOW__WEBSERVER__INSTANCE_NAME" {
   type = string

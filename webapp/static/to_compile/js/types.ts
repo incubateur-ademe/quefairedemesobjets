@@ -26,5 +26,5 @@ export class SSCatObject {
   identifier: number
 }
 
-export type InteractionType = "solution_details" | "map"
+export type InteractionType = "solution_details" | "map" | "consignes"
 export type PosthogEventType = "ui_interaction" | EventName

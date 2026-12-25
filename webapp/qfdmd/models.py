@@ -1476,7 +1476,7 @@ class Produit(index.Indexed, AbstractBaseProduit):
             return self.qu_est_ce_que_j_en_fais_bon_etat
         try:
             return self.get_etats_descriptions()[1]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     @cached_property
@@ -1485,7 +1485,7 @@ class Produit(index.Indexed, AbstractBaseProduit):
             return self.qu_est_ce_que_j_en_fais_mauvais_etat
         try:
             return self.get_etats_descriptions()[0]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     id = models.AutoField(
@@ -1754,7 +1754,7 @@ class Synonyme(SearchTerm, AbstractBaseProduit):
 
         try:
             return self.produit.get_etats_descriptions()[1]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     @cached_property
@@ -1766,7 +1766,7 @@ class Synonyme(SearchTerm, AbstractBaseProduit):
 
         try:
             return self.produit.get_etats_descriptions()[0]
-        except (KeyError, TypeError):
+        except KeyError, TypeError:
             return ""
 
     def get_absolute_url(self) -> str:
@@ -1838,6 +1838,83 @@ class FormPageValidationSettings(BaseGenericSetting):
 
     class Meta:
         verbose_name = "Paramètres des pages de formulaire"
+
+
+DEFAULT_CONSENT_BANNER_TEXT = (
+    "Nous mesurons la fréquentation de ce site de façon anonyme, sans cookie. "
+    "Vous pouvez accepter ou refuser les cookies, ou les choisir un par un en "
+    "personnalisant."
+)
+DEFAULT_CONSENT_MANDATORY_TEXT = (
+    "Ce site utilise des cookies nécessaires à son bon fonctionnement. "
+    "Ils ne peuvent pas être désactivés."
+)
+DEFAULT_CONSENT_POSTHOG_DESCRIPTION = (
+    "Mesure d'audience. Sans ce cookie, l'identifiant anonyme de votre visite "
+    "est effacé à la fermeture de l'onglet. Avec ce cookie, il est conservé "
+    "jusqu'à six mois : nous comprenons mieux votre parcours d'une visite à "
+    "l'autre, ce qui nous aide à améliorer le service."
+)
+
+
+@register_setting
+class ConsentSettings(BaseGenericSetting):
+    banner_text = models.TextField(
+        "Texte du bandeau",
+        default=DEFAULT_CONSENT_BANNER_TEXT,
+        help_text="Affiché dans le bandeau de consentement, au-dessus des boutons.",
+    )
+    panel_text = models.TextField(
+        "Texte du panneau de personnalisation",
+        blank=True,
+        default="",
+        help_text="Facultatif. Affiché en tête du panneau « Personnaliser » et de "
+        "« Gestion des cookies » dans le pied de page.",
+    )
+    mandatory_text = models.TextField(
+        "Texte des cookies obligatoires",
+        default=DEFAULT_CONSENT_MANDATORY_TEXT,
+        help_text="Affiché dans le panneau, sur la ligne « Cookies obligatoires ».",
+    )
+    posthog_name = models.CharField(
+        "Nom", max_length=100, default="PostHog", help_text="Nom du service affiché."
+    )
+    posthog_description = models.TextField(
+        "À quoi sert ce cookie",
+        default=DEFAULT_CONSENT_POSTHOG_DESCRIPTION,
+        help_text="Affiché sous le nom du service dans le panneau.",
+    )
+
+    panels = [
+        HelpPanel(
+            "Le bandeau s'affiche si tarteaucitron est activé dans "
+            "« Scripts personnalisés »."
+        ),
+        MultiFieldPanel(
+            [
+                FieldPanel("banner_text"),
+                FieldPanel("panel_text"),
+                FieldPanel("mandatory_text"),
+            ],
+            heading="Textes généraux",
+        ),
+        MultiFieldPanel(
+            [FieldPanel("posthog_name"), FieldPanel("posthog_description")],
+            heading="Cookie PostHog",
+        ),
+    ]
+
+    class Meta:
+        verbose_name = "Consentement aux cookies"
+
+    def services(self) -> dict[str, dict[str, str]]:
+        """Texts of each tarteaucitron service, by service key."""
+        return {
+            "posthogqf": {
+                "name": self.posthog_name,
+                "description": self.posthog_description,
+            },
+        }
 
 
 @register_snippet

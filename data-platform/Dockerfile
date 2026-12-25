@@ -8,6 +8,24 @@ ARG PYTHON_VERSION
 ARG UV_VERSION
 FROM ghcr.io/astral-sh/uv:${UV_VERSION:?build_through_make_which_reads_.tool-versions} AS uv
 
+# Scaleway CLI, used by DAGs (purge_log_db, ml_deduplication)
+# --- --- --- ---
+# Built from source rather than downloaded: the released binaries lag behind Go and
+# golang.org/x/net security fixes, which Trivy flags in the scheduler image.
+# Pinned tag, rather than the official get.sh installer, which resolves the latest
+# release through an unauthenticated GitHub API call and fails under rate limiting.
+FROM golang:1.27.5-bookworm AS scw-builder
+ARG SCW_CLI_VERSION=2.68.0
+ARG GOLANG_X_NET_VERSION=0.64.0
+WORKDIR /src
+RUN git clone --depth 1 --branch "v${SCW_CLI_VERSION}" \
+    https://github.com/scaleway/scaleway-cli.git . && \
+    go get "golang.org/x/net@v${GOLANG_X_NET_VERSION}" && \
+    go mod tidy && \
+    CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X main.Version=${SCW_CLI_VERSION}" \
+    -o /out/scw ./cmd/scw
+
 # Python dependencies
 # --- --- --- ---
 FROM apache/airflow:slim-${AIRFLOW_VERSION:?pass_--build-arg_AIRFLOW_VERSION}-python${PYTHON_VERSION:?build_through_make_which_reads_.tool-versions} AS python-builder
@@ -16,7 +34,7 @@ USER root
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    libpq-dev python3-dev g++ git
+    libpq-dev g++ git
 
 USER ${AIRFLOW_UID:-50000}:0
 
@@ -49,12 +67,15 @@ COPY webapp/stats/ /webapp/stats/
 COPY webapp/assistant/ /webapp/assistant/
 COPY webapp/opendata/ /webapp/opendata/
 COPY data-platform/dags/ /dags/
+# Login configuration of the UI: webserver_config.py, read through
+# AIRFLOW__FAB__CONFIG_FILE, imports its helpers from $AIRFLOW_HOME/config,
+# which Airflow puts on sys.path
+COPY data-platform/config/ /config/
 COPY docs/reference/data-platform/ /docs/reference/data-platform/
 
 # What the scheduler and the dag-processor need on top
 FROM code AS pipeline-code
 COPY data-platform/dbt/ /dbt/
-COPY data-platform/config/ /config/
 COPY data-platform/plugins/ /plugins/
 
 # Common runtime
@@ -63,10 +84,11 @@ FROM apache/airflow:slim-${AIRFLOW_VERSION}-python${PYTHON_VERSION} AS base
 
 USER root
 
-# The base image ships outdated Debian packages and docker CLI (Trivy)
+# The base image ships outdated Debian packages and docker CLI (Trivy).
+# status.d keeps the old versions, which Trivy would still report.
 RUN apt-get update \
     && apt-get upgrade -y \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* /var/lib/dpkg/status.d
 
 # The base image installs its own Airflow in a venv at /home/airflow/.local.
 # We never run it: our venv (/opt/airflow/.venv) comes first on PATH and holds
@@ -75,11 +97,16 @@ RUN apt-get update \
 # only references it when the container runs as root, to extend PYTHONPATH.
 RUN rm -rf /home/airflow/.local
 
+# Same for the system pip: unused, and its vendored packages fail the Trivy scan.
+RUN apt-get purge -y python3-pip \
+    && rm -f /usr/local/bin/pip /usr/local/bin/pip3*
+
 USER ${AIRFLOW_UID:-50000}:0
 WORKDIR /opt/airflow
 ENV VIRTUAL_ENV=/opt/airflow/.venv \
     PYTHONPATH="/opt/airflow/dags:/opt/airflow/webapp" \
-    PATH="/opt/airflow/.venv/bin:$PATH"
+    PATH="/opt/airflow/.venv/bin:$PATH" \
+    AIRFLOW__FAB__CONFIG_FILE=/opt/airflow/config/webserver_config.py
 
 COPY --from=python-builder ${VIRTUAL_ENV} ${VIRTUAL_ENV}
 
@@ -103,10 +130,17 @@ FROM base AS pipeline
 USER root
 
 # unzip for Airflow DAG
+# gdal-bin and osm2pgsql are unpacked by hand: they depend on Debian's python3,
+# which conflicts with the Python of the base image.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-    curl gdal-bin jq unzip \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends curl jq unzip \
+    $(apt-cache depends gdal-bin osm2pgsql \
+        | awk '$1 == "Depends:" && $2 !~ /python/ {print $2}' | sort -u) \
+    && mkdir /tmp/debs && cd /tmp/debs \
+    && apt-get download gdal-bin osm2pgsql \
+    && for deb in *.deb; do dpkg-deb --extract "$deb" /; done \
+    && rm -rf /tmp/debs /var/lib/apt/lists/* \
+    && ogr2ogr --version && osm2pgsql --version
 
 USER ${AIRFLOW_UID:-50000}:0
 ENV LD_LIBRARY_PATH=/usr/lib
@@ -116,20 +150,7 @@ RUN mkdir -p /opt/airflow/tmp
 # --- --- --- ---
 FROM pipeline AS scheduler
 
-USER root
-
-# Scaleway CLI, download a pinned version
-# rather than through the official get.sh installer, because it resolves the latest
-# release through an unauthenticated GitHub API call and fails under rate
-# limiting.
-# It is used by a DAG (purge_log_db)
-ARG SCW_CLI_VERSION=2.66.0
-RUN ARCH="$(dpkg --print-architecture)" && \
-    curl -fsSL -o /usr/local/bin/scw \
-    "https://github.com/scaleway/scaleway-cli/releases/download/v${SCW_CLI_VERSION}/scaleway-cli_${SCW_CLI_VERSION}_linux_${ARCH}" && \
-    chmod +x /usr/local/bin/scw
-
-USER ${AIRFLOW_UID:-50000}:0
+COPY --from=scw-builder /out/scw /usr/local/bin/scw
 
 # Before the code, so a code change does not download the dbt packages again
 ENV DBT_PROFILES_DIR=/opt/airflow/dbt \

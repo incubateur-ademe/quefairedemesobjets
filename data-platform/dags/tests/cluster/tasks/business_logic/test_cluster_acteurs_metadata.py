@@ -17,24 +17,32 @@ class TestClusterActeursMetadata:
     def df(self):
         return pd.DataFrame(
             [
-                # Cluster 1 = 1 parent w/ 1 rev + 1 new child
-                ["c1", 1, "c1p"],
-                ["c1", 0, "c1d1"],
-                ["c1", 0, "c1r1"],
-                # Cluster 2 = 2 parents w/ 3,2 rev + 4 new children
-                ["c2", 3, "c2p1"],
-                ["c2", 2, "c2p2"],
-                ["c2", 0, "c2p1r1"],
-                ["c2", 0, "c2p1r2"],
-                ["c2", 0, "c2p1r3"],
-                ["c2", 0, "c2p2r1"],
-                ["c2", 0, "c2p2r2"],
-                ["c2", 0, "c2d1"],
-                ["c2", 0, "c2d2"],
-                ["c2", 0, "c2d3"],
-                ["c2", 0, "c2d4"],
+                # Cluster 1 = 1 parent with 3 children, only 1 of them in the
+                # cluster, + 1 new child
+                ["c1", 3, "c1p", None, None],
+                ["c1", 0, "c1d1", None, "c1p"],
+                ["c1", 0, "c1r1", "c1p", "c1p"],
+                # Cluster 2 = 2 parents with 3, 2 children: c2p1 kept, c2p2
+                # deleted (its children move to c2p1) + 4 new children
+                ["c2", 3, "c2p1", None, None],
+                ["c2", 2, "c2p2", None, None],
+                ["c2", 0, "c2p1r1", "c2p1", "c2p1"],
+                ["c2", 0, "c2p1r2", "c2p1", "c2p1"],
+                ["c2", 0, "c2p1r3", "c2p1", "c2p1"],
+                ["c2", 0, "c2p2r1", "c2p2", "c2p1"],
+                ["c2", 0, "c2p2r2", "c2p2", "c2p1"],
+                ["c2", 0, "c2d1", None, "c2p1"],
+                ["c2", 0, "c2d2", None, "c2p1"],
+                ["c2", 0, "c2d3", None, "c2p1"],
+                ["c2", 0, "c2d4", None, "c2p1"],
             ],
-            columns=["cluster_id", "nombre_enfants", "identifiant_unique"],
+            columns=[
+                "cluster_id",
+                "nombre_enfants",
+                "identifiant_unique",
+                "parent_id_before",
+                "parent_id",
+            ],
         )
 
     @pytest.fixture(scope="session")
@@ -59,7 +67,10 @@ class TestClusterActeursMetadata:
         assert meta[COUNT_ACTEURS] == 11
 
     def test_nombre_acteurs_deja_parent(self, meta):
-        assert meta[COUNT_ACTEURS_CURRENT] == 6
+        # Children of the chosen parent in the cluster: c1r1 + c2p1r1..3, not
+        # the children of c1p outside the cluster nor those of c2p2 (deleted)
+        assert meta[COUNT_ACTEURS_CURRENT] == 4
 
     def test_nombre_acteurs_nouveau_enfant(self, meta):
-        assert meta[COUNT_ACTEURS_NEW] == 5
+        # Orphans + children of the deleted parent
+        assert meta[COUNT_ACTEURS_NEW] == 7

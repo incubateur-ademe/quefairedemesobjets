@@ -1,5 +1,20 @@
 locals {
   custom_domain_enabled = var.custom_domain != null && var.custom_domain != ""
+
+  # UI login through the webapp, the OpenID provider
+  # (data-platform/config/webserver_config.py): on once the client is in the
+  # secret of the stack, the login stays on passwords without it. Only the
+  # variables that are set: with one of them, the webserver logs an error.
+  # nonsensitive() only reveals whether a value is empty
+  oidc_secret_environment_variables = {
+    for name, value in {
+      AIRFLOW_OIDC_CLIENT_ID     = var.AIRFLOW_OIDC_CLIENT_ID
+      AIRFLOW_OIDC_CLIENT_SECRET = var.AIRFLOW_OIDC_CLIENT_SECRET
+    } : name => value if nonsensitive(value != "")
+  }
+  oidc_environment_variables = length(local.oidc_secret_environment_variables) > 0 ? {
+    AIRFLOW_OIDC_DISCOVERY_URL = "${trimsuffix(var.WEBAPP_URL, "/")}/oidc/.well-known/openid-configuration"
+  } : {}
 }
 
 resource "scaleway_container" "airflow_webserver" {
@@ -66,8 +81,9 @@ resource "scaleway_container" "airflow_webserver" {
       AIRFLOW__FAB__ENABLE_PROXY_FIX       = "True"
       AIRFLOW__WEBSERVER__ENABLE_PROXY_FIX = "True"
     } : {},
+    local.oidc_environment_variables,
   )
-  secret_environment_variables = {
+  secret_environment_variables = merge({
     _AIRFLOW_WWW_USER_USERNAME          = var._AIRFLOW_WWW_USER_USERNAME
     _AIRFLOW_WWW_USER_PASSWORD          = var._AIRFLOW_WWW_USER_PASSWORD
     AIRFLOW__API_AUTH__JWT_SECRET       = random_password.jwt_secret.result
@@ -78,5 +94,5 @@ resource "scaleway_container" "airflow_webserver" {
     AIRFLOW_CONN_WEBAPP_DB              = var.AIRFLOW_CONN_WEBAPP_DB
     AIRFLOW_CONN_SCALEWAYLOGS           = var.AIRFLOW_CONN_SCALEWAYLOGS
     AIRFLOW_CONN_S3DATA                 = var.AIRFLOW_CONN_S3DATA
-  }
+  }, local.oidc_secret_environment_variables)
 }

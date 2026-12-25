@@ -1,4 +1,4 @@
-import { memo } from "react"
+import { Fragment, memo } from "react"
 
 import type { GroupeActions } from "../../api/mutations"
 import type { Groupe, Ligne, Modele, Policy } from "../../api/types"
@@ -7,6 +7,7 @@ import { plural } from "../../domain/format"
 import { WaButton } from "../../wa"
 import {
   ActeurCell,
+  DetachButton,
   ChampsCell,
   LigneActionCell,
   ReportButton,
@@ -15,6 +16,7 @@ import {
   StatutCell,
   TargetCell,
 } from "./cells/LigneCells"
+import { ClusterSummary } from "./ClusterSummary"
 
 export const groupeCursor = (groupe: Groupe) => `g:${groupe.id}`
 export const ligneCursor = (key: string) => `l:${key}`
@@ -30,24 +32,48 @@ export function cursorItems(groupes: Groupe[]): string[] {
 export function LigneHead({ policy }: { policy: Policy }) {
   return (
     <>
-      <th className="c-champs">Champ(s)</th>
+      <th className="c-champs">{policy.cluster ? "Acteur · champ(s)" : "Champ(s)"}</th>
+      {policy.colonne_acteur && (
+        <>
+          <th className="c-cmp">
+            Acteur importé
+            <span className="hsub">suggestion de la source, non corrigeable</span>
+          </th>
+          <th className="c-rep" title="Reporter vers la correction">
+            ▶
+          </th>
+        </>
+      )}
       <th className="c-cmp">
-        Acteur importé
-        <span className="hsub">suggestion de la source, non corrigeable</span>
-      </th>
-      <th className="c-rep" title="Reporter vers la correction">
-        ▶
-      </th>
-      <th className="c-cmp">
-        Correction<span className="hsub">RevisionActeur · corrigeable</span>
+        {policy.cluster ? (
+          <>
+            Parent de l’acteur
+            <span className="hsub">parent_id · vider pour détacher</span>
+          </>
+        ) : (
+          <>
+            Correction<span className="hsub">RevisionActeur · corrigeable</span>
+          </>
+        )}
       </th>
       {policy.colonne_parent && (
         <>
-          <th className="c-rep" title="Reporter vers le parent">
-            ⏩
-          </th>
+          {policy.colonne_acteur && (
+            <th className="c-rep" title="Reporter vers le parent">
+              ⏩
+            </th>
+          )}
           <th className="c-cmp">
-            Parent<span className="hsub">ParentRevisionActeur · corrigeable</span>
+            {policy.cluster ? (
+              <>
+                Parent du cluster
+                <span className="hsub">à créer, conserver ou supprimer</span>
+              </>
+            ) : (
+              <>
+                Parent<span className="hsub">ParentRevisionActeur · corrigeable</span>
+              </>
+            )}
           </th>
         </>
       )}
@@ -147,7 +173,7 @@ export const MODAL_TABS: Record<ModalTab, string> = {
 /** Class of the comparison table: when a groupe gathers several acteurs, the
  * first column (champs and acteur of the ligne) is wider. */
 export const cmpTableClass = (policy: Policy) =>
-  `tbl cmp stream${policy.lignes_by_acteur ? " by-acteur" : ""}${policy.colonne_parent ? "" : " sans-parent"}`
+  `tbl cmp stream${policy.lignes_by_acteur ? " by-acteur" : ""}${policy.colonne_parent ? "" : " sans-parent"}${policy.colonne_acteur ? "" : " sans-acteur"}`
 
 export type Checkboxes = {
   isChecked: (id: string) => boolean
@@ -230,7 +256,7 @@ function GroupeHeaderRow({
         checked={checked}
         onToggle={onToggle}
       />
-      <td colSpan={2}>
+      <td colSpan={policy.colonne_acteur ? 2 : 1}>
         <div className="gh">
           <span className="mono muted">#{groupe.id}</span>
           <span className="gname">{groupe.libelle || acteur.nom || "—"}</span>
@@ -242,8 +268,9 @@ function GroupeHeaderRow({
           <span className="mono faint">{acteur.identifiant_unique}</span>
           <span className="muted">{acteur.ville}</span>
         </div>
-        {policy.tabs.length > 0 && (
-          <div className="gmeta">
+        {(policy.tabs.length > 0 || groupe.cluster) && (
+          <div className={groupe.cluster ? "gmeta gmeta--cluster" : "gmeta"}>
+            {groupe.cluster && <ClusterSummary cluster={groupe.cluster} />}
             {policy.tabs.map((tab) => (
               <WaButton
                 key={tab}
@@ -282,13 +309,15 @@ function GroupeHeaderRow({
           )}
         </div>
       </td>
-      <td className="c-rep">
-        <div className="reps reps--col">
-          <ReportAll groupe={groupe} modele="RevisionActeur" actions={actions} />
-          <RestoreAll groupe={groupe} actions={actions} />
-          <EmptyAll groupe={groupe} actions={actions} />
-        </div>
-      </td>
+      {policy.colonne_acteur && (
+        <td className="c-rep">
+          <div className="reps reps--col">
+            <ReportAll groupe={groupe} modele="RevisionActeur" actions={actions} />
+            <RestoreAll groupe={groupe} actions={actions} />
+            <EmptyAll groupe={groupe} actions={actions} />
+          </div>
+        </td>
+      )}
       <td>
         {acteur.admin_urls.corrige ? (
           <div className="glinks">
@@ -340,11 +369,17 @@ function GroupeParentCells({
   const { acteur } = groupe
   return (
     <>
-      <td className="c-rep">
-        {groupe.parent && (
-          <ReportAll groupe={groupe} modele="ParentRevisionActeur" actions={actions} />
-        )}
-      </td>
+      {policy.colonne_acteur && (
+        <td className="c-rep">
+          {groupe.parent && (
+            <ReportAll
+              groupe={groupe}
+              modele="ParentRevisionActeur"
+              actions={actions}
+            />
+          )}
+        </td>
+      )}
       <td>
         {groupe.parent ? (
           <>
@@ -427,21 +462,25 @@ export const LigneRow = memo(function LigneRow({
       <td>
         <ChampsCell ligne={ligne} />
       </td>
-      <td className="c-src">
-        <ActeurCell ligne={ligne} />
-      </td>
-      <td className="c-rep">
-        <div className="reps">
-          <RestoreButton groupe={groupe} ligne={ligne} actions={actions} />
-          <EmptyButton groupe={groupe} ligne={ligne} actions={actions} />
-          <ReportButton
-            groupe={groupe}
-            ligne={ligne}
-            modele="RevisionActeur"
-            actions={actions}
-          />
-        </div>
-      </td>
+      {policy.colonne_acteur && (
+        <>
+          <td className="c-src">
+            <ActeurCell ligne={ligne} />
+          </td>
+          <td className="c-rep">
+            <div className="reps">
+              <RestoreButton groupe={groupe} ligne={ligne} actions={actions} />
+              <EmptyButton groupe={groupe} ligne={ligne} actions={actions} />
+              <ReportButton
+                groupe={groupe}
+                ligne={ligne}
+                modele="RevisionActeur"
+                actions={actions}
+              />
+            </div>
+          </td>
+        </>
+      )}
       <td className="c-tgt">
         <TargetCell
           groupe={groupe}
@@ -449,17 +488,20 @@ export const LigneRow = memo(function LigneRow({
           modele="RevisionActeur"
           actions={actions}
         />
+        <DetachButton groupe={groupe} ligne={ligne} actions={actions} />
       </td>
       {policy.colonne_parent && (
         <>
-          <td className="c-rep">
-            <ReportButton
-              groupe={groupe}
-              ligne={ligne}
-              modele="ParentRevisionActeur"
-              actions={actions}
-            />
-          </td>
+          {policy.colonne_acteur && (
+            <td className="c-rep">
+              <ReportButton
+                groupe={groupe}
+                ligne={ligne}
+                modele="ParentRevisionActeur"
+                actions={actions}
+              />
+            </td>
+          )}
           <td className="c-tgt c-par">
             <TargetCell
               groupe={groupe}
@@ -479,6 +521,61 @@ export const LigneRow = memo(function LigneRow({
     </tr>
   )
 })
+
+/** Number of columns of the comparison table (lead cell included). */
+export const columnCount = (policy: Policy) =>
+  1 + // checkbox or gutter
+  1 + // champs
+  (policy.colonne_acteur ? 2 : 0) +
+  1 + // correction
+  (policy.colonne_parent ? (policy.colonne_acteur ? 2 : 1) : 0) +
+  2 // statut, actions
+
+const CLUSTER_SECTIONS = {
+  parent: "Parent du cluster",
+  enfants: "Acteurs du cluster",
+  suppression: "Parents supprimés",
+} as const
+
+/** Cluster: title of a section of lignes (parent, acteurs, parents to delete),
+ * before its first ligne. */
+function ClusterSectionRow({
+  groupe,
+  ligne,
+  previous,
+  policy,
+}: {
+  groupe: Groupe
+  ligne: Ligne
+  previous: Ligne | undefined
+  policy: Policy
+}) {
+  const role = ligne.target?.role
+  if (!role || previous?.target?.role?.section === role.section) {
+    return null
+  }
+  const count = new Set(
+    groupe.lignes
+      .filter((other) => other.target?.role?.section === role.section)
+      .map((other) => other.target?.identifiant_unique),
+  ).size
+  return (
+    <tr className={`csec csec--${role.section}`}>
+      <td colSpan={columnCount(policy)}>
+        <span className="csec__title">{CLUSTER_SECTIONS[role.section]}</span>
+        {role.section === "parent" && ligne.target ? (
+          <>
+            <span className="muted">{role.label}</span>
+            <span className="nom">{ligne.target.nom || "—"}</span>
+            <span className="mono faint">{ligne.target.identifiant_unique}</span>
+          </>
+        ) : (
+          <span className="muted">{count}</span>
+        )}
+      </td>
+    </tr>
+  )
+}
 
 /** Decision buttons of a groupe header row. */
 function GroupeActionsButtons({
@@ -625,16 +722,25 @@ const GroupeBody = memo(function GroupeBody({
         checked={checked}
         onToggle={onToggle}
       />
-      {groupe.lignes.map((ligne) => (
-        <LigneRow
-          key={ligne.key}
-          groupe={groupe}
-          policy={policy}
-          ligne={ligne}
-          actions={actions}
-          isCursor={cursor === ligneCursor(ligne.key)}
-          onCursor={onCursor}
-        />
+      {groupe.lignes.map((ligne, index) => (
+        <Fragment key={ligne.key}>
+          {policy.cluster && (
+            <ClusterSectionRow
+              groupe={groupe}
+              ligne={ligne}
+              previous={groupe.lignes[index - 1]}
+              policy={policy}
+            />
+          )}
+          <LigneRow
+            groupe={groupe}
+            policy={policy}
+            ligne={ligne}
+            actions={actions}
+            isCursor={cursor === ligneCursor(ligne.key)}
+            onCursor={onCursor}
+          />
+        </Fragment>
       ))}
     </tbody>
   )

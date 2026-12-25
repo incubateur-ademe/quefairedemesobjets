@@ -139,6 +139,37 @@ variable "POSTHOG_PERSONAL_API_KEY" {
   default     = null
 }
 
+# OpenID Connect provider (identity app): signing key and client secrets.
+# Empty leaves the variable out: the OIDC endpoints answer 404 without a key,
+# register_oidc_clients skips a client without a secret.
+variable "OIDC_RSA_PRIVATE_KEY" {
+  description = "RSA private key (PEM) signing the id_tokens"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "OIDC_RSA_PRIVATE_KEY_PREVIOUS" {
+  description = "Previous signing key, still published during a rotation"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "OIDC_CLIENT_AIRFLOW_SECRET" {
+  description = "Secret of the airflow OIDC client"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "OIDC_CLIENT_METABASE_SECRET" {
+  description = "Secret of the metabase OIDC client"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "extra_environment_variables" {
   description = "Variables d'environnement additionnelles non secrètes"
   type        = map(string)
@@ -177,4 +208,10 @@ variable "CONN_MAX_AGE" {
   description = "Persistent DB connections, in seconds (0 in settings/base.py when unset)"
   type        = number
   default     = 600
+}
+
+variable "manage_enabled" {
+  description = "Private container that runs bin/post_deploy on POST /run (scripts/infrastructure/post_deploy.sh)"
+  type        = bool
+  default     = false
 }

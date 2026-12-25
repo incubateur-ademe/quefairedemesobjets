@@ -15,6 +15,7 @@ import {
 } from "../../wa"
 import { MODAL_TABS, type ModalTab } from "../cohorte/GroupesView"
 import { AnnuaireTab } from "./AnnuaireTab"
+import { ClusterLocalisationTab } from "./ClusterLocalisation"
 import {
   LocalisationMap,
   MARKERS,
@@ -22,8 +23,9 @@ import {
   type MarkerKey,
 } from "./LocalisationMap"
 
-/** Detail of a groupe in a modal: its localisation and the Annuaire Entreprises,
- * the tabs being the ones allowed by the policy. */
+/** Detail of a groupe in a modal: its localisation (for a cluster, the map of its
+ * acteurs) and the Annuaire Entreprises, the tabs being the ones allowed by the
+ * policy. */
 export function GroupeModal({
   groupeId,
   tab,
@@ -79,9 +81,12 @@ export function GroupeModal({
             ))}
             {policy.tabs.includes("localisation") && (
               <WaTabPanel name="localisation">
-                {tab === "localisation" && (
-                  <LocalisationTab groupe={groupe} actions={actions} />
-                )}
+                {tab === "localisation" &&
+                  (policy.cluster ? (
+                    <ClusterLocalisationTab groupe={groupe} actions={actions} />
+                  ) : (
+                    <LocalisationTab groupe={groupe} actions={actions} />
+                  ))}
               </WaTabPanel>
             )}
             {policy.tabs.includes("annuaire") && (
@@ -154,9 +159,9 @@ function LocalisationTab({
         key={groupe.id}
         points={mapPoints}
         focused={focused}
-        onFocus={setFocused}
+        onFocus={(key) => setFocused(key as MarkerKey)}
         onMove={(key, latitude, longitude) => {
-          const modele = MODELE_OF_MARKER[key]
+          const modele = MODELE_OF_MARKER[key as MarkerKey]
           if (modele) {
             save(modele, latitude, longitude)
           }

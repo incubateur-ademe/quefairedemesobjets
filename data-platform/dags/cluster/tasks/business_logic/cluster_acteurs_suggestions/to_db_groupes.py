@@ -83,6 +83,7 @@ def cluster_suggestion_groupe_prepare(
     suggestion: dict,
     cluster_fields_exact: list[str],
     cluster_fields_fuzzy: list[str],
+    distance_in_cluster: int = 0,
 ) -> dict | None:
     """Prepare 1 groupe (without writing it) for 1 cluster:
     {"contexte": {...}, "metadata": {...}, "fks": {...}, "unitaires": [{modele,
@@ -184,6 +185,8 @@ def cluster_suggestion_groupe_prepare(
             "parent_id": parent_id,
             "cluster_fields_exact": cluster_fields_exact,
             "cluster_fields_fuzzy": cluster_fields_fuzzy,
+            # Distance (in meters) used to group the acteurs, 0 = not used
+            "distance_in_cluster": distance_in_cluster,
             "acteurs": acteurs,
         }
     )
@@ -203,6 +206,7 @@ def cluster_acteurs_suggestions_to_db_groupes(
     # For context purposes only
     cluster_fields_exact: list[str],
     cluster_fields_fuzzy: list[str],
+    distance_in_cluster: int = 0,
 ) -> None:
     """Writing suggestions to DB as SuggestionGroupe/SuggestionUnitaire"""
     from utils.django import django_setup_full
@@ -244,6 +248,7 @@ def cluster_acteurs_suggestions_to_db_groupes(
             suggestion=suggestion,
             cluster_fields_exact=cluster_fields_exact,
             cluster_fields_fuzzy=cluster_fields_fuzzy,
+            distance_in_cluster=distance_in_cluster,
         )
         if groupe is None:
             continue

@@ -4,7 +4,7 @@ const config: Config = {
   preset: "ts-jest",
   testEnvironment: "jsdom",
   verbose: false,
-  setupFiles: ["dotenv/config"],
+  setupFiles: ["<rootDir>/static/to_compile/tests/setup_env.ts"],
   transform: {
     "^.+\\.ts?$": "ts-jest",
   },

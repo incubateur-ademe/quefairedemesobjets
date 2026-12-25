@@ -32,7 +32,8 @@ def client(client):
 
 @pytest.fixture
 def closed():
-    """A closed cohorte, with a SOURCE and a CLUSTERING cohorte next to it."""
+    """A closed cohorte, with a SOURCE cohorte and a cohorte without review policy
+    next to it."""
     acteur = ActeurFactory(identifiant_unique="A1", statut=ActeurStatus.ACTIF)
     parent = RevisionActeurFactory(identifiant_unique="P1", statut=ActeurStatus.ACTIF)
     revision = RevisionActeurFactory(
@@ -64,7 +65,9 @@ def closed():
     )
     SuggestionGroupeFactory(
         suggestion_cohorte=SuggestionCohorteFactory(
-            identifiant_action="dag_clustering", type_action=SuggestionAction.CLUSTERING
+            # No review policy for this type
+            identifiant_action="dag_inconnu",
+            type_action="INCONNU",
         )
     )
     return cohorte, groupe
@@ -102,7 +105,8 @@ class TestListClosedCohortes:
 
         (type_action,) = [c for c in body["champs"] if c["key"] == "type_action"]
         assert "ENRICH_ACTEURS_CLOSED" in [c["value"] for c in type_action["choix"]]
-        assert "CLUSTERING" not in [c["value"] for c in type_action["choix"]]
+        assert "CLUSTERING" in [c["value"] for c in type_action["choix"]]
+        assert "INCONNU" not in [c["value"] for c in type_action["choix"]]
 
 
 @pytest.mark.django_db
@@ -157,10 +161,10 @@ class TestReviewClosedCohorte:
         assert status == 200
 
     def test_other_types_stay_out(self, client):
-        clustering = SuggestionCohorteFactory(type_action=SuggestionAction.CLUSTERING)
-        SuggestionGroupeFactory(suggestion_cohorte=clustering)
+        inconnu = SuggestionCohorteFactory(type_action="INCONNU")
+        SuggestionGroupeFactory(suggestion_cohorte=inconnu)
 
-        status, _ = get(client, f"/cohortes/{clustering.id}")
+        status, _ = get(client, f"/cohortes/{inconnu.id}")
         assert status == 404
 
 

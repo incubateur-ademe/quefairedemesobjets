@@ -255,7 +255,8 @@ dump-preprod:
 dump-prod-quiet:
 	bash scripts/infrastructure/backup-db.sh --quiet $(if $(filter true,$(USE_LATEST_BACKUP)),--latest)
 
-# Restore targets — all run psql/pg_restore inside Docker for version compatibility.
+# Restore targets — all run pg_restore inside Docker, in the version of the servers:
+# a newer one sends settings they do not know, and exits with an error.
 # The script handles extension creation before restore.
 # drop-schema-public / create-schema-public are defined once above.
 .SILENT:
@@ -265,7 +266,8 @@ load-prod-dump:
 	@DUMP_FILE=$$(find tmpbackup-prod -type f -name "*.custom" -print -quit); \
 	psql -d '$(DB_URL)' -f scripts/sql/create_extensions.sql && \
 	psql -d '$(DB_URL)' -f $(WAGTAIL_FRENCH_SQL) && \
-	pg_restore -d '$(DB_URL)' --schema=public --clean --if-exists --no-acl --no-owner --no-privileges --jobs=4 "$$DUMP_FILE"
+	docker compose run --rm --no-deps -T -v "$(CURDIR)/tmpbackup-prod:/tmpbackup-prod:ro" webapp-db \
+		pg_restore -d '$(DB_URL)' --schema=public --clean --if-exists --no-acl --no-owner --no-privileges --jobs=4 "/$$DUMP_FILE"
 
 .SILENT:
 .PHONY: load-dump-to-loc
@@ -326,6 +328,12 @@ nginx-check:
 nginx-gateway-test:
 	./nginx/tests/gateway_test.sh
 
+# Build the Metabase + oauth2-proxy image and test the gate against a stub of
+# the Django OIDC provider, offline
+.PHONY: metabase-proxy-test
+metabase-proxy-test:
+	./metabase/tests/proxy_test.sh
+
 .PHONY: dbt-generate-docs
 dbt-generate-docs:
 	make -C data-platform/dbt generate-docs
@@ -337,3 +345,25 @@ dbt-serve-docs:
 .PHONY: dbt-clean
 dbt-clean-docs:
 	make -C data-platform/dbt clean-docs
+
+# Smoke tests of the webapp (.github/security.json): production by default,
+# or another base URL: `make smoke URL=https://…`.
+.PHONY: smoke
+smoke:
+	.github/security/smoke.sh "$(or $(URL),$(shell jq -r .production.url .github/security.json))"
+
+# Tests of the security circuit's decisions (.github/security/security.py).
+.PHONY: security-test
+security-test:
+	uv run -q --no-project --python 3.12 python -m unittest discover -s .github/security/tests
+
+# What the security gate would say of pull request PR, computed here; changes
+# nothing (docs/reference/infrastructure/security-updates.md): `make security-check PR=123`.
+.PHONY: security-check
+security-check:
+	.github/security/check-pr.sh "$(PR)"
+
+# Run the security watch now, on GitHub (it opens issues and fix pull requests).
+.PHONY: security-watch
+security-watch:
+	gh workflow run security-watch.yml

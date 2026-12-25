@@ -41,20 +41,35 @@ inputs = {
   )))
   BASE_URL = "https://${local.env.webapp_base_domain}"
 
+  # Runs bin/post_deploy before the rollout (scripts/infrastructure/post_deploy.sh).
+  manage_enabled = true
+
   AWS_S3_REGION_NAME  = "fr-par"
   AWS_S3_ENDPOINT_URL = "https://s3.fr-par.scw.cloud"
 
-  extra_environment_variables = {
-    # templates/admin/base.html and servers.conf.erb test this exact value.
-    ENVIRONMENT                = local.env.webapp_environment
-    BASE_DOMAIN                = local.env.webapp_base_domain
-    DISTANCE_MAX               = "30000"
-    DJANGO_IMPORT_EXPORT_LIMIT = "0"
-    # Read by botocore, not by Django: since botocore 1.36 the CRC checksums
-    # are sent by default and Scaleway Object Storage rejects them.
-    AWS_REQUEST_CHECKSUM_CALCULATION = "WHEN_REQUIRED"
-    AWS_RESPONSE_CHECKSUM_VALIDATION = "WHEN_REQUIRED"
-  }
+  extra_environment_variables = merge(
+    {
+      # templates/admin/base.html and servers.conf.erb test this exact value.
+      ENVIRONMENT                = local.env.webapp_environment
+      BASE_DOMAIN                = local.env.webapp_base_domain
+      DISTANCE_MAX               = "30000"
+      DJANGO_IMPORT_EXPORT_LIMIT = "0"
+      # Read by botocore, not by Django: since botocore 1.36 the CRC checksums
+      # are sent by default and Scaleway Object Storage rejects them.
+      AWS_REQUEST_CHECKSUM_CALCULATION = "WHEN_REQUIRED"
+      AWS_RESPONSE_CHECKSUM_VALIDATION = "WHEN_REQUIRED"
+    },
+    # OIDC clients of this environment only (register_oidc_clients). A preview
+    # has neither Airflow nor Metabase.
+    can(local.env.domain) ? {
+      OIDC_CLIENT_AIRFLOW_REDIRECT_URIS             = "https://airflow.${local.env.domain}/auth/oauth-authorized/django"
+      OIDC_CLIENT_AIRFLOW_POST_LOGOUT_REDIRECT_URIS = "https://airflow.${local.env.domain}/"
+    } : {},
+    try(local.env.metabase_enabled, false) ? {
+      OIDC_CLIENT_METABASE_REDIRECT_URIS             = "https://metabase.${local.env.domain}/oauth2/callback"
+      OIDC_CLIENT_METABASE_POST_LOGOUT_REDIRECT_URIS = "https://metabase.${local.env.domain}/"
+    } : {},
+  )
 
   DATABASE_URL = format(
     "postgresql://%s:%s@%s:%s/%s?sslmode=require", # pragma: allowlist secret

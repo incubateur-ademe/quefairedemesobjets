@@ -8,7 +8,7 @@ jobs:
     name: 📝 Format Tofu + Terragrunt
     runs-on: ubuntu-slim
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Terragrunt and OpenTofu
         uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
@@ -22,18 +22,38 @@ jobs:
       - name: Run Terragrunt format check
         run: terragrunt hcl fmt -check infrastructure
 
+  # The decisions of the security circuit (.github/security/security.py):
+  # standard library only, nothing to install.
+  security:
+    name: 🛡️ Security circuit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/security/tests
+
   nginx:
     name: 🧩 nginx templates
     # Needs docker and ruby, both on ubuntu-latest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Render servers.conf.erb and run nginx -t
         run: make nginx-check
 
       - name: Test the gateway serving the webapp
         run: make nginx-gateway-test
+
+  metabase:
+    name: 🔐 Metabase behind the OIDC gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the oauth2-proxy gate in front of Metabase
+        run: make metabase-proxy-test
 
 # Address actions/missing-workflow-permissions rule in
 # code scanning alerts

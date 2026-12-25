@@ -44,10 +44,12 @@ def cohortes():
     SuggestionGroupeFactory(
         suggestion_cohorte=modification, statut=SuggestionStatut.SUCCES
     )
-    # Excluded: not SOURCE, or SOURCE without groupe
+    # Excluded: type without review policy, or SOURCE without groupe
     SuggestionGroupeFactory(
         suggestion_cohorte=SuggestionCohorteFactory(
-            identifiant_action="dag_clustering", type_action=SuggestionAction.CLUSTERING
+            # No review policy for this type
+            identifiant_action="dag_inconnu",
+            type_action="INCONNU",
         )
     )
     SuggestionCohorteFactory(
@@ -134,8 +136,8 @@ class TestFiltersMetadata:
 @pytest.mark.django_db
 class TestLogs:
     def test_not_a_source_cohorte(self, client, cohortes):
-        clustering = SuggestionCohorteFactory(type_action=SuggestionAction.CLUSTERING)
-        status, _ = get(client, f"/cohortes/{clustering.id}/logs")
+        inconnu = SuggestionCohorteFactory(type_action="INCONNU")
+        status, _ = get(client, f"/cohortes/{inconnu.id}/logs")
         assert status == 404
 
 

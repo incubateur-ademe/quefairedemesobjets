@@ -169,30 +169,6 @@ def test_get_acteur_inacteur_returns_404(client):
 
 
 @pytest.mark.django_db
-def test_autocomplete_epci(client, mocker):
-    """Test the /autocomplete/configurateur endpoint"""
-    # Mock setup
-    mock_formatted_epcis_list = mocker.patch("qfdmo.geo_api.formatted_epcis_list")
-    mock_formatted_epcis_list.return_value = [
-        "200043123 - CC Auray Quiberon Terre Atlantique",
-        "200043156 - CC du Pays Rethélois",
-    ]
-
-    # Simulate a successful response
-    response = client.get(
-        f"{BASE_URL}/autocomplete/configurateur", query_params={"query": "Quiberon"}
-    )
-
-    # Assertions
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(data, list)
-    assert len(data) == 2
-    if data:
-        assert "Quiberon" in data[0]
-
-
-@pytest.mark.django_db
 def test_get_sources(client):
     """Test the /sources endpoint"""
     displayed_source = SourceFactory(afficher=True)

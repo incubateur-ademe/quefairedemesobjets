@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import posthog from "posthog-js"
+import type { PostHog } from "posthog-js"
 
 const VARIANT_VALUE = "test"
 
@@ -42,17 +42,27 @@ export default class extends Controller<HTMLElement> {
       return
     }
 
+    // Synchronously, before Turbo starts loading the frame: this controller is
+    // registered eagerly for that reason, and only PostHog is loaded lazily.
     this.element.removeAttribute("src")
 
-    try {
-      posthog.onFeatureFlags(() => this.#resolveAndAssign())
-    } catch (error) {
-      console.error(error)
-      this.#assign(this.#controlSrc)
-    }
+    import("posthog-js").then(
+      ({ default: posthog }) => {
+        try {
+          posthog.onFeatureFlags(() => this.#resolveAndAssign(posthog))
+        } catch (error) {
+          console.error(error)
+          this.#assign(this.#controlSrc!)
+        }
+      },
+      (error) => {
+        console.error(error)
+        this.#assign(this.#controlSrc!)
+      },
+    )
   }
 
-  #resolveAndAssign() {
+  #resolveAndAssign(posthog: PostHog) {
     let variant: string | boolean | undefined
     try {
       variant = posthog.getFeatureFlag(this.flagKeyValue)
