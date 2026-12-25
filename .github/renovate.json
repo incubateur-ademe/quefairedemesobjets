@@ -160,6 +160,11 @@
       "description": "@swc/core >=1.16.12 refuses to load its native binding on Scalingo (ERR_SWC_NATIVE_CACHE: build dir parent is group-writable). Pinned via `overrides` in package.json; drop both once SWC relaxes the check.",
       "matchPackageNames": ["@swc/core*"],
       "allowedVersions": "<1.16.12"
+    },
+    {
+      "description": "0.28 needs rapidfuzz 4, which metricflow (dbt) refuses. Drop once it accepts it.",
+      "matchPackageNames": ["python-levenshtein"],
+      "allowedVersions": "<0.28"
     }
   ]
 }
