@@ -505,6 +505,7 @@
 <li><p>Create the remote database server between webapp and warehouse</p></li>
 <li><p>Synchronize S3 buckets (copy from prod to preprod)</p></li>
 </ul>
+<p>The restore and the webapp deployments to <code class="docutils literal notranslate"><span class="pre">preprod</span></code> never overlap: they queue in the <code class="docutils literal notranslate"><span class="pre">webapp-db-preprod</span></code> concurrency group. A deployment started during a sync waits for it to finish, about 30 minutes, then runs its migrations.</p>
 </section>
 <section id="renovate">
 <h3>Renovate<a class="headerlink" href="#renovate" title="Lien vers cette rubrique">¶</a></h3>
