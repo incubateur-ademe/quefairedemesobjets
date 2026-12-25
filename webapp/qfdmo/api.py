@@ -8,7 +8,6 @@ from django.shortcuts import get_object_or_404
 from ninja import Field, FilterSchema, ModelSchema, Query, Router, Schema
 from ninja.pagination import paginate
 from qfdmo.admin.acteur import GenericExporterMixin
-from qfdmo.geo_api import search_epci_code
 from qfdmo.models import (
     ActeurService,
     ActeurStatus,
@@ -247,11 +246,6 @@ def acteur(request, identifiant_unique: str):
     return get_object_or_404(
         DisplayedActeur, pk=identifiant_unique, statut=ActeurStatus.ACTIF
     )
-
-
-@router.get("/autocomplete/configurateur")
-def autocomplete_epcis(request, query: str):
-    return search_epci_code(query)
 
 
 def _model_field_names(model_class, include_properties=True) -> list[str]:

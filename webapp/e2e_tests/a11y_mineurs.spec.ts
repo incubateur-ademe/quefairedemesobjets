@@ -8,7 +8,7 @@ import { navigateTo } from "./helpers"
  */
 test.describe("♿ RGAA Mineurs", () => {
   test.describe("A11Y-2 — Skip link sur tous les layouts (RGAA 12.7)", () => {
-    for (const path of ["/", "/carte", "/configurateur", "/infotri/"]) {
+    for (const path of ["/", "/carte", "/infotri/"]) {
       test(`Le skip link DSFR est présent sur ${path}`, async ({ page }) => {
         await navigateTo(page, path)
         const skiplinks = page.locator(".fr-skiplinks")
