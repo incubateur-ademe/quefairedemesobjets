@@ -169,23 +169,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  "/api/qfdmo/autocomplete/configurateur": {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Autocomplete Epcis */
-    get: operations["qfdmo_api_autocomplete_epcis"]
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   "/api/qfdmo/acteurs/columns": {
     parameters: {
       query?: never
@@ -2057,26 +2040,6 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ActeurSchema"]
         }
-      }
-    }
-  }
-  qfdmo_api_autocomplete_epcis: {
-    parameters: {
-      query: {
-        query: string
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
       }
     }
   }

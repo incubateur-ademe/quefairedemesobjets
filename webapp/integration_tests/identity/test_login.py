@@ -5,7 +5,7 @@ import pytest
 
 pytestmark = pytest.mark.django_db
 
-BACK_OFFICE_PATHS = ["/admin/", "/cms/", "/data/revue/", "/iframe/configurateur"]
+BACK_OFFICE_PATHS = ["/admin/", "/cms/", "/data/revue/"]
 
 
 @pytest.mark.parametrize(
@@ -15,7 +15,6 @@ BACK_OFFICE_PATHS = ["/admin/", "/cms/", "/data/revue/", "/iframe/configurateur"
         ("/admin/login/?next=/admin/qfdmo/", "/cms/login/?next=/admin/qfdmo/"),
         ("/admin/", "/admin/login/?next=/admin/"),
         ("/cms/", "/cms/login/?next=/cms/"),
-        ("/iframe/configurateur", "/cms/login/?next=/iframe/configurateur"),
     ],
 )
 def test_anonymous_user_goes_to_the_wagtail_login(client, path, login_url):

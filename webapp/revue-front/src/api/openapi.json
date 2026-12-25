@@ -352,29 +352,6 @@
         "tags": ["Que faire de mes objets"]
       }
     },
-    "/api/qfdmo/autocomplete/configurateur": {
-      "get": {
-        "operationId": "qfdmo_api_autocomplete_epcis",
-        "summary": "Autocomplete Epcis",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "query",
-            "schema": {
-              "title": "Query",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "tags": ["Que faire de mes objets"]
-      }
-    },
     "/api/qfdmo/acteurs/columns": {
       "get": {
         "operationId": "qfdmo_api_acteurs_columns",

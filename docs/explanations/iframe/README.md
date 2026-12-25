@@ -19,16 +19,9 @@ On affiche l'iframe grâce à un script JS.
 ></script>
 ```
 
-Pour plus d'information sur les paramètres disponibles, utiliser les configurateurs ci-dessous ou la documentation technique du projet.
+Pour plus d'information sur les paramètres disponibles, voir la page [Nos outils](https://quefairedemesdechets.ademe.fr/nos-outils/) ou la documentation technique du projet.
 
 Voir l'exemple d'integration de l'iframe « Que faire de mes objets et déchets » dans une page html : [iframe.html](../../../iframe.html)
-
-### Configurateur
-
-2 configurateurs sont disponibles pour customiser l'integration de la carte
-
-- Configurateur grand public : [https://longuevieauxobjets.ademe.fr/configurateur/](https://longuevieauxobjets.ademe.fr/configurateur/)
-- Configurateur avancé (disponible uniquement pour les utilisateurs autorisés) : [https://quefairedemesobjets.ademe.fr/iframe/configurateur](https://quefairedemesobjets.ademe.fr/iframe/configurateur)
 
 ## Alternative d'intégration de l'application
 
