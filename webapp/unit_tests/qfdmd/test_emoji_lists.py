@@ -1,3 +1,5 @@
+from wagtail.rich_text import RichText
+
 from qfdmd.emoji_lists import make_bullet_paragraphs_lists
 
 
@@ -102,3 +104,14 @@ def test_dash_followed_by_a_tag_then_a_digit_is_not_a_marker():
     html = "<p>-<b>5</b> °C la nuit.</p><p>-<b>10</b> °C en hiver.</p>"
 
     assert make_bullet_paragraphs_lists(html) == html
+
+
+def test_paragraphs_whose_emoji_is_hidden_from_screen_readers_become_a_list():
+    html = str(RichText("<p>➡️ <b>Donner</b> : asso.</p><p>➡️ <b>Vendre</b>.</p>"))
+    assert 'aria-hidden="true"' in html
+
+    result = make_bullet_paragraphs_lists(html)
+
+    assert result.count("<li") == 2
+    assert result.count('aria-hidden="true"') == 2
+    assert "<p" not in result

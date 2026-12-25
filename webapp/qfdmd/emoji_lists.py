@@ -4,6 +4,8 @@ from dataclasses import dataclass
 MARKERS = ("✅", "🟠", "‼", "➡", "•", r"[-–](?=\s|&nbsp;|<[a-zA-Z][^>]*>\s*[^\W\d_])")
 BULLET_PARAGRAPH_RE = re.compile(
     r"<p((?: [^>]*)?)>(\s*(?:<(?:b|strong)>\s*)?"
+    # sites-conformes-rgaa wraps the emojis of rich texts before this runs.
+    r"(?:<span[^>]*\bsites-conformes-rgaa-emoji\b[^>]*>)?"
     r"(" + "|".join(MARKERS) + r")️?.*?)</p>",
     re.DOTALL,
 )
