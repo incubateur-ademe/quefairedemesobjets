@@ -1,4 +1,4 @@
-{% load analytics_tags dsfr_tags qfdmd_tags static wagtailuserbar wagtailcore_tags %}
+{% load a11y_tags analytics_tags dsfr_tags external_link_tags qfdmd_tags static wagtailuserbar wagtailcore_tags %}
 
 {% comment %}
 SEO meta tags are mirrored from Sites Faciles templates:
@@ -106,10 +106,15 @@ parsing, which raises VariableDoesNotExist when seo is not in context (e.g., err
         {% endif %}
 
 
-        <main id="content" class="{% if iframe %}[@media(min-height:600px)]:qf-pb-2w qf-pb-3w{% endif %}" role="main">
+        {% bullet_lists %}<main id="content" class="{% if iframe %}[@media(min-height:600px)]:qf-pb-2w qf-pb-3w{% endif %}" role="main" tabindex="-1">
+            {% footnotes %}
+            {% new_window_mention as new_window_label %}
+            {% filter announce_new_window:new_window_label %}
             {% block main %}
             {% endblock main %}
-        </main>
+            {% endfilter %}
+            {% endfootnotes %}
+        </main>{% endbullet_lists %}
 
         {% block footer %}
         {% include "ui/components/surfooter/surfooter.html" %}

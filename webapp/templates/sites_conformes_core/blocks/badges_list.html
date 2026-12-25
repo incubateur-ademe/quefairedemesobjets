@@ -1,0 +1,11 @@
+{% load static wagtailcore_tags %}
+
+{% if block.value|length == 1 %}
+  <div class="fr-badge-group">{% include_block block.value.0 %}</div>
+{% else %}
+  <ul class="fr-badge-group">
+    {% for badge in block.value %}
+      <li>{% include_block badge %}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
