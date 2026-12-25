@@ -157,6 +157,8 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)
 
+The restore and the webapp deployments to `preprod` never overlap: they queue in the `webapp-db-preprod` concurrency group. A deployment started during a sync waits for it to finish, about 30 minutes, then runs its migrations.
+
 ### Renovate
 
 The `renovate.json` file configures automatic dependency updates, opened by the

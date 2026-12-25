@@ -28,6 +28,13 @@ jobs:
   apply:
     name: 🚀 Post-deploy and apply
     needs: [build]
+    # Shared with sync_databases.yml, which empties then restores the preprod
+    # database: migrations must not run meanwhile. A group of its own: in the
+    # one above, a sync would replace a pending deployment.
+    concurrency:
+      group: webapp-db-${{ inputs.environment }}
+      cancel-in-progress: false
+      queue: max
     uses: ./.github/workflows/_terragrunt-apply-stack.yml
     secrets: inherit # pragma: allowlist secret
     with:
