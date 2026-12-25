@@ -86,9 +86,7 @@ jobs:
         uses: ./.github/actions/setup-node
 
       - name: Run tests
-        run: |
-          cp .env.template .env
-          npm run test
+        run: npm run test
         working-directory: webapp
 
 # Address actions/missing-workflow-permissions rule in
