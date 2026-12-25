@@ -137,10 +137,11 @@
       "groupName": "babel"
     },
     {
-      "description": "Python is declared in .tool-versions (Docker images and CI, through versions.mk) and in requires-python (which Ruff and Black also read): bump them together.",
+      "description": "Python is declared in .tool-versions (Docker images and CI, through versions.mk) and in requires-python (which Ruff and Black also read): bump them together. Held below 3.15 until Airflow supports it.",
       "matchManagers": ["asdf", "pep621"],
       "matchDepNames": ["python"],
-      "groupName": "python-runtime"
+      "groupName": "python-runtime",
+      "allowedVersions": "<3.15"
     },
     {
       "matchManagers": ["github-actions"],
