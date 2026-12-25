@@ -8,7 +8,7 @@ from django.test import override_settings
 @override_settings(DEBUG=False)
 @pytest.mark.parametrize(
     "test_url",
-    ["/configurateur", "/sitemap.xml"],
+    ["/sitemap.xml"],
 )
 def test_other_routes_work(client, test_url):
     response = client.get(test_url)
@@ -29,6 +29,13 @@ def test_other_routes_work(client, test_url):
 def test_forms_redirects(client, test_url):
     response = client.get(test_url)
     assert response.status_code == 301
+
+
+@pytest.mark.django_db
+def test_former_iframe_configurator_redirects_to_the_tools_page(client):
+    response = client.get("/configurateur")
+    assert response.status_code == 301
+    assert response["Location"] == "/nos-outils/"
 
 
 @pytest.mark.django_db

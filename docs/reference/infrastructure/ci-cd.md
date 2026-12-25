@@ -122,6 +122,13 @@ When a release is published on GitHub (event `published`), the **🌞 Release to
 
 The tagged version of the code is deployed to the `prod` environment. Airflow images built for `preprod` on the same commit are tagged with the version number instead of being built again. If one is missing, for example because of the registry cleanup, all of them are built.
 
+Each production deploy of the webapp (`_deploy-webapp.yml`, also run by `deploy-webapp-scaleway.yml`):
+
+1. **Backs the database up** (`.github/scripts/scw-db-backup.sh`, database `webapp` of `lvao-prod-webapp`), before `bin/post_deploy` and its migrations. The automatic backups are daily: this one is the state just before the migrations. It takes about 3 minutes and expires after 14 days. If it fails, the deploy stops before touching the database.
+2. Runs `bin/post_deploy`, then rolls the containers out and purges the gateway cache.
+3. **Smoke-tests production** through its public hostname (`.github/security/smoke.sh`, checks in `.github/security.json`): `/healthz/`, the home page, a random page of `sitemap-pages.xml`, the Wagtail login form, a 404, and no Django error page. `make smoke` runs them from a laptop.
+4. **Posts on Discord** (`SECURITY_WEBHOOK_URL`) when any of these steps fails.
+
 ### Deploy workflow flow
 
 ```mermaid
@@ -150,12 +157,16 @@ The `sync_databases.yml` workflow synchronizes production data to preproduction.
 - Create the remote database server between webapp and warehouse
 - Synchronize S3 buckets (copy from prod to preprod)
 
+The restore and the webapp deployments to `preprod` never overlap: they queue in the `webapp-db-preprod` concurrency group. A deployment started during a sync waits for it to finish, about 30 minutes, then runs its migrations.
+
 ### Renovate
 
 The `renovate.json` file configures automatic dependency updates, opened by the
 [Renovate](https://github.com/apps/renovate) GitHub App, hosted by Mend.
 
-**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 7 days old
+**Schedule**: Every Tuesday before 09:00 UTC, for releases at least 3 days old (7 days for npm, where most supply-chain attacks land). Security updates (`vulnerabilityAlerts`) come at any time, without a minimum age, labelled `dépendances` and `sécurité`.
+
+GitHub Actions are pinned by commit SHA, with the version in a comment (`helpers:pinGitHubActionDigests`).
 
 **Managers**:
 

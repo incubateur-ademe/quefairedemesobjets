@@ -7,7 +7,6 @@ import { registerLazyControllers } from "./lazy_controllers"
 
 import AbTestController from "../controllers/shared/ab_test_controller"
 import CopyController from "../controllers/shared/copy_controller"
-import GenericAutocompleteController from "../controllers/shared/generic_autocomplete_controller"
 import ScrollController from "../controllers/shared/scroll_controller"
 
 import AddressAutocompleteController from "../controllers/carte/address_autocomplete_controller"
@@ -34,7 +33,6 @@ stimulus.register("ss-cat-object-autocomplete", SsCatObjectAutocompleteControlle
 stimulus.register("address-autocomplete", AddressAutocompleteController)
 stimulus.register("carte-address-autocomplete", CarteAddressAutocompleteController)
 stimulus.register("search-solution-form", SearchSolutionFormController)
-stimulus.register("autocomplete", GenericAutocompleteController)
 stimulus.register("copy", CopyController)
 stimulus.register("scroll", ScrollController)
 stimulus.register("acteur-details", ActeurDetailsController)

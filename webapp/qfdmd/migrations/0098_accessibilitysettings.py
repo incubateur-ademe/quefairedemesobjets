@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("qfdmd", "0095_sites_conformes_4"),
+        ("qfdmd", "0097_consent_service_texts"),
     ]
 
     operations = [

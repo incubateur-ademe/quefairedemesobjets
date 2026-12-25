@@ -1,7 +1,7 @@
+import json
 import logging
 from typing import Any, List
 
-import orjson
 from adminsortable2.admin import SortableAdminMixin
 from core.admin import CodeLibelleModelAdmin, CodeLibelleModelMixin, NotMutableMixin
 from core.constants import DIGITAL_ACTEUR_CODE
@@ -927,15 +927,17 @@ class OpenSourceDisplayedActeurResource(resources.ModelResource, GenericExporter
     )
 
     def dehydrate_propositions_services(self, acteur):
-        return orjson.dumps(
+        return json.dumps(
             [
                 {
                     "action": ps.action.code,
                     "sous_categories": [sc.code for sc in ps.sous_categories.all()],
                 }
                 for ps in acteur.proposition_services.all()
-            ]
-        ).decode("utf-8")
+            ],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
 
     modifie_le = fields.Field(
         column_name="Date de dernière modification",

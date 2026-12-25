@@ -1,0 +1,603 @@
+name: 🛡️ Security gate (reusable)
+
+# The gate of docs/security-updates.md: says whether a dependency pull request
+# can ship without a human, then proves it on its preview.
+#
+# Called on pull_request_target, so it runs main's code with write access on a
+# PUBLIC repository's pull requests. Hence:
+# - only pull requests of Renovate or of the App, from this repository;
+# - main's code only (checkout of the base commit, no credentials kept);
+# - the pull request's files are read through the API as data: nothing of the
+#   pull request is installed, built or run here;
+# - labels never count: the decision is recomputed every time from the
+#   maintainers' advisories and PyPI.
+# Then, for an eligible one, with the App's token: wait for ✅ CI, check that
+# production runs main, label it `preview` (preview.yml deploys it on a copy of
+# the anonymised production database, migrations included), smoke-test it
+# during the window with a link to cancel, and say it is ready, or merge it
+# once gate.auto_merge is on.
+on:
+  workflow_call:
+    secrets:
+      SECURITY_APP_PRIVATE_KEY:
+        required: false
+      SECURITY_WEBHOOK_URL:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  PR: ${{ github.event.pull_request.number }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  AUTHOR: ${{ github.event.pull_request.user.login }}
+  APP_LOGIN: ${{ vars.SECURITY_APP_BOT_LOGIN }}
+  SECURITY_WEBHOOK_URL: ${{ secrets.SECURITY_WEBHOOK_URL }}
+  SEC: python3 .github/security/security.py
+
+jobs:
+  eligibility:
+    name: 🛡️ Eligibility
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    outputs:
+      eligible: ${{ steps.decide.outputs.eligible }}
+      summary: ${{ steps.decide.outputs.summary }}
+      merge_after: ${{ steps.decide.outputs.merge_after }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # main's code, never the pull request's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Only Renovate's pull requests and the App's
+        id: who
+        run: |
+          renovate=$(jq -r .authors.renovate .github/security.json)
+          if [ "$AUTHOR" = "$renovate" ] || { [ -n "$APP_LOGIN" ] && [ "$AUTHOR" = "$APP_LOGIN" ]; }; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pull request of $AUTHOR: not for the gate"
+          fi
+
+      # A merge requested earlier must not outlive this decision: GitHub keeps
+      # auto-merge on after a push by someone with write access (Renovate).
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: ${{ steps.who.outputs.relevant && vars.SECURITY_APP_CLIENT_ID != '' }}
+        with:
+          client-id: ${{ vars.SECURITY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Cancel any merge requested before this commit
+        if: ${{ steps.app.outputs.token }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh pr merge "$PR" --disable-auto 2> /dev/null || true
+
+      - name: Read the pull request, as data
+        if: ${{ steps.who.outputs.relevant }}
+        run: |
+          set -euo pipefail
+          mkdir -p gate
+          lock=$(jq -r .ecosystem.lock .github/security.json)
+          manifest=$(jq -r .ecosystem.manifest .github/security.json)
+          # A rename counts under both names.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' > gate/files.txt
+          # Every commit, not only the author of the pull request: anyone who
+          # can push to its branch could add one.
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate \
+            --jq '.[] | {sha, author: .author.login, verified: .commit.verification.verified}' | jq -s . > gate/commits.json
+          raw() { gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=$HEAD_SHA" -H "Accept: application/vnd.github.raw"; }
+          raw "$lock" > gate/head.lock
+          raw "$manifest" > gate/head-manifest.toml
+          cp "$lock" gate/base.lock
+          cp "$manifest" gate/base-manifest.toml
+
+      # Django's maintainers sign each release's checksums with their own key:
+      # a second account to take over besides PyPI's. gpgv writes out only the
+      # text it verified, which is all security.py reads; the key that signed
+      # it must be one of those pinned in security.json.
+      - name: Verify the maintainers' signed checksums
+        if: ${{ steps.who.outputs.relevant }}
+        run: |
+          set -euo pipefail
+          mkdir -p gate/signed
+          $SEC signatures --base-lock gate/base.lock --head-lock gate/head.lock > gate/signatures.json
+          jq -c '.[]' gate/signatures.json | while read -r sig; do
+            pkg=$(jq -r .package <<< "$sig")
+            url=$(jq -r .url <<< "$sig")
+            keyring=$(jq -r --arg p "$pkg" '.trusted[$p].signatures.keyring' .github/security.json)
+            gpg --dearmor < "$keyring" > "$RUNNER_TEMP/keyring.gpg"
+            if curl -sSfL --max-time 30 -o "$RUNNER_TEMP/checksums.asc" "$url" &&
+              gpgv --keyring "$RUNNER_TEMP/keyring.gpg" --status-fd 3 --output "gate/signed/$pkg.txt" \
+                "$RUNNER_TEMP/checksums.asc" 3> "$RUNNER_TEMP/status" 2> /dev/null &&
+              # One good signature, by a key neither expired nor revoked.
+              ! grep -qE '^\[GNUPG:\] (BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG) ' "$RUNNER_TEMP/status" &&
+              [ "$(grep -c '^\[GNUPG:\] VALIDSIG ' "$RUNNER_TEMP/status")" = 1 ]; then
+              awk '$2 == "VALIDSIG" { print $NF }' "$RUNNER_TEMP/status" > "gate/signed/$pkg.fpr"
+            else
+              rm -f "gate/signed/$pkg.txt" "gate/signed/$pkg.fpr"
+              echo "::warning::No valid signature of $url"
+            fi
+          done
+
+      - name: Decide
+        id: decide
+        if: ${{ steps.who.outputs.relevant }}
+        run: |
+          set -euo pipefail
+          $SEC advisories --lock gate/base.lock --lock gate/head.lock > gate/advisories.json
+          $SEC release-info --base-lock gate/base.lock --head-lock gate/head.lock > gate/releases.json
+          $SEC eligibility --files gate/files.txt --base-lock gate/base.lock --head-lock gate/head.lock \
+            --base-manifest gate/base-manifest.toml --head-manifest gate/head-manifest.toml \
+            --advisories gate/advisories.json --releases gate/releases.json --commits gate/commits.json \
+            --author "$(jq -r .authors.renovate .github/security.json)" ${APP_LOGIN:+--author "$APP_LOGIN"} \
+            --signed-dir gate/signed > gate/result.json || true
+          jq . gate/result.json
+          # An ISO time written by security.py, or empty.
+          echo "merge_after=$(jq -r '.merge_after // empty | select(test("^[0-9T:Z-]+$"))' gate/result.json)" >> "$GITHUB_OUTPUT"
+          # Built from the pull request's lock: one line, whitespace flattened,
+          # and written before `eligible`, which is only ever true or false.
+          echo "summary=$(jq -r '[.changed[] | "\(.name) \(.from) → \(.to)"] | join(", ") | gsub("\\s+"; " ")' gate/result.json)" >> "$GITHUB_OUTPUT"
+          if [ "$(jq -r .eligible gate/result.json)" = true ]; then eligible=true; else eligible=false; fi
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+
+      - name: Comment
+        if: ${{ steps.who.outputs.relevant }}
+        run: |
+          set -euo pipefail
+          auto=$(jq -r .labels.auto .github/security.json)
+          security=$(jq -r .labels.security .github/security.json)
+          changes=$(jq -r '.changed[] | "- `\(.name)` \(.from) → \(.to)"' gate/result.json)
+          if [ "$(jq -r 'if .gate.preview == false then false else true end' .github/security.json)" = true ]; then
+            next="CI, preview, puis fenêtre de smoke tests avec lien d’annulation"
+          else
+            next="CI, puis fusion sans preview (gate.preview à false) ; smoke tests de la prod après le déploiement"
+          fi
+          if [ "$(jq -r .eligible gate/result.json)" = true ]; then
+            fixed=$(jq -r '.fixed[] | "- [\(.id)](\(.link)) \(.package), \(.severity) : \(.title)"' gate/result.json)
+            .github/security/pr-comment.sh "$PR" "🛡️ **Éligible au déploiement automatique** (commit \`${HEAD_SHA::12}\`).
+
+          $changes
+
+          <details><summary>Avis corrigés</summary>
+
+          $fixed
+          </details>
+
+          Suite : $next."
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$auto" > /dev/null
+          else
+            reasons=$(jq -r '.reasons[] | "- \(.)"' gate/result.json)
+            .github/security/pr-comment.sh "$PR" "🛡️ **Revue humaine** : cette PR ne peut pas partir seule (commit \`${HEAD_SHA::12}\`).
+
+          $reasons"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$(jq -rn --arg l "$auto" '$l|@uri')" > /dev/null 2>&1 || true
+            if grep -qxF -- "$security" <<< "$(gh pr view "$PR" --json labels --jq '.labels[].name')"; then
+              .github/security/notify.sh "👀 PR de sécurité #$PR à relire : elle ne peut pas partir seule.
+          $reasons
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR"
+            fi
+          fi
+
+      # The inputs of the decision, for the re-check just before the merge.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.decide.outputs.eligible == 'true' }}
+        with:
+          name: gate
+          path: gate/
+          retention-days: 1
+
+      - name: Say so when the gate failed
+        if: ${{ failure() }}
+        run: |
+          .github/security/notify.sh "⚠️ La porte de sécurité a échoué sur la PR #$PR : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  window:
+    name: 🌱 Preview and window
+    needs: eligibility
+    if: ${{ needs.eligibility.outputs.eligible == 'true' && vars.SECURITY_APP_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    # CI, the deployment in progress, the preview and the window, each bounded.
+    # Plus the soak (gate.soak_minutes), counted from the release's upload.
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      checks: read
+      # The runs and jobs of the deployment workflow.
+      actions: read
+      pull-requests: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SUMMARY: ${{ needs.eligibility.outputs.summary }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PR_URL: ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}
+      MERGE_AFTER: ${{ needs.eligibility.outputs.merge_after }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: .github
+
+      # gate.preview false: no preview nor window, the fix merges once the CI
+      # passes and production runs main. Production is smoke-tested after the
+      # rollout, as after every deployment of the CMS.
+      - name: Mode
+        id: mode
+        run: echo "preview=$(jq -r 'if .gate.preview == false then false else true end' .github/security.json)" >> "$GITHUB_OUTPUT"
+
+      # Without a preview window, the only warning before an automatic merge.
+      - name: Warn
+        if: ${{ steps.mode.outputs.preview != 'true' }}
+        run: |
+          set -euo pipefail
+          [ "$(jq -r .gate.auto_merge .github/security.json)" = true ] || exit 0
+          pause=$(jq -r .gate.pause_label .github/security.json)
+          .github/security/notify.sh "🛡️ Correctif $SUMMARY (PR #$PR) éligible : fusion automatique une fois la CI verte${MERGE_AFTER:+, pas avant $MERGE_AFTER UTC}.
+          Pour l’empêcher : « Cancel workflow » sur $RUN
+          Pour suspendre toutes les fusions automatiques : une issue ouverte avec le label « $pause »."
+
+      # The required check of main's ruleset, on this exact commit. A failure
+      # is not worked around: a vulnerability in another package (Trivy) blocks
+      # the fix too, and the message says which.
+      - name: Wait for the CI
+        run: |
+          set -euo pipefail
+          check=$(jq -r .gate.ci_check .github/security.json)
+          trivy=$(jq -r .gate.trivy_check .github/security.json)
+          minutes=$(jq -r .gate.ci_timeout_minutes .github/security.json)
+          runs() { gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100" --paginate --jq '.check_runs[]'; }
+          for _ in $(seq $((minutes * 2))); do
+            ci=$(runs | jq -s --arg c "$check" '[.[] | select(.name == $c and .app.slug == "github-actions")] | sort_by(.started_at) | last // {}')
+            if [ "$(jq -r .status <<< "$ci")" = completed ]; then
+              conclusion=$(jq -r .conclusion <<< "$ci")
+              [ "$conclusion" = success ] && exit 0
+              why="$check : $conclusion"
+              if runs | jq -s -e --arg t "$trivy" 'any(.[]; .name == $t and .conclusion == "failure")' > /dev/null; then
+                why="Trivy signale une vulnérabilité HIGH/CRITICAL corrigeable, peut-être sans rapport avec ce correctif. À corriger, ou à ignorer avec une date d’expiration dans .trivyignore, dans une PR à part"
+              fi
+              .github/security/pr-comment.sh "$PR" "🛡️ Éligible, mais la CI ne passe pas : $why. $RUN"
+              .github/security/notify.sh "⛔ Correctif $SUMMARY (PR #$PR) bloqué par la CI : $why. $PR_URL"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::$check not finished after $minutes min"
+          exit 1
+
+      # A fix merged while the last deployment failed, or while undeployed
+      # changes wait on main, would ship them too. A deployment in progress is
+      # waited for.
+      - name: Check that production runs main
+        id: deployed
+        run: |
+          set -euo pipefail
+          minutes=$(jq -r .gate.deploy_wait_minutes .github/security.json)
+          for _ in $(seq "$minutes"); do
+            .github/security/production.sh | tee /tmp/deployed.json
+            if [ "$(jq -r .ok /tmp/deployed.json)" = true ]; then
+              # The main checked: the re-check and the release compare against it.
+              echo "main=$(jq -r .ref /tmp/deployed.json)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ "$(jq -r '.wait // false' /tmp/deployed.json)" = true ]; then sleep 60; continue; fi
+            why=$(jq -r .reason /tmp/deployed.json)
+            .github/security/pr-comment.sh "$PR" "🛡️ Éligible, mais la prod ne tourne pas sur \`main\` ($why) : revue humaine. $RUN"
+            .github/security/notify.sh "⛔ Correctif $SUMMARY (PR #$PR) en attente : la prod ne tourne pas sur main ($why). $PR_URL"
+            exit 1
+          done
+          echo "::error::A deployment still in progress after $minutes min"
+          exit 1
+
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: ${{ steps.mode.outputs.preview == 'true' }}
+        with:
+          client-id: ${{ vars.SECURITY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      # With the App's token: a label set with GITHUB_TOKEN would not start
+      # preview.yml.
+      - name: Deploy the preview
+        if: ${{ steps.mode.outputs.preview == 'true' }}
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          label=$(jq -r .preview.label .github/security.json)
+          GH_TOKEN=$APP_TOKEN gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$label" > /dev/null
+
+      # preview.yml says on the pull request which commit its preview runs,
+      # and where; the healthz of that URL must answer this commit's build.
+      - name: Wait for the preview of this commit
+        id: preview
+        if: ${{ steps.mode.outputs.preview == 'true' }}
+        run: |
+          set -euo pipefail
+          minutes=$(jq -r .preview.timeout_minutes .github/security.json)
+          for _ in $(seq $((minutes * 2))); do
+            bodies=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+              --jq '.[] | select(.user.login == "github-actions[bot]") | .body')
+            if grep -qF -- "❌ La preview du commit \`$HEAD_SHA\`" <<< "$bodies"; then
+              .github/security/pr-comment.sh "$PR" "🛡️ Éligible, mais la preview n’a pas pu être déployée : revue humaine. $RUN"
+              .github/security/notify.sh "⛔ Correctif $SUMMARY (PR #$PR) : preview en échec. $PR_URL"
+              exit 1
+            fi
+            url=$(grep -A2 -F -- "🌱 Preview :" <<< "$bodies" | grep -B2 -F -- "Commit \`$HEAD_SHA\`" |
+              sed -n 's/^🌱 Preview : \(https:\/\/[A-Za-z0-9.-]*\)$/\1/p' | head -1 || true)
+            # Any workflow can comment as github-actions[bot]: only a URL of
+            # a Scaleway container is tested.
+            if [ -n "$url" ] && ! grep -qE -- "$(jq -r .preview.url_pattern .github/security.json)" <<< "$url"; then
+              echo "::error::Unexpected preview URL $url"
+              exit 1
+            fi
+            if [ -n "$url" ]; then
+              echo "url=$url" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::No preview of $HEAD_SHA after $minutes min"
+          exit 1
+
+      - name: Window
+        if: ${{ steps.mode.outputs.preview == 'true' }}
+        env:
+          URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -euo pipefail
+          minutes=$(jq -r .window.minutes .github/security.json)
+          interval=$(jq -r .window.interval_minutes .github/security.json)
+          .github/security/notify.sh "🛡️ Correctif $SUMMARY (PR #$PR) éligible. Smoke tests de la preview pendant $minutes min : $URL
+          Pour l’empêcher de partir : « Cancel workflow » sur $RUN"
+          for i in $(seq $((minutes / interval))); do
+            if ! .github/security/smoke.sh "$URL" "sha-$HEAD_SHA"; then
+              .github/security/pr-comment.sh "$PR" "🛡️ Éligible, mais les smoke tests de la preview échouent : revue humaine. $RUN"
+              .github/security/notify.sh "⛔ Correctif $SUMMARY (PR #$PR) : smoke tests de la preview en échec. $RUN"
+              exit 1
+            fi
+            [ "$i" = $((minutes / interval)) ] || sleep $((interval * 60))
+          done
+
+      - name: Soak
+        if: ${{ env.MERGE_AFTER != '' }}
+        run: |
+          set -euo pipefail
+          wait=$(( $(date -u -d "$MERGE_AFTER" +%s) - $(date -u +%s) ))
+          if [ "$wait" -gt 0 ]; then
+            echo "Soak: $wait s, until $MERGE_AFTER"
+            sleep "$wait"
+          fi
+
+      # The decision was made up to hours ago: the release may have been
+      # yanked, an advisory may have appeared, or main's lock may have moved
+      # (the merge would then combine two locks the gate never judged).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate
+          path: gate
+
+      - name: Re-check just before the merge
+        env:
+          CHECKED_MAIN: ${{ steps.deployed.outputs.main }}
+        run: |
+          set -euo pipefail
+          lock=$(jq -r .ecosystem.lock .github/security.json)
+          manifest=$(jq -r .ecosystem.manifest .github/security.json)
+          why=""
+          # The files themselves, not the compare API (300 files at most, and a
+          # pipe whose failure would read as "unchanged"): any error stops here.
+          [[ "$CHECKED_MAIN" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No main checked"; exit 1; }
+          raw() { gh api "repos/$GITHUB_REPOSITORY/contents/$1?ref=main" -H "Accept: application/vnd.github.raw"; }
+          raw "$lock" > "$RUNNER_TEMP/main.lock"
+          raw "$manifest" > "$RUNNER_TEMP/main-manifest.toml"
+          if ! cmp -s "$RUNNER_TEMP/main.lock" gate/base.lock || ! cmp -s "$RUNNER_TEMP/main-manifest.toml" gate/base-manifest.toml; then
+            why="le lock ou le manifeste ont changé sur main depuis la décision"
+          # Anything merged since production was checked would ship with the
+          # fix, the release included; a rollback or a failed deployment since
+          # would ship everything up to main.
+          elif ! .github/security/production.sh > "$RUNNER_TEMP/production.json"; then
+            why="impossible de vérifier de nouveau la prod"
+          elif [ "$(jq -r .ref "$RUNNER_TEMP/production.json")" != "$CHECKED_MAIN" ]; then
+            why="main a avancé depuis la vérification de la prod"
+          elif [ "$(jq -r .ok "$RUNNER_TEMP/production.json")" != true ]; then
+            why="la prod ne tourne plus sur main ($(jq -r .reason "$RUNNER_TEMP/production.json"))"
+          else
+            $SEC advisories --lock gate/base.lock --lock gate/head.lock > gate/advisories.json
+            $SEC release-info --base-lock gate/base.lock --head-lock gate/head.lock > gate/releases.json
+            if ! $SEC eligibility --files gate/files.txt --base-lock gate/base.lock --head-lock gate/head.lock \
+              --base-manifest gate/base-manifest.toml --head-manifest gate/head-manifest.toml \
+              --advisories gate/advisories.json --releases gate/releases.json --commits gate/commits.json \
+              --author "$(jq -r .authors.renovate .github/security.json)" ${APP_LOGIN:+--author "$APP_LOGIN"} \
+              --signed-dir gate/signed > gate/recheck.json; then
+              why="plus éligible : $(jq -r '.reasons | join(" ; ")' gate/recheck.json)"
+            fi
+          fi
+          if [ -n "$why" ]; then
+            .github/security/pr-comment.sh "$PR" "🛡️ Éligible au départ, mais $why : revue humaine. $RUN"
+            .github/security/notify.sh "⛔ Correctif $SUMMARY (PR #$PR) arrêté avant la fusion : $why. $PR_URL"
+            exit 1
+          fi
+
+      - name: Ready (phase 1)
+        env:
+          CHECKED: ${{ steps.mode.outputs.preview == 'true' && ', preview sans erreur pendant la fenêtre' || '' }}
+        run: |
+          set -euo pipefail
+          [ "$(jq -r .gate.auto_merge .github/security.json)" = false ] || exit 0
+          .github/security/pr-comment.sh "$PR" "🛡️ **Prête** : éligible, CI verte, prod sur \`main\`$CHECKED (commit \`${HEAD_SHA::12}\`). Fusion humaine pour l’instant (gate.auto_merge à false). $RUN"
+          .github/security/notify.sh "✅ Correctif $SUMMARY prêt à fusionner : $PR_URL"
+
+      # A new token: the first one may have expired after the CI, the
+      # preview and the window.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: merge_app
+        with:
+          client-id: ${{ vars.SECURITY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Phase 2. A direct merge, not auto-merge: the CI already passed, and
+      # auto-merge would stay on after a later push, merging a commit the gate
+      # never saw. --match-head-commit refuses a commit pushed while the gate
+      # ran; the ruleset still refuses a merge its checks do not allow.
+      - name: Merge
+        id: merge
+        env:
+          APP_TOKEN: ${{ steps.merge_app.outputs.token }}
+          AFTER: ${{ steps.mode.outputs.preview == 'true' && 'après la fenêtre' || 'après la CI, sans preview (gate.preview à false)' }}
+        run: |
+          set -euo pipefail
+          [ "$(jq -r .gate.auto_merge .github/security.json)" = true ] || exit 0
+          # The kill switch, read now: an open issue with the pause label. Only
+          # people with triage rights can label an issue (no issue form sets
+          # labels here), and a label can only hold merges back.
+          pause=$(jq -r .gate.pause_label .github/security.json)
+          paused=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" -X GET -f labels="$pause" \
+            --jq '[.[] | select(.pull_request == null)] | length')
+          if [ "$paused" != 0 ]; then
+            .github/security/pr-comment.sh "$PR" "🛡️ Prête, mais les fusions automatiques sont suspendues (issue « $pause » ouverte) : fusion humaine. $RUN"
+            .github/security/notify.sh "⏸️ Correctif $SUMMARY prêt, fusion automatique suspendue (issue « $pause ») : $PR_URL"
+            exit 0
+          fi
+          GH_TOKEN=$APP_TOKEN gh pr merge "$PR" --squash --match-head-commit "$HEAD_SHA"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée automatiquement $AFTER (commit \`${HEAD_SHA::12}\`). $RUN"
+          .github/security/notify.sh "🚀 Correctif $SUMMARY fusionné, déploiement en cours : $PR_URL"
+
+      # deployment.release: production follows a published release, not main.
+      # The release workflow writes the draft once the CI and the preprod
+      # deployments of the merge commit are over. Production ran main before
+      # the merge (checked above), so the draft holds this fix and nothing
+      # that would deploy. Only if main is still the merge commit: otherwise
+      # the draft also holds what was merged since, which a human releases.
+      - name: Wait for the release draft
+        id: draft
+        if: ${{ steps.merge.outputs.merged == 'true' }}
+        env:
+          CHECKED_MAIN: ${{ steps.deployed.outputs.main }}
+        run: |
+          set -euo pipefail
+          workflow=$(jq -r '.deployment.release.workflow // empty' .github/security.json)
+          [ -n "$workflow" ] || exit 0
+          job=$(jq -r .deployment.release.job .github/security.json)
+          minutes=$(jq -r .deployment.release.timeout_minutes .github/security.json)
+          # Every way out below says why, once.
+          why=""
+          [[ "$CHECKED_MAIN" =~ ^[0-9a-f]{40}$ ]] || why="pas de commit de main vérifié"
+          sha=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid) || sha=""
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || why=${why:-"commit de fusion introuvable"}
+          [ -n "$why" ] || for _ in $(seq $((minutes * 2))); do
+            id=$(gh run list --workflow "$workflow" --branch main --event push --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty') || { why="runs de $workflow illisibles"; break; }
+            found=null
+            if [ -n "$id" ]; then
+              found=$(gh run view "$id" --json jobs | jq -c --arg j "$job" '[.jobs[] | select(.name == $j)] | first') || { why="run $id illisible"; break; }
+            fi
+            if [ "$(jq -r '.status // empty' <<< "$found")" = completed ]; then
+              if [ "$(jq -r .conclusion <<< "$found")" != success ]; then
+                why="le job « $job » de $workflow est $(jq -r .conclusion <<< "$found")"
+                break
+              fi
+              # Any failure is said below, as any refusal.
+              main=$(gh api "repos/$GITHUB_REPOSITORY/commits/heads/main" --jq .sha) || { why="main illisible"; break; }
+              parent=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha') || { why="commit de fusion illisible"; break; }
+              if [ "$main" != "$sha" ]; then
+                why="main a avancé depuis la fusion"
+                break
+              fi
+              # A merge by someone else between the re-check and this merge.
+              if [ "$parent" != "$CHECKED_MAIN" ]; then
+                why="la fusion ne suit pas le commit de main vérifié"
+                break
+              fi
+              # Production still runs the main checked: no rollback, no
+              # failed deployment since.
+              if ! .github/security/production.sh "$CHECKED_MAIN" > "$RUNNER_TEMP/production.json"; then
+                why="impossible de vérifier de nouveau la prod"
+                break
+              fi
+              if [ "$(jq -r .ok "$RUNNER_TEMP/production.json")" != true ]; then
+                why="la prod ne tourne plus sur le main vérifié ($(jq -r .reason "$RUNNER_TEMP/production.json"))"
+                break
+              fi
+              echo "sha=$sha" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 30
+          done
+          why=${why:-"pas de brouillon de release après $minutes min"}
+          echo "said=true" >> "$GITHUB_OUTPUT"
+          .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée, mais pas de release automatique : $why. Release à publier à la main. $RUN" || true
+          .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, release à publier à la main : $why. $PR_URL"
+          exit 1
+
+      # A new token: the wait above may have outlived the previous one.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: release_app
+        if: ${{ steps.draft.outputs.sha != '' }}
+        with:
+          client-id: ${{ vars.SECURITY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SECURITY_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      # Drafts are only visible with write access. The tag is pinned to the
+      # merge commit. Published by the App, the release starts the deployment
+      # workflow; GITHUB_TOKEN's would not.
+      - name: Publish the release
+        id: publish
+        if: ${{ steps.draft.outputs.sha != '' }}
+        env:
+          GH_TOKEN: ${{ steps.release_app.outputs.token }}
+          SHA: ${{ steps.draft.outputs.sha }}
+        run: |
+          set -euo pipefail
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft)] | first // empty')
+          if [ -z "$draft" ] || ! grep -qF -- "(#$PR)" <<< "$(jq -r '.body // ""' <<< "$draft")"; then
+            echo "said=true" >> "$GITHUB_OUTPUT"
+            .github/security/pr-comment.sh "$PR" "🛡️ Fusionnée, mais le brouillon de release ne mentionne pas cette PR : release à publier à la main. $RUN" || true
+            .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, release à publier à la main (brouillon introuvable). $PR_URL"
+            exit 1
+          fi
+          tag=$(jq -r .tag_name <<< "$draft")
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$(jq -r .id <<< "$draft")" \
+            -F draft=false -f target_commitish="$SHA" -f make_latest=true > /dev/null
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          .github/security/pr-comment.sh "$PR" "🛡️ Release $tag publiée sur \`${SHA::12}\` : déploiement en production en cours. $RUN"
+          .github/security/notify.sh "🚀 Release $tag publiée pour le correctif $SUMMARY, déploiement en production en cours : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
+
+      # The job did not succeed, and nothing above said why: cancelled (by a
+      # person or the timeout), or stopped on an error. Whether the pull
+      # request was merged is read from GitHub: a cancel may land between the
+      # merge and the step that records it.
+      - name: Say so when the gate stopped
+        if: ${{ !success() && steps.draft.outputs.said != 'true' && steps.publish.outputs.said != 'true' && steps.publish.outputs.published != 'true' }}
+        env:
+          STATUS: ${{ job.status }}
+          MERGE_RAN: ${{ steps.merge.outcome != '' && steps.merge.outcome != 'skipped' }}
+        run: |
+          state=$(gh pr view "$PR" --json state --jq .state 2> /dev/null || echo UNKNOWN)
+          # Merged by a person, while the gate had not reached its own merge:
+          # nothing for the gate to release.
+          [ "$state" != MERGED ] || [ "$MERGE_RAN" = true ] || exit 0
+          case "$state" in
+            MERGED) .github/security/notify.sh "⚠️ Correctif $SUMMARY fusionné, mais la release n’a pas été publiée : à publier à la main. $RUN" ;;
+            UNKNOWN) .github/security/notify.sh "⚠️ Correctif $SUMMARY (PR #$PR) : la porte s’est arrêtée, état de la PR illisible, à vérifier. $RUN" ;;
+            *) [ "$STATUS" != cancelled ] || .github/security/notify.sh "✋ Correctif $SUMMARY (PR #$PR) : fenêtre annulée, rien n’est fusionné. $PR_URL" ;;
+          esac

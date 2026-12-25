@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from django.template.loader import render_to_string
+from django.template import Context, Template
 
 from core.templatetags.external_link_tags import announce_new_window
 from qfdmd.models import AccessibilitySettings
@@ -79,9 +79,9 @@ def custom_mention(db):
 
 
 def test_tag_reads_the_setting_without_request(custom_mention):
-    html = render_to_string("ui/forms/widgets/epci_codes_additionnal_info.html")
+    template = Template("{% load external_link_tags %}{% new_window_mention %}")
 
-    assert "INSEE - nouvel onglet" in html
+    assert template.render(Context()) == "nouvel onglet"
 
 
 def test_form_label_is_rendered_lazily_with_the_setting(custom_mention):

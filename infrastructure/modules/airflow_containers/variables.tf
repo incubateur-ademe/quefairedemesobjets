@@ -32,6 +32,10 @@ variable "airflow_scheduler_max_scale" {
 variable "airflow_scheduler_timeout" {
   type = number
 }
+variable "airflow_scheduler_sandbox" {
+  type        = string
+  description = "Scaleway sandbox, v1 or v2. v1 often fails to start a container this large. v2 starts it, but does not share memory between a process and its forks, and keeps /tmp in memory."
+}
 
 variable "airflow_webserver_registry_image" {
   type = string

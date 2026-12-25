@@ -33,9 +33,15 @@ jobs:
   sync_prod_to_preprod:
     name: 🔄 Sync production database to preprod
     runs-on: ubuntu-latest
+    # Same group and queue as the apply job of _deploy-webapp.yml: its
+    # migrations must not run on a database being restored.
+    concurrency:
+      group: webapp-db-preprod
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Use Scaleway CLI
         uses: scaleway/action-scw@2e34a1eb35cf3cac627f24643a101fea269cbd83
         with:
@@ -67,7 +73,7 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install AWS CLI dependencies
         run: |
           pip install awscli

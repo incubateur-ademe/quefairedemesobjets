@@ -36,11 +36,13 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     | "::add-mask::\(.)"' <<<"$INPUTS"
 fi
 
+# docker reads one variable per line: the newlines of a PEM key are written \n,
+# which the settings read back.
 jq -r '
   with_entries(select(.key | test("^[A-Z][A-Z0-9_]*$")))
   + (.extra_environment_variables // {})
   + (.extra_secret_environment_variables // {})
-  | to_entries[] | "\(.key)=\(.value | tostring)"' <<<"$INPUTS" >"$ENV_FILE"
+  | to_entries[] | "\(.key)=\(.value | tostring | gsub("\n"; "\\n"))"' <<<"$INPUTS" >"$ENV_FILE"
 
 echo "$SCW_SECRET_KEY" | docker login rg.fr-par.scw.cloud -u nologin --password-stdin
 # -t only from a terminal: the CI has none

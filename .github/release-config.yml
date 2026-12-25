@@ -15,8 +15,10 @@ categories:
   - title: '📗 Documentation'
     label: 'documentation'
   - title: '🔗 Montées de versions'
-    label: 'dependencies'
-change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+    labels:
+      - 'dépendances'
+      - 'dependencies'
+change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ($CHANGE_REFERENCE)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 version-resolver:
   major:

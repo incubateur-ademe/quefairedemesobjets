@@ -3,13 +3,16 @@
   "extends": [
     "config:recommended",
     ":prHourlyLimitNone",
-    ":prConcurrentLimitNone"
+    ":prConcurrentLimitNone",
+    "helpers:pinGitHubActionDigests"
   ],
   "schedule": ["* 0-8 * * 2"],
-  "minimumReleaseAge": "7 days",
-  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "labels": ["dépendances"],
   "vulnerabilityAlerts": {
-    "labels": ["dependencies", "security"]
+    "labels": ["dépendances", "sécurité"],
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null
   },
   "osvVulnerabilityAlerts": true,
   "dependencyDashboard": {
@@ -30,6 +33,11 @@
     "data-platform/notebooks/**"
   ],
   "packageRules": [
+    {
+      "description": "npm is where most supply-chain attacks land: a hijacked version is usually spotted and pulled within days",
+      "matchDatasources": ["npm"],
+      "minimumReleaseAge": "7 days"
+    },
     {
       "matchManagers": ["pep621"],
       "matchDepTypes": ["project.dependencies"],
@@ -152,6 +160,11 @@
       "description": "@swc/core >=1.16.12 refuses to load its native binding on Scalingo (ERR_SWC_NATIVE_CACHE: build dir parent is group-writable). Pinned via `overrides` in package.json; drop both once SWC relaxes the check.",
       "matchPackageNames": ["@swc/core*"],
       "allowedVersions": "<1.16.12"
+    },
+    {
+      "description": "0.28 needs rapidfuzz 4, which metricflow (dbt) refuses. Drop once it accepts it.",
+      "matchPackageNames": ["python-levenshtein"],
+      "allowedVersions": "<0.28"
     }
   ]
 }

@@ -34,6 +34,10 @@ services:
       OAUTH2_PROXY_REDIRECT_URL: https://metabase.test/oauth2/callback
       OAUTH2_PROXY_ALLOWED_GROUPS: "metabase,metabase admins"
       OAUTH2_PROXY_WHITELIST_DOMAINS: idp.test
+      # As in prod (infrastructure/modules/metabase_containers/metabase.tf and
+      # oidc_gate_skip_auth_routes in environments/prod/metabase_containers)
+      OAUTH2_PROXY_SKIP_AUTH_ROUTES: >-
+        GET=^/api/health$$,GET=^/public/,GET=^/app/,GET=^/api/public/,GET=^/api/session/properties$$,GET=^/api/geojson/[^/]+$$,POST=^/api/public/dashboard/[^/]+/dashcard/[0-9]+/card/[0-9]+/(csv|json|xlsx)$$
       # Metabase on H2: no database needed
       MB_LOAD_SAMPLE_CONTENT: "false"
       # Ignored: Metabase must stay on 127.0.0.1
