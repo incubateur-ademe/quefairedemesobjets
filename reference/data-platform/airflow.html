@@ -529,23 +529,27 @@
 <td><p><code class="docutils literal notranslate"><span class="pre">compute_acteurs</span></code> (dbt + FDW)</p></td>
 <td><p>Quotidien <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">*</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Refresh des modèles dbt d’enrichissement</p></td>
+<tr class="row-odd"><td><p>Construction de l’échantillon d’acteurs pour les tests</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">compute_sample_acteur</span></code> (dbt <code class="docutils literal notranslate"><span class="pre">+tag:sample</span></code>)</p></td>
+<td><p>Déclenché à la fin de <code class="docutils literal notranslate"><span class="pre">compute_acteurs</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Refresh des modèles dbt d’enrichissement</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">enrich_dbt_models_refresh</span></code></p></td>
 <td><p>Quotidien <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">*</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Calcul des statistiques</p></td>
+<tr class="row-odd"><td><p>Calcul des statistiques</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">compute_stats</span></code> (<code class="docutils literal notranslate"><span class="pre">dbt</span> <span class="pre">run/test</span> <span class="pre">tag:stats</span></code>)</p></td>
 <td><p>Hebdo lundi 02:00</p></td>
 </tr>
-<tr class="row-odd"><td><p>Export opendata</p></td>
+<tr class="row-even"><td><p>Export opendata</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">export_opendata_dag</span></code> → S3 <code class="docutils literal notranslate"><span class="pre">lvao-opendata</span></code></p></td>
 <td><p>Hebdo lundi 01:00</p></td>
 </tr>
-<tr class="row-even"><td><p>Maintenance — purge metadata Airflow</p></td>
+<tr class="row-odd"><td><p>Maintenance — purge metadata Airflow</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">airflow_cleanup_db</span></code> (<code class="docutils literal notranslate"><span class="pre">airflow</span> <span class="pre">db</span> <span class="pre">clean</span> <span class="pre">--skip-archive</span></code>, rétention 7 j)</p></td>
 <td><p>Quotidien <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">*</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>Maintenance — purge logs DB Scaleway</p></td>
+<tr class="row-even"><td><p>Maintenance — purge logs DB Scaleway</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">purge_log_db</span></code> (<code class="docutils literal notranslate"><span class="pre">scw</span> <span class="pre">rdb</span> <span class="pre">log</span> <span class="pre">purge</span></code>)</p></td>
 <td><p>Toutes les heures à xx:03</p></td>
 </tr>
