@@ -17,6 +17,7 @@ def preview():
     return AccessibilitePreview()
 
 
+@pytest.mark.django_db
 class TestFilArianeProduit:
     """A11Y-3 — fil d'ariane sur ProduitPage / FamilyPage."""
 
@@ -34,6 +35,7 @@ class TestFilArianeProduit:
         assert 'href="/categories/"' in html
 
 
+@pytest.mark.django_db
 class TestShareTooltipActeur:
     """A11Y-9 — tooltip de partage sans tabindex="-1"."""
 

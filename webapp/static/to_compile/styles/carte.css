@@ -65,6 +65,8 @@ Style the autocomplete container:
   }
 
   > aside,
+  > main,
+  > dialog,
   > section {
     grid-area: map;
   }
@@ -79,19 +81,14 @@ Style the autocomplete container:
 }
 
 .formulaire-grid {
-  @apply qf-h-full qf-flex qf-flex-col;
+  @apply qf-min-h-0 qf-flex-1 qf-flex qf-flex-col;
 
   @media (min-width: 1024px) {
     display: grid;
-    grid-template-rows: auto 1fr var(--footer-height);
+    grid-template-rows: 1fr var(--footer-height);
     grid-template-areas:
-      "header"
       "map"
       "footer";
-  }
-
-  > header {
-    grid-area: header;
   }
 
   > section {

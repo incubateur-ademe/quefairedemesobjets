@@ -1,0 +1,38 @@
+name: ♿ Accessibilité hebdomadaire
+
+# Editors can reintroduce accessibility defects in Wagtail content without any
+# commit: every week, run axe on every page of the production sitemap.
+
+on:
+  schedule:
+    # Every Monday at 04:17 UTC, away from the top of the hour
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  axe:
+    name: ♿ Axe sur le plan du site
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Setup Node environment
+        uses: ./.github/actions/setup-node
+
+      - name: Setup Playwright
+        uses: ./.github/actions/setup-playwright
+
+      - name: Run axe on the sitemap
+        run: node scripts/axe_sitemap.mjs
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: axe-report
+          path: axe-report.json
+          if-no-files-found: ignore

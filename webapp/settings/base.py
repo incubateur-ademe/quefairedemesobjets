@@ -385,7 +385,6 @@ TEMPLATES = [
                 # Sites faciles
                 "wagtail.contrib.settings.context_processors.settings",
                 "wagtailmenus.context_processors.wagtailmenus",
-                "sites_conformes.core.context_processors.skiplinks",
             ],
         },
     },
@@ -722,6 +721,8 @@ INSTALLED_APPS.extend(
         "django_otp",
         "django_otp.plugins.otp_totp",
         "wagtail.contrib.typed_table_block",
+        # Before wagtail, whose rich text template it overrides
+        "sites_conformes_rgaa",
         "wagtail",
         "wagtail.contrib.routable_page",
         "modelcluster",

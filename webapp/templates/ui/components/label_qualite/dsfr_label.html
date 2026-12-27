@@ -3,7 +3,7 @@
 <span class="qf-flex qf-items-center qf-flex-row qf-gap-1v">
     {% block icon %}
     {% if label.logo_filtre %}
-    <span class="qf-h-3v [&>svg]:qf-h-full [&>svg]:qf-w-auto qf-flex">
+    <span class="qf-h-3v [&>svg]:qf-h-full [&>svg]:qf-w-auto qf-flex" aria-hidden="true">
         {% render_file_content label.logo_filtre %}
     </span>
     {% elif label.logo_file %}

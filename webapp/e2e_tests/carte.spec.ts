@@ -489,12 +489,12 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
 
     // Verify the acteur pinpoint is visible (has data-controller="pinpoint" and is not the home marker)
     const acteurPinpoint = page.locator(
-      '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+      '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
     )
     await expect(acteurPinpoint.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
     // Verify the home pinpoint is visible
-    const homePinpoint = page.locator("#pinpoint-home")
+    const homePinpoint = page.locator(".home-icon")
     await expect(homePinpoint).toBeVisible({ timeout: TIMEOUT.DEFAULT })
   })
 
@@ -526,7 +526,7 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
     await expect(fifthVoirLaFiche).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
     // Get the href and navigate with the with_map parameter to show the mini map
-    const href = await fifthVoirLaFiche.getAttribute("href")
+    const href = await fifthVoirLaFiche.getAttribute("data-frame-link-url-value")
     expect(href).toBeTruthy()
 
     // Navigate to the acteur page with with_map parameter to display the mini carte
@@ -545,12 +545,12 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
 
     // Verify the acteur pinpoint is visible on the mini map
     const acteurPinpoint = page.locator(
-      '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+      '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
     )
     await expect(acteurPinpoint.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
     // Verify the home pinpoint is visible on the mini map
-    const homePinpoint = page.locator("#pinpoint-home")
+    const homePinpoint = page.locator(".home-icon")
     await expect(homePinpoint).toBeVisible({ timeout: TIMEOUT.DEFAULT })
   })
 
@@ -574,7 +574,7 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
       })
 
       const fifthVoirLaFiche = voirLaFicheButtons.nth(4)
-      const href = await fifthVoirLaFiche.getAttribute("href")
+      const href = await fifthVoirLaFiche.getAttribute("data-frame-link-url-value")
       expect(href).toBeTruthy()
 
       // List mode: with_map=1 is set, mini map must be visible on mobile
@@ -588,11 +588,11 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
       await expect(miniMapContainer).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
       const acteurPinpoint = page.locator(
-        '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+        '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
       )
       await expect(acteurPinpoint.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
-      const homePinpoint = page.locator("#pinpoint-home")
+      const homePinpoint = page.locator(".home-icon")
       await expect(homePinpoint).toBeVisible({ timeout: TIMEOUT.DEFAULT })
     },
   )
@@ -617,7 +617,7 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
       })
 
       const fifthVoirLaFiche = voirLaFicheButtons.nth(4)
-      const href = await fifthVoirLaFiche.getAttribute("href")
+      const href = await fifthVoirLaFiche.getAttribute("data-frame-link-url-value")
       expect(href).toBeTruthy()
 
       // Map mode: simulate a pinpoint click (no with_map param).
@@ -634,11 +634,11 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
       await expect(miniMapContainer).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
       const acteurPinpoint = page.locator(
-        '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+        '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
       )
       await expect(acteurPinpoint.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
-      const homePinpoint = page.locator("#pinpoint-home")
+      const homePinpoint = page.locator(".home-icon")
       await expect(homePinpoint).toBeVisible({ timeout: TIMEOUT.DEFAULT })
     },
   )
@@ -660,7 +660,7 @@ test.describe("🗺️ Mini Carte - Affichage des Pinpoints", () => {
     await expect(voirLaFicheButtons.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
     const fifthVoirLaFiche = voirLaFicheButtons.nth(4)
-    const href = await fifthVoirLaFiche.getAttribute("href")
+    const href = await fifthVoirLaFiche.getAttribute("data-frame-link-url-value")
     expect(href).toBeTruthy()
 
     // Desktop map mode: simulate a pinpoint click (no with_map param).
@@ -694,12 +694,12 @@ test.describe("🗺️ Absence du Pinpoint Home sans Adresse", () => {
 
     // Wait for the map to be loaded and acteur markers to appear
     const acteurMarkers = iframe.locator(
-      '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+      '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
     )
     await expect(acteurMarkers.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
     // Verify that the home pinpoint is NOT visible (should remain invisible without an address)
-    const homePinpoint = iframe.locator("#pinpoint-home")
+    const homePinpoint = iframe.locator(".home-icon")
     await expect(homePinpoint).toHaveClass(/qf-invisible/)
   })
 
@@ -718,12 +718,12 @@ test.describe("🗺️ Absence du Pinpoint Home sans Adresse", () => {
 
     // Wait for the map to be loaded and acteur markers to appear
     const acteurMarkers = iframe.locator(
-      '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+      '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
     )
     await expect(acteurMarkers.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
     // Verify that the home pinpoint is NOT visible (should remain invisible without an address)
-    const homePinpoint = iframe.locator("#pinpoint-home")
+    const homePinpoint = iframe.locator(".home-icon")
     await expect(homePinpoint).toHaveClass(/qf-invisible/)
   })
 })
@@ -738,7 +738,7 @@ test.describe("🗺️ Bouton Itinéraire", () => {
 
     // Wait for acteur markers to appear
     const acteurMarkers = page.locator(
-      '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+      '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
     )
     await expect(acteurMarkers.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 
@@ -773,9 +773,9 @@ test.describe("🗺️ Bouton Itinéraire", () => {
     // Search for Auray in the iframe
     await searchForAurayInIframe(iframe, undefined, page)
 
-    // Wait for acteur markers to appear (excluding the home marker which has id="pinpoint-home")
+    // Wait for acteur markers to appear (excluding the home marker which has class="home-icon")
     const acteurMarkers = iframe.locator(
-      '.maplibregl-marker[data-controller="pinpoint"]:not(#pinpoint-home)',
+      '.maplibregl-marker[data-controller="pinpoint"]:not(.home-icon)',
     )
     await expect(acteurMarkers.first()).toBeVisible({ timeout: TIMEOUT.DEFAULT })
 

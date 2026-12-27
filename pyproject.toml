@@ -18,13 +18,14 @@ exclude-newer = "7 days"
 # Security fixes of Django and Wagtail must be lockable as soon as they are
 # out, not 7 days later. Also written in uv.lock's options: a fix that changed
 # them would no longer be the lock alone moving.
-exclude-newer-package = { django = false, wagtail = false }
+exclude-newer-package = { django = false, wagtail = false, sites-conformes-rgaa = false }
 package = false
 # sites-conformes pins boto3==1.35.99, which only matters to its own standalone
 # deployment; the data platform needs a recent boto3.
 # It also caps wagtail<8 only because it pins wagtail-2fa==1.8.0, which imports
 # UserListingButton, removed in Wagtail 8. wagtail-2fa 2.0.0 supports Wagtail 8
-# (labd/wagtail-2fa#288). Drop both once sites-conformes lifts the cap.
+# (labd/wagtail-2fa#288), and sites-conformes-rgaa needs Wagtail 8.1. Drop both
+# once sites-conformes lifts the cap.
 override-dependencies = [
   "boto3>=1.43.36,<1.44",
   "wagtail>=8.1.1,<8.2",

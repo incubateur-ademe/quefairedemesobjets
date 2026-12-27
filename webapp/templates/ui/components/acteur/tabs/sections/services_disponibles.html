@@ -19,9 +19,9 @@ Services disponibles
 
     {% if object.reprise == "1 pour 1" %}
     <div class="fr-callout fr-callout--sm !qf-p-2w">
-        <h3 class="fr-callout__title qf-text-base">
+        <{{ callout_tag }} class="fr-callout__title qf-text-base">
             Information importante
-        </h3>
+        </{{ callout_tag }}>
         <p class="fr-callout__text fr-text--sm">
             Cet établissement ne reprend vos objets que dans le cadre d'un achat neuf.
         </p>

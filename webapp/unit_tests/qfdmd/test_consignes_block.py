@@ -115,6 +115,30 @@ class TestConsignesRendering:
 
         assert "fr-badge--green-tilleul-verveine" in html
 
+    def test_a_single_badge_is_not_in_a_list(self):
+        """RGAA 8.9: a list of one item is markup used for presentation."""
+        html = str(page_with(grid(consigne("Réparer", etat="reparable"))).body)
+
+        assert '<div class="fr-badges-group">' in html
+        assert "<ul" not in html.split("fr-card__start")[1]
+        assert "<li" not in html.split("fr-card__start")[1]
+        assert "Réparable" in html
+
+    def test_several_badges_are_in_a_list(self):
+        html = str(
+            page_with(
+                grid(consigne("Réparer", etat="reparable", bonus_reparation=True))
+            ).body
+        )
+
+        assert '<ul class="fr-badges-group">' in html
+        assert html.split("fr-card__start")[1].count("<li>") == 2
+
+    def test_a_consigne_without_badge_has_no_badge_area(self):
+        html = str(page_with(grid(consigne("Réparer"))).body)
+
+        assert "fr-card__start" not in html
+
     def test_a_bare_text_content_stays_under_the_title(self):
         """Migrated text consignes are not wrapped in <p>: as anonymous flex
         items of the DSFR card they came before the title (order 2)."""
