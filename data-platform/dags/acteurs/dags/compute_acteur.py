@@ -12,6 +12,7 @@ from shared.config.dbt_commands import DBT_RUN, DBT_TEST
 from shared.config.schedules import SCHEDULES
 from shared.config.start_dates import START_DATES
 from shared.config.tags import TAGS
+from shared.tasks.airflow_logic.trigger_dag_task import trigger_dag_task
 
 with DAG(
     "compute_acteurs",
@@ -193,4 +194,16 @@ with DAG(
         check_model_table_vuepropositionservice_task,
         check_model_table_vueperimetreadomicile_task,
         replace_vueacteur_table_task,
+    )
+
+    # The sample rebuilds the `base_*` tables, which drops the views built on them:
+    # start it once this DAG is done, never in parallel.
+    [
+        dbt_test_exposure_acteurs_opendata_published,
+        replace_epci_table_task,
+        replace_displayedacteur_table_task,
+        replace_vueacteur_table_task,
+    ] >> trigger_dag_task(
+        task_id="launch_compute_sample_acteur",
+        target_dag="compute_sample_acteur",
     )

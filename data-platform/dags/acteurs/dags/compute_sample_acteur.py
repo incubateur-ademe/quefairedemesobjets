@@ -8,7 +8,6 @@ from airflow.sdk import dag
 from airflow.sdk.bases.operator import chain
 from shared.config.airflow import DEFAULT_ARGS
 from shared.config.dbt_commands import DBT_RUN, DBT_TEST
-from shared.config.schedules import SCHEDULES
 from shared.config.start_dates import START_DATES
 from shared.config.tags import TAGS
 
@@ -16,7 +15,7 @@ from shared.config.tags import TAGS
 @dag(
     dag_id="compute_sample_acteur",
     default_args=DEFAULT_ARGS,
-    schedule=SCHEDULES.EVERY_DAY_AT_00_00,
+    schedule=None,  # triggered at the end of `compute_acteurs`
     start_date=START_DATES.DEFAULT,
     dag_display_name="[TEST] Calculer l'échantillon des acteurs",
     description=("Ce DAG construit l'échantillon des acteurs utilisables pour tester"),
