@@ -129,11 +129,11 @@ FROM base AS pipeline
 
 USER root
 
-# unzip for Airflow DAG
+# gzip and unzip for the clone DAGs: the base image has neither
 # gdal-bin and osm2pgsql are unpacked by hand: they depend on Debian's python3,
 # which conflicts with the Python of the base image.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl jq unzip \
+    && apt-get install -y --no-install-recommends curl gzip jq unzip \
     $(apt-cache depends gdal-bin osm2pgsql \
         | awk '$1 == "Depends:" && $2 !~ /python/ {print $2}' | sort -u) \
     && mkdir /tmp/debs && cd /tmp/debs \
