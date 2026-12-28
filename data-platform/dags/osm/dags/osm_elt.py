@@ -18,6 +18,7 @@ from osm.tasks.dbt import (
 from osm.tasks.download_dataset import osm_download_dataset_task
 from osm.tasks.load_dataset_to_db import osm_load_dataset_to_db_task
 from osm.tasks.write_suggestions import osm_write_acteurs_task
+from shared.config.airflow import DEFAULT_ARGS
 from shared.config.dbt_commands import DBT_RUN, DBT_TEST
 from shared.config.schedules import SCHEDULES
 from shared.config.start_dates import START_DATES
@@ -70,6 +71,7 @@ PARAMS = {
 
 @dag(
     dag_id=DAG_ID,
+    default_args=DEFAULT_ARGS,
     dag_display_name="Cloner - OSM",
     schedule=SCHEDULES.EVERY_FIRST_DAY_OF_MONTH_AT_02_00,
     start_date=START_DATES.DEFAULT,
