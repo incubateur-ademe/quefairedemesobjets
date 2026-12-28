@@ -40,6 +40,13 @@ class TestOsmExtractLoadDag:
     def test_single_active_run(self):
         assert osm_extract_load_dag.max_active_runs == 1
 
+    def test_tasks_have_retries(self):
+        # default_args donne des retries aux tâches : sans lui max_tries=0
+        # et un échec transitoire tuerait le run mensuel sans nouvelle tentative.
+        assert osm_extract_load_dag.default_args["retries"] == 3
+        for task_id in ("osm_download_dataset_task", "osm_load_dataset_to_db_task"):
+            assert osm_extract_load_dag.get_task(task_id).retries == 3
+
     def test_all_tasks_present(self):
         assert set(osm_extract_load_dag.task_dict) == EXPECTED_TASK_IDS
 

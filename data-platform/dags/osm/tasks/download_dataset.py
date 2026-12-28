@@ -9,6 +9,7 @@ from urllib.request import urlretrieve
 from airflow.sdk import task
 
 from osm.config.models import OSMExtractLoadConfig
+from shared.config.airflow import TMP_FOLDER
 from utils import logging_utils as log
 
 
@@ -30,7 +31,9 @@ def osm_download_dataset_task(
     """Download the OSM dataset into a temporary directory.
 
     Downloads the dataset from the configured Geofabrik URL and logs the
-    download progress every 10 percent.
+    download progress every 10 percent. The directory lives under
+    ``TMP_FOLDER`` (disk-backed): Scaleway sandbox v2 keeps ``/tmp`` in RAM,
+    using the default /tmp dir can cause OOM.
 
     Parameters
     ----------
@@ -78,7 +81,7 @@ def osm_download_dataset_task(
                 logger.info(log.progress_string(downloaded, total_size))
 
     logger.info(f"⬇️ Downloading OSM dataset from {url}")
-    with TemporaryDirectory(prefix="osm_dag", delete=False) as tmp_dir:
+    with TemporaryDirectory(prefix="osm_dag", dir=TMP_FOLDER, delete=False) as tmp_dir:
         dataset_tmp_path, _ = urlretrieve(
             url, filename=Path(tmp_dir) / "dataset.osm.pbf", reporthook=reporthook
         )
