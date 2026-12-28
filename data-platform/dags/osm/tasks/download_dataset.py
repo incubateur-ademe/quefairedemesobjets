@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlretrieve
 
 from airflow.sdk import task
+
 from osm.config.models import OSMExtractLoadConfig
 from utils import logging_utils as log
 
@@ -23,7 +24,7 @@ def task_info_get():
 
 
 @task(doc_md=task_info_get())
-def download_osm_dataset_task(
+def osm_download_dataset_task(
     config: OSMExtractLoadConfig,
 ) -> str:
     """Download the OSM dataset into a temporary directory.

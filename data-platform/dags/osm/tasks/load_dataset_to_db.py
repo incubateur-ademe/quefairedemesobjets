@@ -35,7 +35,7 @@ WAREHOUSE_CON_INFO = conninfo.conninfo_to_dict(os.environ["DB_WAREHOUSE"])
         "PGPASSWORD": WAREHOUSE_CON_INFO["password"],
     },  # type: ignore
 )
-def load_dataset_to_db_task(
+def osm_load_dataset_to_db_task(
     osm_filepath: str,
 ) -> str:
     """Build the osm2pgsql command loading the OSM dataset into the warehouse.

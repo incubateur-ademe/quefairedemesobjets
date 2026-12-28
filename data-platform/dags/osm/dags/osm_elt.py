@@ -8,15 +8,15 @@ from decouple import config
 
 from osm.tasks.cleanup import osm_dataset_cleanup_task
 from osm.tasks.config_create import (
-    osm_extract_load_config_create_task,
+    osm_config_create_task,
 )
 from osm.tasks.dbt import (
     OSM_DBT_SELECT,
     osm_dbt_run_task,
     osm_dbt_test_task,
 )
-from osm.tasks.download_dataset import download_osm_dataset_task
-from osm.tasks.load_dataset_to_db import load_dataset_to_db_task
+from osm.tasks.download_dataset import osm_download_dataset_task
+from osm.tasks.load_dataset_to_db import osm_load_dataset_to_db_task
 from osm.tasks.write_suggestions import osm_write_acteurs_task
 from shared.config.dbt_commands import DBT_RUN, DBT_TEST
 from shared.config.schedules import SCHEDULES
@@ -88,11 +88,11 @@ def osm_extract_load():
     only depends on the loading (ALL_DONE) so that the temporary file is
     always removed, even when a downstream task fails.
     """
-    config = osm_extract_load_config_create_task()
+    config = osm_config_create_task()
 
-    osm_dataset_filepath = download_osm_dataset_task(config)  # type: ignore
+    osm_dataset_filepath = osm_download_dataset_task(config)  # type: ignore
 
-    load = load_dataset_to_db_task(osm_dataset_filepath)  # type: ignore
+    load = osm_load_dataset_to_db_task(osm_dataset_filepath)  # type: ignore
 
     # DBT normalization and suggestion creation wait for the loading; the
     # cleanup only depends on the loading (ALL_DONE) so that the temporary
