@@ -90,7 +90,7 @@ inputs = {
   POSTGRES_SCHEMA                     = "public"
   POSTGRES_USER                       = dependency.database.outputs.warehouse_db_username
 
-  AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP = "airflow\\..* acteurs\\..* clone\\..* cluster\\..* crawl\\..* enrich\\..* ml_deduplication\\..* shared\\..* sources\\..* stats\\..* suggestions\\..* tools\\..* utils\\..*"
+  AIRFLOW__CORE__ALLOWED_DESERIALIZATION_CLASSES_REGEXP = "airflow\\..* acteurs\\..* clone\\..* cluster\\..* crawl\\..* enrich\\..* ml_deduplication\\..* osm\..* shared\\..* sources\\..* stats\\..* suggestions\\..* tools\\..* utils\\..*"
 
   AIRFLOW__DAG_PROCESSOR__MIN_FILE_PROCESS_INTERVAL = 300
   AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES         = 1
