@@ -16,9 +16,9 @@ from osm.dags.osm_elt import (  # noqa: E402 - l'env doit être posée avant l'i
 )
 
 EXPECTED_TASK_IDS = {
-    "osm_extract_load_config_create_task",
-    "download_osm_dataset_task",
-    "load_dataset_to_db_task",
+    "osm_config_create_task",
+    "osm_download_dataset_task",
+    "osm_load_dataset_to_db_task",
     "osm_dbt_run_task",
     "osm_dbt_test_task",
     "osm_write_acteurs_task",
