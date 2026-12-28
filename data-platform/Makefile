@@ -8,10 +8,12 @@ include ../versions.mk
 # (requires `uv sync --all-packages --group dev`).
 ifeq ($(CI)$(wildcard /.dockerenv),)
 export HOST_UID := $(shell id -u)
-DOCKER ?= docker compose run --rm -w /app/data-platform webapp
+
+# --project-directory ensures that we take the .env at the root of the repo
+DOCKER ?= docker compose --project-directory .. run --rm -w /app/data-platform webapp
 # The SqlFluff dbt templater connects to the warehouse (relations cache)
-SQLFLUFF_DOCKER ?= docker compose --profile airflow up -d --wait warehouse-db \
-	&& docker compose run --rm -w /app/data-platform \
+SQLFLUFF_DOCKER ?= docker compose --project-directory .. --profile airflow up -d --wait warehouse-db \
+	&& docker compose --project-directory .. run --rm -w /app/data-platform \
 	-e POSTGRES_HOST=warehouse-db -e POSTGRES_PORT=5432 webapp
 endif
 

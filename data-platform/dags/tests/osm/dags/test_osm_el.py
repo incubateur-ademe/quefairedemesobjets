@@ -44,18 +44,16 @@ class TestOsmExtractLoadDag:
         assert set(osm_extract_load_dag.task_dict) == EXPECTED_TASK_IDS
 
     def test_config_create_runs_before_download(self):
-        config_task = osm_extract_load_dag.get_task(
-            "osm_extract_load_config_create_task"
-        )
-        assert "download_osm_dataset_task" in config_task.downstream_task_ids
+        config_task = osm_extract_load_dag.get_task("osm_config_create_task")
+        assert "osm_download_dataset_task" in config_task.downstream_task_ids
 
     def test_download_feeds_load_and_cleanup(self):
-        download_task = osm_extract_load_dag.get_task("download_osm_dataset_task")
-        assert "load_dataset_to_db_task" in download_task.downstream_task_ids
+        download_task = osm_extract_load_dag.get_task("osm_download_dataset_task")
+        assert "osm_load_dataset_to_db_task" in download_task.downstream_task_ids
         assert "osm_dataset_cleanup_task" in download_task.downstream_task_ids
 
     def test_dbt_run_after_load(self):
-        load_task = osm_extract_load_dag.get_task("load_dataset_to_db_task")
+        load_task = osm_extract_load_dag.get_task("osm_load_dataset_to_db_task")
         assert "osm_dbt_run_task" in load_task.downstream_task_ids
 
     def test_dbt_test_after_dbt_run(self):
@@ -67,7 +65,7 @@ class TestOsmExtractLoadDag:
         assert "osm_write_acteurs_task" in dbt_test_task.downstream_task_ids
 
     def test_cleanup_runs_after_load(self):
-        load_task = osm_extract_load_dag.get_task("load_dataset_to_db_task")
+        load_task = osm_extract_load_dag.get_task("osm_load_dataset_to_db_task")
         assert "osm_dataset_cleanup_task" in load_task.downstream_task_ids
 
     def test_cleanup_is_terminal(self):
@@ -75,7 +73,7 @@ class TestOsmExtractLoadDag:
         # sinon on supprimerait le fichier avant son chargement.
         cleanup_task = osm_extract_load_dag.get_task("osm_dataset_cleanup_task")
         assert cleanup_task.downstream_task_ids == set()
-        download_task = osm_extract_load_dag.get_task("download_osm_dataset_task")
+        download_task = osm_extract_load_dag.get_task("osm_download_dataset_task")
         assert "osm_dataset_cleanup_task" not in (download_task.upstream_task_ids)
 
     def test_cleanup_runs_even_if_upstream_fails(self):
