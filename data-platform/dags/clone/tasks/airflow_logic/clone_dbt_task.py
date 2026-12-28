@@ -25,12 +25,21 @@ PARAM_DBT_RUN_COMMAND = "dbt_run_command"
 PARAM_DBT_TEST_COMMAND = "dbt_test_command"
 
 
-def clone_dbt_params(dbt_select: str) -> dict[str, Param]:
+def clone_dbt_params(
+    dbt_select: str, dbt_exclude: str | None = None
+) -> dict[str, Param]:
     """Build the DBT params for a clone DAG from a DBT selector.
 
     The full commands (``dbt run --select ...`` / ``dbt test --select ...``) are
     exposed as editable string params, so they can be overridden at runtime.
+    The dbt_exclude param, if given, adds an --exclude clause.
     """
+
+    run_command = f"{DBT_RUN} {dbt_select}"
+    test_command = f"{DBT_TEST} {dbt_select}"
+    if dbt_exclude is not None:
+        run_command = f"{run_command} --exclude {dbt_exclude}"
+        test_command = f"{test_command} --exclude {dbt_exclude}"
     return {
         PARAM_RUN_DBT: Param(
             True,
@@ -41,12 +50,12 @@ def clone_dbt_params(dbt_select: str) -> dict[str, Param]:
             ),
         ),
         PARAM_DBT_RUN_COMMAND: Param(
-            f"{DBT_RUN} {dbt_select}",
+            run_command,
             type="string",
             description_md="🔄 Commande DBT exécutée pour normaliser les données",
         ),
         PARAM_DBT_TEST_COMMAND: Param(
-            f"{DBT_TEST} {dbt_select}",
+            test_command,
             type="string",
             description_md="🧪 Commande DBT exécutée pour tester la normalisation",
         ),

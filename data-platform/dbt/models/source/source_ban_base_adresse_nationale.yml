@@ -1,9 +1,82 @@
 version: 2
-
 sources:
   - name: ban
-    description: "Base Adresse Nationale (BAN)"
+    description: Base Adresse Nationale (BAN)
     schema: public
     tables:
       - name: clone_ban_adresses_in_use
+        columns:
+          - name: id
+            data_type: character varying
+          - name: id_fantoir
+            data_type: character
+          - name: numero
+            data_type: character varying
+          - name: rep
+            data_type: character varying
+          - name: nom_voie
+            data_type: character varying
+          - name: code_postal
+            data_type: character
+          - name: code_insee
+            data_type: character
+          - name: nom_commune
+            data_type: character varying
+          - name: code_insee_ancienne_commune
+            data_type: character
+          - name: nom_ancienne_commune
+            data_type: character varying
+          - name: x
+            data_type: real
+          - name: "y"
+            data_type: real
+          - name: lon
+            data_type: real
+          - name: lat
+            data_type: real
+          - name: type_position
+            data_type: character varying
+          - name: alias
+            data_type: character varying
+          - name: nom_ld
+            data_type: character varying
+          - name: libelle_acheminement
+            data_type: character varying
+          - name: nom_afnor
+            data_type: character varying
+          - name: source_position
+            data_type: character varying
+          - name: source_nom_voie
+            data_type: character varying
+          - name: certification_commune
+            data_type: character
+          - name: cad_parcelles
+            data_type: text
       - name: clone_ban_lieux_dits_in_use
+        columns:
+          - name: id
+            data_type: character varying
+          - name: nom_lieu_dit
+            data_type: character varying
+          - name: code_postal
+            data_type: character
+          - name: code_insee
+            data_type: character
+          - name: nom_commune
+            data_type: character varying
+          - name: code_insee_ancienne_commune
+            data_type: character
+          - name: nom_ancienne_commune
+            data_type: character varying
+          - name: x
+            data_type: real
+          - name: "y"
+            data_type: real
+          - name: lon
+            data_type: real
+          - name: lat
+            data_type: real
+          - name: source_position
+            data_type: character varying
+          - name: source_nom_voie
+            data_type: character varying
