@@ -69,7 +69,11 @@ with DAG(
             type="array",
             description_md=FIX_CORRUPTED_UTF8_SED_SUBSTITUTION_DESCRIPTION,
         ),
-        **clone_dbt_params(dbt_select="tag:ban,tag:normalisation"),
+        **clone_dbt_params(
+            dbt_exclude="marts.enrich",
+            # We exclude marts.enrich as they are run on-demand
+            dbt_select="base.ban.base_ban_adresses+",
+        ),
     },
 ) as dag:
     chain_tasks(dag)

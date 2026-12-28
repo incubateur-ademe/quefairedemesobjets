@@ -1,5 +1,4 @@
 version: 2
-
 models:
   - name: int_ban_adresses
     description: ''
@@ -11,31 +10,53 @@ models:
         - ban
         - adresses
       indexes:
-        - columns: ['code_postal']
-        - columns: ['code_departement']
+        - columns: [code_postal]
+        - columns: [code_departement]
       post_hook:
-        - "CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL"
-        - "CREATE INDEX ON {{ this }}(adresse_numero) WHERE adresse_numero IS NOT NULL"
+        - CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL
+        - CREATE INDEX ON {{ this }}(adresse_numero) WHERE adresse_numero IS NOT NULL
+    columns:
+      - name: adresse
+        data_type: text
+      - name: adresse_numero
+        data_type: character varying
+      - name: ville
+        data_type: character varying
+      - name: ville_ancienne
+        data_type: character varying
+      - name: code_postal
+        data_type: character
+      - name: code_departement
+        data_type: text
+      - name: latitude
+        data_type: real
+      - name: longitude
+        data_type: real
   - name: int_ban_geo
     description: >
       Adresses BAN (issues de base_ban_adresses) enrichies d'un point
       geometry(Point,4326) indexé en GiST : base de reverse-geocoding par plus
       proche voisin (KNN) pour les candidats OSM sans adresse.
     columns:
-      - name: adresse
-        description: "Adresse complète (numero + nom_voie)"
-      - name: code_postal
-        description: "Code postal"
       - name: ville
-        description: "Nom de la commune"
+        description: Nom de la commune
+        data_type: character varying
+      - name: adresse
+        description: Adresse complète (numero + nom_voie)
+        data_type: text
+      - name: code_postal
+        description: Code postal
+        data_type: text
       - name: geom
-        description: "Point geometry(Point,4326) de l'adresse"
+        description: Point geometry(Point,4326) de l'adresse
+        data_type: USER-DEFINED
     config:
       materialized: table
       tags:
         - intermediate
         - ban
         - geo
+        - normalisation
       indexes:
-        - columns: ['geom']
+        - columns: [geom]
           type: gist

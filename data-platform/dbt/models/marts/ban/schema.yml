@@ -1,5 +1,4 @@
 version: 2
-
 models:
   - name: marts_ban_adresses
     description: ''
@@ -10,11 +9,28 @@ models:
         - ban
         - adresses
       indexes:
-        - columns: ['code_postal']
-        - columns: ['code_departement']
+        - columns: [code_postal]
+        - columns: [code_departement]
       post_hook:
-        - "CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL"
-        - "CREATE INDEX ON {{ this }}(adresse_numero) WHERE adresse_numero IS NOT NULL"
+        - CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL
+        - CREATE INDEX ON {{ this }}(adresse_numero) WHERE adresse_numero IS NOT NULL
+    columns:
+      - name: adresse
+        data_type: text
+      - name: adresse_numero
+        data_type: character varying
+      - name: ville
+        data_type: character varying
+      - name: ville_ancienne
+        data_type: character varying
+      - name: code_postal
+        data_type: character
+      - name: code_departement
+        data_type: text
+      - name: latitude
+        data_type: real
+      - name: longitude
+        data_type: real
   - name: marts_ban_villes
     description: ''
     config:
@@ -24,9 +40,18 @@ models:
         - ban
         - villes
       indexes:
-        - columns: ['ville_ancienne']
-        - columns: ['ville']
-        - columns: ['code_postal']
-        - columns: ['code_departement']
+        - columns: [ville_ancienne]
+        - columns: [ville]
+        - columns: [code_postal]
+        - columns: [code_departement]
       post_hook:
-        - "CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL"
+        - CREATE INDEX ON {{ this }}(ville_ancienne) WHERE ville_ancienne IS NOT NULL
+    columns:
+      - name: ville_ancienne
+        data_type: character varying
+      - name: ville
+        data_type: character varying
+      - name: code_postal
+        data_type: character
+      - name: code_departement
+        data_type: text
