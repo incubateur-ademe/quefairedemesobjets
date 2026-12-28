@@ -1,6 +1,7 @@
 """Airflow task to create the OSM extract & load configuration."""
 
 from airflow.sdk import get_current_context, task
+
 from osm.config.models import OSMExtractLoadConfig
 from utils import logging_utils as log
 
@@ -17,7 +18,7 @@ def task_info_get() -> str:
 
 
 @task(doc_md=task_info_get())
-def osm_extract_load_config_create_task() -> OSMExtractLoadConfig:
+def osm_config_create_task() -> OSMExtractLoadConfig:
     """Build and validate the extract & load config from the UI parameters.
 
     Returns
