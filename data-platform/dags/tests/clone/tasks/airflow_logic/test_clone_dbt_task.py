@@ -41,6 +41,19 @@ class TestCloneDbtParams:
         assert built[PARAM_DBT_TEST_COMMAND].value == TEST_COMMAND
         assert built[PARAM_RUN_DBT].value is True
 
+    def test_adds_exclude_clause_to_both_commands(self):
+        built = clone_dbt_params(
+            dbt_select="+tag:etablissement", dbt_exclude="marts.enrich"
+        )
+        assert (
+            built[PARAM_DBT_RUN_COMMAND].value
+            == f"{RUN_COMMAND} --exclude marts.enrich"
+        )
+        assert (
+            built[PARAM_DBT_TEST_COMMAND].value
+            == f"{TEST_COMMAND} --exclude marts.enrich"
+        )
+
 
 class TestCloneDbtWrapper:
 
