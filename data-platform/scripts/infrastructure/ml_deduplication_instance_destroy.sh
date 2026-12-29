@@ -35,7 +35,7 @@ else
   for z in "${DEFAULT_ZONES[@]}"; do
     availability="$(scw instance server-type list zone="${z}" -o json 2>/dev/null \
       | jq -r ".[] | select(.name==\"${INSTANCE_TYPE}\") | .availability" | head -n1 || true)"
-    if [ "${availability}" = "available" -o "${availability}" = "scarce" ]; then
+    if [ "${availability}" = "available" -o "${availability}" = "scarce" -o "${availability}" = "low_stock" ]; then
       ZONE="${z}"
       break
     fi
