@@ -2,14 +2,9 @@
 --
 -- base_osm (from the osm2pgsql ingest DAG osm_extract_load) only contains
 -- nodes and ways kept by the whitelist in osm_2_pgsql.lua. This model turns
--- each element into an INACTIF acteur candidate, limited to the v1 scope:
+-- each element into an INACTIF acteur candidate, with a limited number of fields :
 -- identifiant_externe, nom, localisation, horaires_osm, plus le passthrough
 -- des tags d'adresse (addr:*) et de contact (contact:*, phone, email, ...).
--- Le mapping tags → QFDMO (acteur_type_code / actions / sous-categories) est
--- différé à une version ultérieure : ces candidats ne portent pas de
--- proposition_service_codes.
--- Les adresses manquantes sont ensuite complétées par un reverse-geocoding
--- BAN dans un modèle dédié (non inclus ici).
 WITH osm_pois AS (
     SELECT
         osm_id,
@@ -49,20 +44,10 @@ SELECT
             THEN 'pav_public'
     END
         AS acteur_type_code,
-    CASE
-        WHEN
-            tags ->> 'amenity' = 'recycling'
-            AND
-            (
-                tags ->> 'recycling_type' = 'container'
-                OR tags ->> 'recycling_type' IS null
-            )
-            THEN 'PAV OSM ' || osm_id
-        ELSE COALESCE(
-            NULLIF(tags ->> 'name', ''),
-            'POI OSM ' || osm_id
-        )
-    END
+    COALESCE(
+        NULLIF(tags ->> 'name', ''),
+        'POI OSM ' || osm_id
+    )
         AS nom,
     NULLIF(tags ->> 'brand', '')
         AS nom_commercial,
@@ -107,3 +92,11 @@ SELECT
         AS id_sinoe,
     geom
 FROM osm_pois
+WHERE NOT (
+    tags ->> 'amenity' = 'recycling'
+    AND
+    (
+        tags ->> 'recycling_type' = 'container'
+        OR tags ->> 'recycling_type' IS null
+    )
+) -- For the moment, we don't take the huge number of PAV container points

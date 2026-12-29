@@ -10,6 +10,10 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 logger = logging.getLogger(__name__)
 
+# Number of rows written per transaction (prefetch, groupes, unitaires) and
+# batch size of the bulk_create calls.
+SUGGESTION_WRITE_CHUNK_SIZE = 1000
+
 
 def _build_suggestion_logs(
     *,
@@ -237,6 +241,96 @@ def db_write_type_action_suggestions(
     )
 
 
+def _prefetch_acteur_fks(
+    identifiant_uniques: list[str | None],
+) -> tuple[set[str], dict[str, str | None]]:
+    """Bulk load the acteur foreign keys of the given identifiants uniques.
+
+    ``identifiant_unique`` is the primary key of Acteur and RevisionActeur, so
+    the suggestion foreign keys can be filled directly from it, without loading
+    any model instance.
+
+    Parameters
+    ----------
+    identifiant_uniques : list[str | None]
+        Identifiants uniques of the rows about to be written; falsy values are
+        ignored.
+
+    Returns
+    -------
+    tuple[set[str], dict[str, str | None]]
+        Identifiants of the existing acteurs, and mapping of each existing
+        revision identifiant unique to its parent id (None when no parent).
+    """
+    from qfdmo.models.acteur import Acteur, RevisionActeur
+
+    ids = list(dict.fromkeys(iu for iu in identifiant_uniques if iu))
+    existing_acteurs: set[str] = set()
+    revision_parents: dict[str, str | None] = {}
+    for start in range(0, len(ids), SUGGESTION_WRITE_CHUNK_SIZE):
+        chunk = ids[start : start + SUGGESTION_WRITE_CHUNK_SIZE]
+        existing_acteurs.update(
+            Acteur.objects.filter(identifiant_unique__in=chunk).values_list(
+                "identifiant_unique", flat=True
+            )
+        )
+        revision_parents.update(
+            RevisionActeur.objects.filter(identifiant_unique__in=chunk).values_list(
+                "identifiant_unique", "parent_id"
+            )
+        )
+    return existing_acteurs, revision_parents
+
+
+def _field_differs(contexte_value, suggestion_value) -> bool:
+    """Return True when a SuggestionUnitaire must be written for this field.
+
+    A field is suggested when the context does not define it and the
+    suggestion is not empty, or when both define it with different values.
+    """
+    if contexte_value is None:
+        return bool(suggestion_value)
+    return suggestion_value is not None and contexte_value != suggestion_value
+
+
+def _bulk_create_suggestion_logs(
+    df_log: pd.DataFrame,
+    suggestion_cohorte,
+    niveau_de_log: str,
+) -> None:
+    """Insert transformation log rows as SuggestionLog, in bulk.
+
+    Parameters
+    ----------
+    df_log : pd.DataFrame
+        Log rows exposing the SuggestionLog columns; empty dataframes are
+        ignored.
+    suggestion_cohorte : data.models.suggestion.SuggestionCohorte
+        Cohorte the logs belong to.
+    niveau_de_log : str
+        Log level (ERROR or WARNING).
+    """
+    from data.models.suggestion import SuggestionLog
+
+    if df_log.empty:
+        return
+
+    df_log = df_convert_numpy_to_jsonify(df_log)
+    logs = [
+        SuggestionLog(
+            suggestion_cohorte=suggestion_cohorte,
+            niveau_de_log=niveau_de_log,
+            fonction_de_transformation=row["fonction_de_transformation"],
+            origine_colonnes=row["origine_colonnes"],
+            origine_valeurs=row["origine_valeurs"],
+            destination_colonnes=row["destination_colonnes"],
+            message=row["message"],
+        )
+        for row in df_log.to_dict("records")
+    ]
+    SuggestionLog.objects.bulk_create(logs, batch_size=SUGGESTION_WRITE_CHUNK_SIZE)
+
+
 def insert_suggestion(
     df: pd.DataFrame,
     metadata: dict,
@@ -246,6 +340,37 @@ def insert_suggestion(
     df_log_error: pd.DataFrame = pd.DataFrame(),
     df_log_warning: pd.DataFrame = pd.DataFrame(),
 ):
+    """Write one action type's rows as a SuggestionCohorte of suggestions.
+
+    Rows are written in chunks: the acteur foreign keys are prefetched in
+    bulk and SuggestionGroupe / SuggestionUnitaire are inserted with
+    bulk_create, each chunk committed in its own transaction. The previous
+    row-by-row ORM inserts issued one query per row and per suggested field
+    (hours for hundreds of thousands of rows).
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        One row per acteur suggestion, with ``identifiant_unique``,
+        ``contexte`` and ``suggestion`` columns (JSON strings or None).
+    metadata : dict
+        Metadata stored on the cohorte.
+    dag_name : str
+        Cohorte ``identifiant_action``.
+    run_name : str
+        Cohorte ``identifiant_execution``.
+    type_action : str
+        One of the SOURCE_* SuggestionAction values.
+    df_log_error : pd.DataFrame, optional
+        Error log rows attached to the cohorte.
+    df_log_warning : pd.DataFrame, optional
+        Warning log rows attached to the cohorte.
+
+    Returns
+    -------
+    None
+        Nothing is returned; an empty ``df`` writes nothing at all.
+    """
     from utils.django import django_setup_full
 
     django_setup_full()
@@ -259,7 +384,7 @@ def insert_suggestion(
         SuggestionUnitaire,
     )
     from data.models.suggestions.source import SuggestionSourceModel
-    from qfdmo.models.acteur import Acteur, RevisionActeur
+    from django.db import transaction
 
     if df.empty:
         return
@@ -274,110 +399,108 @@ def insert_suggestion(
     )
     suggestion_cohorte.save()
 
-    if not df_log_error.empty:
-        df_log_error = df_convert_numpy_to_jsonify(df_log_error)
-        for index, row in df_log_error.iterrows():
-            SuggestionLog(
-                suggestion_cohorte=suggestion_cohorte,
-                niveau_de_log=SuggestionLog.SuggestionLogLevel.ERROR,
-                fonction_de_transformation=row["fonction_de_transformation"],
-                origine_colonnes=row["origine_colonnes"],
-                origine_valeurs=row["origine_valeurs"],
-                destination_colonnes=row["destination_colonnes"],
-                message=row["message"],
-            ).save()
-    if not df_log_warning.empty:
-        df_log_warning = df_convert_numpy_to_jsonify(df_log_warning)
-        for index, row in df_log_warning.iterrows():
-            SuggestionLog(
-                suggestion_cohorte=suggestion_cohorte,
-                niveau_de_log=SuggestionLog.SuggestionLogLevel.WARNING,
-                fonction_de_transformation=row["fonction_de_transformation"],
-                origine_colonnes=row["origine_colonnes"],
-                origine_valeurs=row["origine_valeurs"],
-                destination_colonnes=row["destination_colonnes"],
-                message=row["message"],
-            ).save()
+    _bulk_create_suggestion_logs(
+        df_log_error, suggestion_cohorte, SuggestionLog.SuggestionLogLevel.ERROR
+    )
+    _bulk_create_suggestion_logs(
+        df_log_warning, suggestion_cohorte, SuggestionLog.SuggestionLogLevel.WARNING
+    )
 
-    for _, row in df.iterrows():
-        acteur = None
-        revision_acteur = None
-        if identifiant_unique := row.get("identifiant_unique"):
-            acteur = Acteur.objects.filter(
-                identifiant_unique=identifiant_unique
-            ).first()
-            revision_acteur = RevisionActeur.objects.filter(
-                identifiant_unique=identifiant_unique
-            ).first()
-        parent = (
-            revision_acteur.parent
-            if revision_acteur and revision_acteur.parent
-            else None
-        )
-        suggestion_groupe = SuggestionGroupe(
-            suggestion_cohorte=suggestion_cohorte,
-            statut=SuggestionStatut.AVALIDER,
-            acteur=acteur,
-            revision_acteur=revision_acteur,
-            parent_revision_acteur=parent,
-            contexte=row["contexte"],
-        )
-        suggestion_groupe.save()
-        suggestion: SuggestionSourceModel = SuggestionSourceModel.from_json(
-            row["suggestion"]
-        )
-        if row.get("contexte") is not None:
-            contexte: SuggestionSourceModel = SuggestionSourceModel.from_json(
-                row["contexte"]
+    # Computed once: the field groups are the same for every row
+    ordered_fields = SuggestionSourceModel.get_ordered_fields()
+
+    for start in range(0, len(df), SUGGESTION_WRITE_CHUNK_SIZE):
+        rows = df.iloc[start : start + SUGGESTION_WRITE_CHUNK_SIZE].to_dict("records")
+        identifiant_uniques = [row.get("identifiant_unique") for row in rows]
+        existing_acteurs, revision_parents = _prefetch_acteur_fks(identifiant_uniques)
+
+        # (acteur_id, revision_acteur_id, parent_revision_acteur_id) per row,
+        # resolved from the prefetched values without loading model instances
+        acteur_fks = [
+            (
+                iu if iu in existing_acteurs else None,
+                iu if iu in revision_parents else None,
+                revision_parents.get(iu),
             )
-        else:
-            contexte: SuggestionSourceModel = SuggestionSourceModel()
+            for iu in identifiant_uniques
+        ]
 
-        for keys in SuggestionSourceModel.get_ordered_fields():
-            should_add_suggestion_unitaire = False
-            for key in keys:
-                if (
-                    # The context value isn't defined and the suggestion is not empty
-                    (getattr(contexte, key) is None and getattr(suggestion, key))
-                    # The context value is defined and the suggestion value is different
-                    or (
-                        getattr(contexte, key) is not None
-                        and getattr(suggestion, key) is not None
-                        and getattr(contexte, key) != getattr(suggestion, key)
-                    )
-                ):
-                    should_add_suggestion_unitaire = True
-                    break
-            if not should_add_suggestion_unitaire:
-                continue
-            values = []
-            for key in keys:
-                values.append(getattr(suggestion, key, ""))
-            SuggestionUnitaire(
-                suggestion_groupe=suggestion_groupe,
-                statut=SuggestionStatut.AVALIDER,
-                acteur=acteur,
-                # Acteur will be updated when a source is updated
-                suggestion_modele="Acteur",
-                # fields should be grouped, ex : latitude and longitude
-                champs=keys,
-                valeurs=values,
-            ).save()
-            # Special case for SUPPRESSION which should be applied to its revision
-            # if it exists
-            if (
-                suggestion_cohorte.type_action == SuggestionAction.SOURCE_SUPPRESSION
-                and "statut" in keys
-                and revision_acteur
-            ):
-                SuggestionUnitaire(
-                    suggestion_groupe=suggestion_groupe,
+        with transaction.atomic():
+            groupes = [
+                SuggestionGroupe(
+                    suggestion_cohorte=suggestion_cohorte,
                     statut=SuggestionStatut.AVALIDER,
-                    revision_acteur=revision_acteur,
-                    suggestion_modele="RevisionActeur",
-                    champs=keys,
-                    valeurs=values,
-                ).save()
+                    acteur_id=acteur_id,
+                    revision_acteur_id=revision_acteur_id,
+                    parent_revision_acteur_id=parent_revision_acteur_id,
+                    contexte=row["contexte"],
+                )
+                for row, (
+                    acteur_id,
+                    revision_acteur_id,
+                    parent_revision_acteur_id,
+                ) in zip(rows, acteur_fks)
+            ]
+            # bulk_create sets the primary keys of the groupes (PostgreSQL
+            # RETURNING), needed by the unitaires below
+            SuggestionGroupe.objects.bulk_create(
+                groupes, batch_size=SUGGESTION_WRITE_CHUNK_SIZE
+            )
+
+            unitaires = []
+            for row, groupe, (acteur_id, revision_acteur_id, _) in zip(
+                rows, groupes, acteur_fks
+            ):
+                suggestion: SuggestionSourceModel = SuggestionSourceModel.from_json(
+                    row["suggestion"]
+                )
+                if row.get("contexte") is not None:
+                    contexte: SuggestionSourceModel = SuggestionSourceModel.from_json(
+                        row["contexte"]
+                    )
+                else:
+                    contexte: SuggestionSourceModel = SuggestionSourceModel()
+
+                for keys in ordered_fields:
+                    if not any(
+                        _field_differs(getattr(contexte, key), getattr(suggestion, key))
+                        for key in keys
+                    ):
+                        continue
+                    values = [getattr(suggestion, key, "") for key in keys]
+                    unitaires.append(
+                        SuggestionUnitaire(
+                            suggestion_groupe=groupe,
+                            statut=SuggestionStatut.AVALIDER,
+                            acteur_id=acteur_id,
+                            # Acteur will be updated when a source is updated
+                            suggestion_modele="Acteur",
+                            # fields should be grouped, ex : latitude and longitude
+                            champs=keys,
+                            valeurs=values,
+                        )
+                    )
+                    # Special case for SUPPRESSION which should be applied to its
+                    # revision if it exists
+                    if (
+                        type_action == SuggestionAction.SOURCE_SUPPRESSION
+                        and "statut" in keys
+                        and revision_acteur_id
+                    ):
+                        unitaires.append(
+                            SuggestionUnitaire(
+                                suggestion_groupe=groupe,
+                                statut=SuggestionStatut.AVALIDER,
+                                revision_acteur_id=revision_acteur_id,
+                                suggestion_modele="RevisionActeur",
+                                champs=keys,
+                                valeurs=values,
+                            )
+                        )
+
+            SuggestionUnitaire.objects.bulk_create(
+                unitaires, batch_size=SUGGESTION_WRITE_CHUNK_SIZE
+            )
 
 
 def insert_suggestion_legacy(
