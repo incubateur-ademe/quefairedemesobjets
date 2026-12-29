@@ -52,7 +52,7 @@ for z in "${CANDIDATE_ZONES[@]}"; do
   availability="$(scw instance server-type list zone="${z}" -o json 2>/dev/null \
     | jq -r ".[] | select(.name==\"${INSTANCE_TYPE}\") | .availability" | head -n1 || true)"
   echo "ml-deduplication: instance type ${INSTANCE_TYPE} availability in ${z}: ${availability:-unknown}"
-  if [ "${availability}" = "available" -o "${availability}" = "scarce" ]; then
+  if [ "${availability}" = "available" -o "${availability}" = "scarce" -o "${availability}" = "low_stock" ]; then
     ZONE="${z}"
     break
   fi
