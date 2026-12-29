@@ -52,9 +52,17 @@ ssh_cmd() {
       "${SSH_USER}@${1}" "${2}"
 }
 
-# 1. Wait for the server to be running
-echo "ml-deduplication: waiting for instance ${INSTANCE_NAME} to be running…"
-scw instance server wait zone="${ZONE}" name="${INSTANCE_NAME}" >/dev/null 2>&1 || true
+# Resolve the instance ID first: scw CLI >= 2.68 implements `server wait`
+# against the instance API v2alpha1, which only accepts server-id (no name).
+instance_id="$(scw instance server list zone="${ZONE}" -o json 2>/dev/null \
+  | jq -r ".[] | select(.name==\"${INSTANCE_NAME}\") | .id" | head -n1 || true)"
+
+# 1. Wait for the server to be running (best-effort: the SSH polling below
+# remains the actual readiness gate)
+if [ -n "${instance_id}" ]; then
+  echo "ml-deduplication: waiting for instance ${INSTANCE_NAME} (${instance_id}) to be running…"
+  scw instance server wait zone="${ZONE}" server-id="${instance_id}" >/dev/null 2>&1 || true
+fi
 
 # Get the public IP
 public_ip="$(scw instance server list zone="${ZONE}" -o json \

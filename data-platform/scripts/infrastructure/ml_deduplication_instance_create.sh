@@ -114,22 +114,26 @@ fi
 security_group_id="$(scw instance security-group list zone="${ZONE}" -o json 2>/dev/null \
   | jq -r ".[] | select(.name==\"${SECURITY_GROUP_NAME}\") | .id" | head -n1 || true)"
 if [ -z "${security_group_id}" ]; then
+  # scw CLI >= 2.68 implements these commands against the instance API v2alpha1:
+  # default actions replace default policies, create returns the group directly
+  # (no "security_group" wrapper in the JSON), and rules use source/destination
+  # IP ranges and port ranges instead of ip-range/dest-port-from/dest-port-to.
   security_group_id="$(scw instance security-group create \
     zone="${ZONE}" \
     name="${SECURITY_GROUP_NAME}" \
     description="Security group for the ml-deduplication inference instance" \
-    inbound-default-policy=drop \
-    outbound-default-policy=accept \
-    -o json | jq -r '.security_group.id')"
+    inbound-default-action=drop \
+    outbound-default-action=accept \
+    -o json | jq -r '.id')"
   scw instance security-group set-rules \
     zone="${ZONE}" \
     security-group-id="${security_group_id}" \
     rules.0.action=accept \
-    rules.0.protocol=TCP \
+    rules.0.protocol=tcp \
     rules.0.direction=inbound \
-    rules.0.ip-range=0.0.0.0/0 \
-    rules.0.dest-port-from=22 \
-    rules.0.dest-port-to=22 \
+    rules.0.source-ip-range=0.0.0.0/0 \
+    rules.0.destination-ports.start=22 \
+    rules.0.destination-ports.end=22 \
     >/dev/null
   echo "ml-deduplication: security group ${SECURITY_GROUP_NAME} created (${security_group_id})"
 fi
