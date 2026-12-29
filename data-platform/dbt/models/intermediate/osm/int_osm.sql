@@ -2,7 +2,8 @@
 --
 -- base_osm (from the osm2pgsql ingest DAG osm_extract_load) only contains
 -- nodes and ways kept by the whitelist in osm_2_pgsql.lua. This model turns
--- each element into an INACTIF acteur candidate, with a limited number of fields :
+-- each element into an INACTIF acteur candidate,
+-- with a limited number of fields :
 -- identifiant_externe, nom, localisation, horaires_osm, plus le passthrough
 -- des tags d'adresse (addr:*) et de contact (contact:*, phone, email, ...).
 WITH osm_pois AS (
@@ -93,10 +94,6 @@ SELECT
     geom
 FROM osm_pois
 WHERE NOT (
-    tags ->> 'amenity' = 'recycling'
-    AND
-    (
-        tags ->> 'recycling_type' = 'container'
-        OR tags ->> 'recycling_type' IS null
-    )
+    COALESCE(tags ->> 'amenity', '') = 'recycling'
+    AND COALESCE(tags ->> 'recycling_type', '') IN ('container', '')
 ) -- For the moment, we don't take the huge number of PAV container points
